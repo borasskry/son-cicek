@@ -73,10 +73,19 @@ export class Game {
     this.player = new Player(this);
     this.ui.setLoading(0.9, 'Yağmur başlıyor…'); await nextFrame();
     this.loadLevel(0);
+    // compile the scene's shaders while the loading screen is still up (parallel where the GPU driver
+    // supports it), instead of freezing on the first visible frame. The eye spot is created first so
+    // the light count (part of every program's key) doesn't change right after.
+    this.updateEyeLight();
+    this.ui.setLoading(0.95, 'Işıklar ısınıyor…'); await nextFrame();
+    try {
+      const r = this.renderer.renderer;
+      if (r.compileAsync) await Promise.race([r.compileAsync(this.scene, this.camera.cam), new Promise((res) => setTimeout(res, 8000))]);
+    } catch (e) { console.warn('shader precompile skipped', e); }
     this.ui.setLoading(1, 'Hazır'); await nextFrame();
     this.last = performance.now();
+    this._hideLoadingAfterFrame = true; // hidden once the first frame (post chain compile) is on screen
     requestAnimationFrame((t) => this.loop(t));
-    this.ui.show('loading', false);
     const lv = this.params.get('level');
     if (lv) { this.startLevel(Math.max(0, Math.min(this.levels.length - 1, +lv - 1)), { skipIntro: this.params.has('skip') }); }
     else this.toMenu(true);
@@ -391,6 +400,7 @@ export class Game {
     WET.time.value = this.time;
     this.updateFocus();
     this.renderer.render(dt, this.time);
+    if (this._hideLoadingAfterFrame) { this._hideLoadingAfterFrame = false; this.ui.show('loading', false); }
     if (this.settings.fps) {
       this._fpsA = (this._fpsA || 0) + dt; this._fpsN = (this._fpsN || 0) + 1;
       if (this._fpsA > 0.5) { this.ui.fps(Math.round(this._fpsN / this._fpsA)); this._fpsA = 0; this._fpsN = 0; }
