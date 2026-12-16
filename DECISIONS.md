@@ -46,3 +46,4 @@
 - Diz çökme pozu: çiçek robotun sağında olduğu için sağ el çiçeğe uzanıyor (referansın hikâye anı), sol el kalkık dizde, gövde çiçeğe hafif dönük.
 - Final meydanı (plaza) sisi/ortam ışığı biraz açıldı: robot ve sokak sonundaki Kalp Ağacı silueti okunmuyordu. Yerdeki parlak dikdörtgenler, su birikintilerinde lambayla aydınlanan duvarın yansıması (fiziksel olarak doğru, bırakıldı).
 - Giriş sinematiğinin 2. çekimi robotun yüzüne, ön planda çiçekle (önceden kafanın arkası görünüyordu); diz çökme pozundaki soğuk dolgu ışığı sinematiklerde de açık.
+- Düşman göz halesi oyuncununkinden küçük (göz yarıçapı × 3.2): Hantal'ın kırmızı halesi bütün kafayı kaplayıp biçimini yok ediyordu.

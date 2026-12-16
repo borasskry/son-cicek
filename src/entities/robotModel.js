@@ -147,9 +147,9 @@ export function buildRobot(o = {}) {
     const socket = M(cyl(er * 1.1, er * 1.15, er * 0.6, 24), mats.joint); socket.rotation.x = Math.PI / 2; socket.position.z = -er * 0.3; eg.add(socket);
     const iris = M(new THREE.CircleGeometry(er * 0.95, 28), mats.eye); iris.position.z = 0.004; eg.add(iris); parts.eyes.push(iris);
     const lens = M(sph(er * 0.98, 20, 12, ), mats.glass); lens.scale.z = 0.45; lens.position.z = 0.006; eg.add(lens);
-    const halo = new THREE.Sprite(mats.halo); halo.scale.setScalar(er * 5); halo.position.z = 0.03; eg.add(halo);
+    const halo = new THREE.Sprite(mats.halo); halo.scale.setScalar(er * (opt.haloScale ?? 5)); halo.position.z = 0.03; eg.add(halo);
     // halo is a camera-facing quad: shrink it when the eye faces away so it can't peek out under the chin
-    const hs = er * 5;
+    const hs = er * (opt.haloScale ?? 5);
     halo.onBeforeRender = (r, sc, cam) => {
       eg.getWorldPosition(_hp); eg.getWorldDirection(_hd); _hc.copy(cam.position).sub(_hp).normalize();
       const k = THREE.MathUtils.smoothstep(_hd.dot(_hc), -0.05, 0.45);

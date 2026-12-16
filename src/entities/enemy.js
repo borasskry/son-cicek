@@ -33,7 +33,7 @@ export class Enemy {
     this.game = game; this.type = type; this.T = ENEMY_TYPES[type];
     const T = this.T;
     this.mats = robotMaterials({ damage: 0.75, ...T.model });
-    this.rig = buildRobot({ ...T.model, mats: this.mats, scale: T.scale });
+    this.rig = buildRobot({ haloScale: 3.2, ...T.model, mats: this.mats, scale: T.scale }); // smaller eye glow: a full-size halo hid the whole head
     this.anim = new RobotAnimator(this.rig);
     this.root = this.rig.root;
     this.pos = pos.clone(); this.home = pos.clone(); this.vel = new THREE.Vector3();
