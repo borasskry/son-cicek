@@ -1,0 +1,36 @@
+export const THEMES = {
+  market: {
+    fog: '#0b1322', fogDensity: 0.03, bg: '#060a13', hemiSky: '#1d3157', hemiGround: '#0b0710', hemiInt: 0.55,
+    neon: ['#2ee8ff', '#ff3fb4', '#7d5cff', '#ff9a3c', '#2ee8ff', '#ff3fb4'], lamp: '#ff8a3a',
+    words: ['OTEL', 'BAR', 'ÇAY', 'RAMEN', '24 SAAT', 'TAMİR', 'KEBAP', 'NEON', 'PANSİYON', 'OYUN', 'ECZANE', 'KAHVE', 'SİBER', 'LOKANTA', 'BERBER', 'KARAOKE', 'DÖNER'],
+    vwords: ['OTEL', 'BAR', 'ÇAY', 'RAMEN', 'NEON', 'OYUN', 'SAAT', 'AÇIK', 'KAFE'],
+    rain: 1, mist: '#2a4a7a', moon: '#6b8fd6', cableDensity: 1, signDensity: 0.75, propDensity: 1,
+  },
+  canal: {
+    fog: '#081a1d', fogDensity: 0.036, bg: '#041012', hemiSky: '#174a52', hemiGround: '#05100f', hemiInt: 0.5,
+    neon: ['#2bffc6', '#2ee8ff', '#ff5fa8', '#c6ff4d', '#2bffc6'], lamp: '#ffb060',
+    words: ['İSKELE', 'BALIK', 'FERİBOT', 'MEYHANE', 'TERSANE', 'LİMAN', 'KAYIK', 'MİDYE', 'SU'],
+    vwords: ['LİMAN', 'BALIK', 'BAR', 'OTEL', 'SU'],
+    rain: 1.2, mist: '#1f6a6a', moon: '#5ec2c8', cableDensity: 0.8, signDensity: 0.6, propDensity: 0.8,
+  },
+  factory: {
+    fog: '#1a110b', fogDensity: 0.03, bg: '#0d0805', hemiSky: '#4a2d1a', hemiGround: '#0a0604', hemiInt: 0.55,
+    neon: ['#ff6a2a', '#ffcc33', '#ff2a40', '#2ee8ff'], lamp: '#ff9a40',
+    words: ['TEHLİKE', 'DÖKÜMHANE', 'HAT 7', 'YÜKSEK VOLTAJ', 'DEPO', 'ÇIKIŞ', 'PRES'],
+    vwords: ['DİKKAT', 'HAT', 'GAZ', 'ÇIKIŞ'],
+    rain: 0.8, mist: '#7a4a2a', moon: '#d08a50', cableDensity: 1.3, signDensity: 0.4, propDensity: 1.3,
+  },
+  roofs: {
+    fog: '#150c22', fogDensity: 0.022, bg: '#0a0614', hemiSky: '#3a2560', hemiGround: '#0a0610', hemiInt: 0.6,
+    neon: ['#d24bff', '#ff3fb4', '#2ee8ff', '#7d5cff'], lamp: '#ff7ad9',
+    words: ['GÖKYÜZÜ', 'ANTEN', 'HOLO', 'KULE', 'YAYIN', 'ZİRVE'],
+    vwords: ['KULE', 'HOLO', 'YAYIN'],
+    rain: 1.4, mist: '#5a2a8a', moon: '#9a7aff', cableDensity: 0.6, signDensity: 0.5, propDensity: 1,
+  },
+  plaza: {
+    fog: '#0b1410', fogDensity: 0.026, bg: '#050a08', hemiSky: '#1f3a2c', hemiGround: '#080a06', hemiInt: 0.55,
+    neon: ['#ffd36b', '#8cff7a', '#2ee8ff', '#ff3fb4'], lamp: '#ffc46b',
+    words: ['MERKEZ', 'KALP', 'VERDANT', 'PARK'], vwords: ['KALP', 'PARK'],
+    rain: 1, mist: '#3a6a4a', moon: '#a0d0a0', cableDensity: 0.5, signDensity: 0.4, propDensity: 0.6,
+  },
+};

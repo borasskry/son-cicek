@@ -1,0 +1,5 @@
+node_modules
+dist
+docs/screens/*.png
+!docs/screens/latest-*.png
+*.log

@@ -1,0 +1,142 @@
+// DOM overlay: menus, HUD, cinematic subtitles, notes, results.
+const $ = (s, r = document) => r.querySelector(s);
+
+export class UI {
+  constructor(game) {
+    this.g = game; this.stack = [];
+    this.el = {
+      loading: $('#loading'), menu: $('#menu'), chapters: $('#chapters'), settings: $('#settings'), controls: $('#controls'), credits: $('#credits'),
+      hud: $('#hud'), pause: $('#pause'), note: $('#note'), levelEnd: $('#levelEnd'), dead: $('#dead'), cine: $('#cine'), card: $('#chapterCard'), fade: $('#fade'), damage: $('#damage'),
+    };
+    this.hud = {
+      hp: $('.hp .bar i'), hpGhost: $('.hp .bar s'), en: $('.en .bar i'), powers: $('.powers'), score: $('.score b'), combo: $('.combo'), mult: $('.combo .mult'), cnt: $('.combo .cnt'), ctimer: $('.combo .ctimer i'),
+      flowers: $('.flowers b'), ftot: $('.flowers .tot'), objective: $('.objective'), prompt: $('.prompt'), boss: $('.bossbar'), bossFill: $('.bossbar .bar i'), bossLabel: $('.bossbar label'),
+      popups: $('.popups'), toast: $('.toast'), fps: $('.fps'), holo: $('.holo-sub'),
+    };
+    document.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); this.g.audio.play('uiOk'); this.action(b.dataset.act, b); }));
+    document.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('mouseenter', () => this.g.audio.play('ui')));
+    document.querySelectorAll('[data-set]').forEach((inp) => inp.addEventListener('input', () => this.applySetting(inp)));
+    this._scoreShown = 0;
+  }
+  show(name, on = true) { this.el[name].classList.toggle('show', on); }
+  only(name) { for (const k of ['menu', 'chapters', 'settings', 'controls', 'credits', 'pause', 'note', 'levelEnd', 'dead']) this.show(k, k === name); }
+  open(name) { this.stack.push(this.current); this.current = name; this.only(name); this.focusFirst(name); }
+  back() { const prev = this.stack.pop(); this.current = prev; if (prev) { this.only(prev); this.focusFirst(prev); } else this.only(null); }
+  setRoot(name) { this.stack = []; this.current = name; this.only(name); this.focusFirst(name); }
+  focusFirst(name) { const el = this.el[name]; if (!el) return; this._focusIdx = 0; this.updateFocus(); }
+  buttons() { const el = this.el[this.current]; return el ? [...el.querySelectorAll('button:not(.hidden):not([disabled])')] : []; }
+  updateFocus() { const bs = this.buttons(); bs.forEach((b, i) => b.classList.toggle('focus', i === this._focusIdx)); }
+  // gamepad / keyboard menu navigation
+  navigate(input) {
+    if (!this.current) return;
+    const bs = this.buttons(); if (!bs.length) return;
+    const k = input.keys, p = input.padBtn;
+    const up = k.up || p.up, down = k.down || p.down;
+    const t = performance.now();
+    if ((up || down) && (!this._navT || t - this._navT > 180)) {
+      this._navT = t; this._focusIdx = ((this._focusIdx || 0) + (down ? 1 : -1) + bs.length) % bs.length; this.updateFocus(); this.g.audio.play('ui');
+    }
+    if (!up && !down) this._navT = 0;
+    const conf = (k.confirm || p.confirm || p.jump);
+    if (conf && !this._conf) { const b = bs[this._focusIdx || 0]; if (b) b.click(); }
+    this._conf = conf;
+  }
+  action(act, btn) {
+    const g = this.g;
+    switch (act) {
+      case 'new': g.newGame(); break;
+      case 'continue': g.continueGame(); break;
+      case 'chapters': this.fillChapters(); this.open('chapters'); break;
+      case 'settings': this.fillSettings(); this.open('settings'); break;
+      case 'controls': this.open('controls'); break;
+      case 'credits': this.open('credits'); break;
+      case 'back': this.back(); break;
+      case 'resume': g.resume(); break;
+      case 'restartCp': g.resume(); g.respawn(); break;
+      case 'quit': g.toMenu(); break;
+      case 'closeNote': g.closeNote(); break;
+      case 'next': g.nextLevel(); break;
+      case 'retry': g.retryLevel(); break;
+      case 'chapter': g.startLevel(+btn.dataset.idx); break;
+    }
+  }
+  fillChapters() {
+    const list = $('.chapter-list'); list.innerHTML = '';
+    const save = this.g.save;
+    this.g.levels.forEach((L, i) => {
+      const b = document.createElement('button');
+      b.dataset.act = 'chapter'; b.dataset.idx = i;
+      const best = save.best[L.id] || 0;
+      b.innerHTML = `<span class="cn">${L.name.toUpperCase()}</span><span class="ct">${L.title}</span><span class="cp">${L.place}</span><span class="cs">${best ? 'En iyi: ' + best.toLocaleString('tr-TR') : ''}</span>`;
+      if (i > save.unlocked) b.disabled = true;
+      b.addEventListener('click', (e) => { e.stopPropagation(); this.g.audio.play('uiOk'); this.action('chapter', b); });
+      list.appendChild(b);
+    });
+  }
+  fillSettings() {
+    const s = this.g.settings;
+    document.querySelectorAll('[data-set]').forEach((inp) => { const v = s[inp.dataset.set]; if (inp.type === 'checkbox') inp.checked = !!v; else inp.value = v; });
+  }
+  applySetting(inp) {
+    const k = inp.dataset.set; const v = inp.type === 'checkbox' ? inp.checked : inp.type === 'range' ? +inp.value : inp.value;
+    this.g.setSetting(k, v);
+  }
+  // ---------- HUD ----------
+  setHUD(on) { this.el.hud.classList.toggle('show', on); }
+  updateHUD(g) {
+    const p = g.player, h = this.hud;
+    const hpk = Math.max(0, p.hp / p.maxHp);
+    h.hp.style.transform = `scaleX(${hpk})`; h.hpGhost.style.transform = `scaleX(${hpk})`;
+    h.en.style.transform = `scaleX(${p.energy / p.maxEnergy})`;
+    this.el.damage.classList.toggle('low', hpk < 0.3 && !p.dead);
+    // score roll
+    this._scoreShown += (g.score - this._scoreShown) * 0.2; if (Math.abs(g.score - this._scoreShown) < 1) this._scoreShown = g.score;
+    h.score.textContent = Math.round(this._scoreShown).toLocaleString('tr-TR');
+    const cm = g.comboMult();
+    h.combo.classList.toggle('on', g.combo >= 2);
+    h.mult.textContent = 'x' + cm.toFixed(1).replace('.0', '');
+    h.cnt.textContent = g.combo + ' KOMBO';
+    h.ctimer.style.transform = `scaleX(${Math.max(0, g.comboT / 3)})`;
+    h.flowers.textContent = g.flowersGot; h.ftot.textContent = g.flowersTotal;
+    let pw = '';
+    if (p.overcharge > 0) pw += `<span style="color:#7fd8ff">VOLT ${Math.ceil(p.overcharge)}</span>`;
+    if (p.shield > 0) pw += `<span style="color:#b9a0ff">KALKAN ${Math.ceil(p.shield)}</span>`;
+    if (pw !== this._pw) { h.powers.innerHTML = pw; this._pw = pw; }
+    if (g.boss && !g.boss.dead && g.boss.active) { h.boss.classList.add('on'); h.bossFill.style.transform = `scaleX(${Math.max(0, g.boss.hp / g.boss.maxHp)})`; } else h.boss.classList.remove('on');
+  }
+  objective(t) { this.hud.objective.innerHTML = t; this.hud.objective.style.display = t ? '' : 'none'; }
+  prompt(t) { if (t) this.hud.prompt.innerHTML = t; this.hud.prompt.classList.toggle('on', !!t); }
+  toast(t, dur = 2.2) {
+    const el = this.hud.toast; el.innerHTML = t; el.classList.add('on');
+    clearTimeout(this._toastT); this._toastT = setTimeout(() => el.classList.remove('on'), dur * 1000);
+  }
+  popup(text, x, y, color = '#fff') {
+    const d = document.createElement('div'); d.className = 'popup'; d.textContent = text; d.style.left = x + 'px'; d.style.top = y + 'px'; d.style.color = color;
+    this.hud.popups.appendChild(d); setTimeout(() => d.remove(), 1150);
+  }
+  flashDamage() { const d = this.el.damage; d.style.transition = 'none'; d.style.opacity = 0.9; requestAnimationFrame(() => { d.style.transition = 'opacity .5s'; d.style.opacity = ''; }); }
+  fps(v) { this.hud.fps.textContent = v ? v + ' FPS' : ''; }
+  holoSub(speaker, text) { const h = this.hud.holo; if (!text) { h.classList.remove('on'); return; } h.innerHTML = `<b>${speaker}</b>${text}`; h.classList.add('on'); }
+  // ---------- cinematic ----------
+  cine(on) { this.el.cine.classList.toggle('show', on); requestAnimationFrame(() => this.el.cine.classList.toggle('bars', on)); if (!on) this.subtitle(null); }
+  subtitle(text, speaker) { const s = $('#cine .sub'); if (!text) { s.classList.remove('on'); return; } s.innerHTML = (speaker ? `<b>${speaker}</b>` : '') + text; s.classList.add('on'); }
+  chapterCard(L, on) { if (on) { $('.cc-num').textContent = L.name.toUpperCase(); $('.cc-title').textContent = L.title; $('.cc-place').textContent = L.place; } this.el.card.classList.toggle('on', on); }
+  fade(on) { this.el.fade.classList.toggle('on', on); }
+  setLoading(k, txt) { $('.loadbar i').style.width = Math.round(k * 100) + '%'; if (txt) $('.loadtxt').textContent = txt; }
+  // ---------- note & results ----------
+  showNote(n) { $('.note-title').textContent = n.title; $('.note-text').textContent = n.text; this.setRoot('note'); }
+  showResults(r) {
+    $('.le-kicker').textContent = r.kicker; $('.le-title').textContent = r.title;
+    $('.le-rows').innerHTML = r.rows.map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('');
+    $('.le-total').textContent = r.total.toLocaleString('tr-TR');
+    $('.le-best').textContent = r.best;
+    $('#levelEnd [data-act=next]').classList.toggle('hidden', !r.hasNext);
+    this.setRoot('levelEnd');
+  }
+  setMenuInfo(save, levels) {
+    $('#menu [data-act=continue]').classList.toggle('hidden', !(save.unlocked > 0 || save.lastLevel > 0));
+    const total = Object.values(save.best).reduce((a, b) => a + b, 0);
+    $('.hiscore').textContent = total ? `EN YÜKSEK TOPLAM SKOR · ${total.toLocaleString('tr-TR')}` : '';
+  }
+  pauseStats(t) { $('.pause-stats').textContent = t; }
+}

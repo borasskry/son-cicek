@@ -1,0 +1,116 @@
+// Magical glowing flowers that shed motes of light.
+import * as THREE from 'three';
+import { glowTexture } from '../gfx/textures.js';
+
+export const FLOWER_TYPES = {
+  isik: { name: 'Işık Çiçeği', petal: '#ffd27a', edge: '#7fe8ff', core: '#fff4d0', glow: '#ffc46b', points: 100, petals: 6, size: 1, light: '#ffb85a' },
+  yildiz: { name: 'Yıldız Çiçeği', petal: '#ff6fd8', edge: '#ffe0ff', core: '#ffffff', glow: '#ff5fd0', points: 500, petals: 8, size: 1.15, light: '#ff5fd0' },
+  sifa: { name: 'Şifa Çiçeği', petal: '#7dff9a', edge: '#e0ffe8', core: '#f0fff0', glow: '#5dff8a', points: 50, heal: 35, petals: 5, size: 1, light: '#5dff8a' },
+  volt: { name: 'Volt Çiçeği', petal: '#4fc8ff', edge: '#ffffff', core: '#e0f8ff', glow: '#3fb8ff', points: 50, power: 'overcharge', petals: 5, size: 1.05, light: '#3fb8ff' },
+  kalkan: { name: 'Kalkan Çiçeği', petal: '#a57bff', edge: '#e8dcff', core: '#ffffff', glow: '#9a6bff', points: 50, power: 'shield', petals: 6, size: 1.05, light: '#9a6bff' },
+  kok: { name: 'Kök Çiçeği', petal: '#fff0c0', edge: '#7fe8ff', core: '#ffffff', glow: '#ffe08a', points: 1000, petals: 9, size: 2.3, light: '#ffd27a', goal: true },
+};
+
+function petalGeometry(L = 0.22, W = 0.09, bend = 1.3, cup = 2.2) {
+  const g = new THREE.PlaneGeometry(1, 1, 4, 10);
+  const p = g.attributes.position, col = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const u = p.getX(i), v = p.getY(i) + 0.5;
+    const w = Math.sin(Math.PI * Math.pow(v, 0.75)) * W * (1 - v * 0.25);
+    const x = u * 2 * w;
+    const a = v * bend;
+    let y = (L / bend) * Math.sin(a), z = (L / bend) * (1 - Math.cos(a));
+    z -= (x * x) * cup * 4;
+    p.setXYZ(i, x, y, z);
+    const e = Math.min(1, Math.abs(u) * 2) * 0.6 + v * 0.5;
+    col[i * 3] = v; col[i * 3 + 1] = e; col[i * 3 + 2] = 0; // packed: v, edge
+  }
+  g.setAttribute('aPack', new THREE.BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
+const PETAL = petalGeometry();
+const LEAF = petalGeometry(0.2, 0.06, 1.0, 1.0);
+
+function petalMaterial(t) {
+  return new THREE.ShaderMaterial({
+    side: THREE.DoubleSide, transparent: true, depthWrite: true,
+    uniforms: { uBase: { value: new THREE.Color(t.core) }, uPetal: { value: new THREE.Color(t.petal) }, uEdge: { value: new THREE.Color(t.edge) }, uInt: { value: 1.35 }, uTime: { value: 0 } },
+    vertexShader: `attribute vec3 aPack; varying vec3 vP; uniform float uTime;
+      void main(){ vP = aPack; vec3 p = position; p.x += sin(uTime*2.0 + position.y*20.0) * 0.004 * aPack.x;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.0); }`,
+    fragmentShader: `uniform vec3 uBase; uniform vec3 uPetal; uniform vec3 uEdge; uniform float uInt; uniform float uTime; varying vec3 vP;
+      void main(){ vec3 c = mix(uBase, uPetal, smoothstep(0.0, 0.6, vP.x));
+        c = mix(c, uEdge, smoothstep(0.55, 1.0, vP.y) * 0.8);
+        float vein = smoothstep(0.92, 1.0, 1.0 - abs(fract(vP.y*3.0) - 0.5)*2.0) * 0.15;
+        gl_FragColor = vec4(c * (uInt + vein) * (0.85 + 0.15*sin(uTime*3.0)), 0.95); }`,
+  });
+}
+
+export class Flower {
+  constructor(game, type, pos) {
+    this.game = game; this.type = type; this.t = FLOWER_TYPES[type];
+    this.pos = pos.clone(); this.alive = true; this.time = Math.random() * 10; this.grow = 0;
+    const T = this.t, root = (this.root = new THREE.Group());
+    root.position.copy(pos); root.scale.setScalar(0.001);
+    const S = T.size;
+    const stemCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.03, 0.12, 0.01), new THREE.Vector3(-0.02, 0.26, -0.01), new THREE.Vector3(0.01, 0.4, 0)]);
+    const stemMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(T.edge).multiplyScalar(0.5).lerp(new THREE.Color('#3aff9a'), 0.4).multiplyScalar(0.9) });
+    const stem = new THREE.Mesh(new THREE.TubeGeometry(stemCurve, 12, 0.008, 5), stemMat);
+    const flower = (this.flower = new THREE.Group()); flower.add(stem); flower.scale.setScalar(S); root.add(flower);
+    this.mat = petalMaterial(T);
+    const leafMat = petalMaterial({ core: '#1a6a5a', petal: '#2aa88a', edge: '#7fffe0' }); leafMat.uniforms.uInt.value = 0.9;
+    this.leafMat = leafMat;
+    for (const [y, a] of [[0.1, 0.3], [0.17, 3.5]]) {
+      const lf = new THREE.Mesh(LEAF, leafMat); lf.position.y = y; lf.rotation.set(-1.0, a, 0); flower.add(lf);
+    }
+    const head = (this.head = new THREE.Group()); head.position.y = 0.4; flower.add(head);
+    for (let i = 0; i < T.petals; i++) {
+      const p = new THREE.Mesh(PETAL, this.mat); p.rotation.order = 'YXZ'; p.rotation.y = (i / T.petals) * Math.PI * 2; p.rotation.x = -0.55; head.add(p);
+    }
+    const inner = new THREE.Group(); head.add(inner); inner.rotation.y = 0.4; inner.scale.setScalar(0.6);
+    for (let i = 0; i < Math.ceil(T.petals / 2); i++) { const p = new THREE.Mesh(PETAL, this.mat); p.rotation.order = 'YXZ'; p.rotation.y = (i / Math.ceil(T.petals / 2)) * Math.PI * 2; p.rotation.x = -0.2; inner.add(p); }
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(T.core).multiplyScalar(5) }));
+    core.position.y = 0.03; head.add(core);
+    const halo = (this.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: new THREE.Color(T.glow), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.6 })));
+    halo.scale.setScalar(1.1 * S); halo.position.y = 0.42 * S; root.add(halo);
+    const groundGlow = (this.groundGlow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glowTexture(), color: new THREE.Color(T.glow).multiplyScalar(0.6), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })));
+    groundGlow.rotation.x = -Math.PI / 2; groundGlow.position.y = 0.02; groundGlow.scale.setScalar(1.8 * S); root.add(groundGlow);
+    this.color = new THREE.Color(T.glow);
+    this.moteColor = new THREE.Color(T.glow).multiplyScalar(1.6);
+    this.emitter = game.pool.add(new THREE.Vector3(pos.x, pos.y + 0.5 * S, pos.z), T.light, 9 * S, 6 * S, { priority: 2 });
+    this.moteT = 0;
+    game.scene.add(root);
+  }
+  update(dt) {
+    if (!this.alive) return;
+    this.time += dt;
+    this.grow = Math.min(1, this.grow + dt * 0.8);
+    const g = 1 - Math.pow(1 - this.grow, 3);
+    this.root.scale.setScalar(g);
+    this.mat.uniforms.uTime.value = this.time; this.leafMat.uniforms.uTime.value = this.time;
+    this.head.rotation.y += dt * 0.4;
+    this.flower.rotation.z = Math.sin(this.time * 1.3) * 0.06;
+    this.flower.rotation.x = Math.sin(this.time * 0.9) * 0.05;
+    const pulse = 0.85 + Math.sin(this.time * 3) * 0.15;
+    this.halo.material.opacity = 0.5 * pulse; this.emitter.mult = pulse;
+    // motes
+    this.moteT -= dt;
+    const fx = this.game.glow;
+    if (this.moteT <= 0 && fx) {
+      this.moteT = 0.05 / this.t.size;
+      const a = Math.random() * Math.PI * 2, r = 0.05 + Math.random() * 0.35 * this.t.size;
+      const p = this.root.position;
+      fx.spawn(p.x + Math.cos(a) * r, p.y + 0.3 + Math.random() * 0.3 * this.t.size, p.z + Math.sin(a) * r,
+        Math.cos(a + 1.5) * 0.25, 0.25 + Math.random() * 0.4, Math.sin(a + 1.5) * 0.25, this.moteColor, 1.6 + Math.random() * 1.5, 0.025 + Math.random() * 0.045, 0.3, 0.05);
+    }
+  }
+  collect() {
+    this.alive = false;
+    this.game.pool.remove(this.emitter);
+    const p = this.root.position.clone(); p.y += 0.4;
+    this.game.glow.burst(p, this.moteColor, 60, 3.5, 1.1, 0.12, -1);
+    this.game.scene.remove(this.root);
+  }
+  dispose() { if (this.alive) { this.game.pool.remove(this.emitter); this.game.scene.remove(this.root); } this.alive = false; }
+}

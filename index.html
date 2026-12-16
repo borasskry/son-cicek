@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#05070c" />
+  <meta name="description" content="Son Çiçek — yağmurlu, terk edilmiş bir siberpunk şehirde son çalışan bakım robotunun büyülü çiçekleri toplama macerası." />
+  <title>Son Çiçek</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='30' fill='%2305070c'/><g fill='%23ffd27a'><ellipse cx='32' cy='20' rx='7' ry='12'/><ellipse cx='32' cy='44' rx='7' ry='12'/><ellipse cx='20' cy='32' rx='12' ry='7'/><ellipse cx='44' cy='32' rx='12' ry='7'/></g><circle cx='32' cy='32' r='6' fill='%237fe8ff'/></svg>" />
+  <link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+  <div id="app">
+    <div id="view"></div>
+    <div id="ui">
+      <div id="loading" class="screen show">
+        <div class="logo">SON <span>ÇİÇEK</span></div>
+        <div class="loadbar"><i></i></div>
+        <div class="loadtxt">Şehir hazırlanıyor…</div>
+      </div>
+
+      <div id="menu" class="screen">
+        <div class="menu-left">
+          <h1 class="logo">SON <span>ÇİÇEK</span></h1>
+          <div class="tag">Yağmur hiç dinmedi. Işıklar hâlâ yanıyor — kimse için.</div>
+          <nav class="menu-nav">
+            <button data-act="continue" class="hidden">Devam Et</button>
+            <button data-act="new">Yeni Oyun</button>
+            <button data-act="chapters">Bölümler</button>
+            <button data-act="settings">Ayarlar</button>
+            <button data-act="controls">Kontroller</button>
+            <button data-act="credits">Yapımcılar</button>
+          </nav>
+          <div class="hiscore"></div>
+        </div>
+        <div class="menu-hint">Tıkla ve başla · Ses için bir tuşa bas</div>
+      </div>
+
+      <div id="chapters" class="screen panel">
+        <h2>Bölümler</h2>
+        <div class="chapter-list"></div>
+        <button data-act="back">Geri</button>
+      </div>
+
+      <div id="settings" class="screen panel">
+        <h2>Ayarlar</h2>
+        <div class="form">
+          <label>Grafik kalitesi
+            <select data-set="quality"><option value="low">Düşük</option><option value="medium">Orta</option><option value="high">Yüksek</option><option value="ultra">Ultra</option></select>
+          </label>
+          <label>Ana ses <input type="range" min="0" max="1" step="0.05" data-set="master" /></label>
+          <label>Müzik <input type="range" min="0" max="1" step="0.05" data-set="music" /></label>
+          <label>Efektler <input type="range" min="0" max="1" step="0.05" data-set="sfx" /></label>
+          <label>Kamera hassasiyeti <input type="range" min="0.3" max="2.5" step="0.05" data-set="sens" /></label>
+          <label class="check"><input type="checkbox" data-set="invertY" /> Y eksenini ters çevir</label>
+          <label class="check"><input type="checkbox" data-set="shake" /> Ekran sarsıntısı</label>
+          <label class="check"><input type="checkbox" data-set="fps" /> FPS göster</label>
+        </div>
+        <button data-act="back">Geri</button>
+      </div>
+
+      <div id="controls" class="screen panel">
+        <h2>Kontroller</h2>
+        <div class="ctl-grid">
+          <div><h3>Klavye / Fare</h3>
+            <p><kbd>W A S D</kbd> Hareket</p><p><kbd>Fare</kbd> Kamera</p><p><kbd>Boşluk</kbd> Zıpla</p><p><kbd>Shift</kbd> Atılma (dash)</p>
+            <p><kbd>Sol tık</kbd> / <kbd>J</kbd> Yumruk kombosu (3. vuruş elektrik)</p><p><kbd>Sağ tık</kbd> / <kbd>K</kbd> Enerji atışı</p>
+            <p><kbd>E</kbd> Etkileşim (not, hologram)</p><p><kbd>Q</kbd> Kamerayı ortala</p><p><kbd>Esc</kbd> Duraklat</p></div>
+          <div><h3>Gamepad</h3>
+            <p><kbd>Sol çubuk</kbd> Hareket</p><p><kbd>Sağ çubuk</kbd> Kamera</p><p><kbd>A</kbd> Zıpla</p><p><kbd>X</kbd> / <kbd>RB</kbd> Yumruk</p>
+            <p><kbd>B</kbd> / <kbd>RT</kbd> Enerji atışı</p><p><kbd>LB</kbd> / <kbd>LT</kbd> Atılma</p><p><kbd>Y</kbd> Etkileşim</p><p><kbd>Start</kbd> Duraklat</p>
+            <h3>Dokunmatik</h3><p>Sol: sanal çubuk · Sağ: sürükleyerek kamera · Düğmeler: zıpla, vur, ateş, atıl</p></div>
+        </div>
+        <div class="tips"><b>İpuçları:</b> Vuruşları art arda bağlayıp kombo çarpanını yükselt. Uzaktan atılan virüs kürelerini yumrukla geri sektirebilirsin. Volt Çiçeği sınırsız enerji, Kalkan Çiçeği koruma verir.</div>
+        <button data-act="back">Geri</button>
+      </div>
+
+      <div id="credits" class="screen panel">
+        <h2>Yapımcılar</h2>
+        <p class="credits-text">Son Çiçek — tek gecede yazılmış prosedürel bir siberpunk masalı.<br><br>
+          Tüm modeller, dokular, sesler ve müzik kod ile üretildi.<br>Three.js · postprocessing · Web Audio · Vite<br><br>
+          Yağmurda bekleyen tüm küçük robotlara.</p>
+        <button data-act="back">Geri</button>
+      </div>
+
+      <div id="hud">
+        <div class="hud-tl">
+          <div class="meter hp"><label>GÖVDE</label><div class="bar"><i></i><s></s></div></div>
+          <div class="meter en"><label>ENERJİ</label><div class="bar"><i></i></div></div>
+          <div class="powers"></div>
+        </div>
+        <div class="hud-tr">
+          <div class="score"><b>0</b></div>
+          <div class="combo"><span class="mult">x1</span><span class="cnt"></span><div class="ctimer"><i></i></div></div>
+          <div class="flowers"><span class="ico">✿</span> <b>0</b>/<span class="tot">0</span></div>
+        </div>
+        <div class="objective"></div>
+        <div class="prompt"></div>
+        <div class="bossbar"><label>KOLOS — Gri Çürüme'nin Kalbi</label><div class="bar"><i></i></div></div>
+        <div class="popups"></div>
+        <div class="toast"></div>
+        <div class="fps"></div>
+        <div class="holo-sub"></div>
+      </div>
+      <div id="damage"></div>
+
+      <div id="cine">
+        <div class="lb top"></div><div class="lb bot"></div>
+        <div class="sub"></div>
+        <div class="skip">Atla: <kbd>Boşluk</kbd> / <kbd>Enter</kbd></div>
+      </div>
+      <div id="chapterCard"><div class="cc-num"></div><div class="cc-title"></div><div class="cc-place"></div></div>
+
+      <div id="pause" class="screen panel">
+        <h2>Duraklatıldı</h2>
+        <div class="pause-stats"></div>
+        <nav class="menu-nav">
+          <button data-act="resume">Devam</button>
+          <button data-act="restartCp">Kontrol noktasından başla</button>
+          <button data-act="settings">Ayarlar</button>
+          <button data-act="controls">Kontroller</button>
+          <button data-act="quit">Ana Menü</button>
+        </nav>
+      </div>
+
+      <div id="note" class="screen panel">
+        <div class="note-kicker">BULUNAN NOT</div>
+        <h2 class="note-title"></h2>
+        <div class="note-text"></div>
+        <button data-act="closeNote">Kapat <kbd>E</kbd></button>
+      </div>
+
+      <div id="levelEnd" class="screen panel">
+        <div class="le-kicker"></div>
+        <h2 class="le-title"></h2>
+        <div class="le-rows"></div>
+        <div class="le-total"></div>
+        <div class="le-best"></div>
+        <nav class="menu-nav row">
+          <button data-act="next">Sonraki Bölüm</button>
+          <button data-act="retry">Tekrar Oyna</button>
+          <button data-act="quit">Ana Menü</button>
+        </nav>
+      </div>
+
+      <div id="dead" class="screen">
+        <div class="dead-title">PAS-7 DEVRE DIŞI</div>
+        <div class="dead-sub">Yeniden başlatılıyor…</div>
+      </div>
+
+      <div id="fade"></div>
+    </div>
+
+    <div id="touch">
+      <div class="stick"><div class="knob"></div></div>
+      <div class="tbtns">
+        <button data-action="jump" class="tb big">⤒</button>
+        <button data-action="attack" class="tb big">✊</button>
+        <button data-action="shoot" class="tb">✦</button>
+        <button data-action="dash" class="tb">»</button>
+        <button data-action="interact" class="tb small">E</button>
+        <button data-action="pause" class="tb small">II</button>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

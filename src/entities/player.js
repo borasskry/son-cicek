@@ -1,0 +1,205 @@
+// PAS-7: the player robot — movement, combat, health.
+import * as THREE from 'three';
+import { buildRobot, RobotAnimator, robotMaterials } from './robotModel.js';
+import { blobShadowTexture } from '../gfx/textures.js';
+import { dampAngle, clamp } from '../core/math.js';
+
+const ATTACKS = [
+  { type: 'jab', side: 1, dur: 0.3, hitAt: 0.35, dmg: 12, range: 1.45, knock: 3, stop: 0.045 },
+  { type: 'jab', side: -1, dur: 0.3, hitAt: 0.35, dmg: 14, range: 1.45, knock: 3.5, stop: 0.05 },
+  { type: 'uppercut', side: 1, dur: 0.52, hitAt: 0.38, dmg: 26, range: 2.3, knock: 7, stop: 0.11, zap: true },
+];
+
+export class Player {
+  constructor(game) {
+    this.game = game;
+    this.mats = robotMaterials({ seed: 3, rust: 0.36, base: [0.6, 0.6, 0.6], rustCol: [0.42, 0.22, 0.1] });
+    this.rig = buildRobot({ mats: this.mats, scale: 1 });
+    this.anim = new RobotAnimator(this.rig);
+    this.root = this.rig.root;
+    this.radius = 0.32; this.height = 1.2;
+    this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.yaw = Math.PI;
+    this.maxHp = 100; this.maxEnergy = 100;
+    const shadow = (this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: blobShadowTexture(), transparent: true, depthWrite: false, opacity: 0.8 })));
+    shadow.rotation.x = -Math.PI / 2; shadow.scale.setScalar(1.0);
+    this.eyeLight = new THREE.PointLight('#4fd8ff', 1.6, 3.5, 2);
+    this.eyeLight.position.set(0, 1.05, 0.45);
+    this.root.add(this.eyeLight);
+    // shield bubble
+    this.shieldMesh = new THREE.Mesh(new THREE.SphereGeometry(0.85, 24, 16), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { uTime: { value: 0 }, uA: { value: 0 } },
+      vertexShader: `varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ vN = normalize(normalMatrix*normal); vec4 mv = modelViewMatrix*vec4(position,1.0); vV = normalize(-mv.xyz); vP = position; gl_Position = projectionMatrix*mv; }`,
+      fragmentShader: `uniform float uTime; uniform float uA; varying vec3 vN; varying vec3 vV; varying vec3 vP;
+        void main(){ float f = pow(1.0 - abs(dot(vN, vV)), 2.5); float hex = step(0.92, fract(vP.y*12.0 + uTime)) * 0.4;
+          float a = (f + hex * f) * uA; gl_FragColor = vec4(vec3(0.6,0.45,1.0) * a * 2.0, a); }`,
+    }));
+    this.shieldMesh.position.y = 0.6; this.root.add(this.shieldMesh); this.shieldMesh.visible = false;
+    this.reset();
+  }
+  addTo(scene) { scene.add(this.root); scene.add(this.shadow); }
+  reset() {
+    this.hp = this.maxHp; this.energy = this.maxEnergy; this.vel.set(0, 0, 0);
+    this.onGround = true; this.coyote = 0; this.jumpBuf = 0; this.airDash = true;
+    this.dashT = 0; this.dashCd = 0; this.dashDir = new THREE.Vector3();
+    this.atk = null; this.atkT = 0; this.combo = 0; this.comboWindow = 0; this.queued = false;
+    this.invuln = 0; this.hurtT = 0; this.shield = 0; this.overcharge = 0; this.shootCd = 0;
+    this.dead = false; this.deadT = 0; this.kneel = false; this.safePos = this.pos.clone(); this.safeT = 0;
+    this.stepT = 0; this.landT = 0; this.frozen = false;
+  }
+  setPosition(p, yaw) { this.pos.copy(p); this.safePos.copy(p); if (yaw !== undefined) this.yaw = yaw; this.syncRoot(); }
+  syncRoot() {
+    this.root.position.copy(this.pos); this.root.rotation.y = this.yaw;
+    const g = this.game.level.col.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.1, 0.1);
+    const gy = isFinite(g) ? g : -100;
+    this.shadow.position.set(this.pos.x, gy + 0.02, this.pos.z);
+    const hgt = this.pos.y - gy; this.shadow.material.opacity = clamp(0.85 - hgt * 0.25, 0.1, 0.85);
+    this.shadow.scale.setScalar(1.0 + hgt * 0.15);
+  }
+  forward() { return new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
+
+  update(dt, input, cam) {
+    const g = this.game, col = g.level.col;
+    this.invuln = Math.max(0, this.invuln - dt); this.hurtT = Math.max(0, this.hurtT - dt);
+    this.shield = Math.max(0, this.shield - dt); this.overcharge = Math.max(0, this.overcharge - dt);
+    this.shootCd = Math.max(0, this.shootCd - dt); this.dashCd = Math.max(0, this.dashCd - dt);
+    this.comboWindow = Math.max(0, this.comboWindow - dt);
+    if (!this.dead) this.energy = Math.min(this.maxEnergy, this.energy + dt * 9);
+    if (this.dead) { this.deadT += dt; this.vel.x *= 0.9; this.vel.z *= 0.9; }
+
+    const ctl = !this.dead && !this.frozen;
+    // move input relative to camera
+    const fwd = new THREE.Vector3(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw));
+    const right = new THREE.Vector3(Math.cos(cam.yaw), 0, -Math.sin(cam.yaw));
+    const wish = new THREE.Vector3().addScaledVector(right, ctl ? input.move.x : 0).addScaledVector(fwd, ctl ? input.move.y : 0);
+    const wishLen = Math.min(1, wish.length());
+    if (wishLen > 0.01) wish.normalize();
+
+    // attack
+    if (ctl && input.pressed('attack')) {
+      if (!this.atk) this.startAttack(this.comboWindow > 0 ? (this.combo + 1) % 3 : 0);
+      else this.queued = true;
+    }
+    if (this.atk) {
+      this.atkT += dt;
+      const p = this.atkT / this.atk.dur;
+      if (!this.atk.hit && p >= this.atk.hitAt) { this.atk.hit = true; g.combat.playerMelee(this, this.atk); }
+      if (p >= 1) {
+        const step = this.atk.step;
+        this.atk = null; this.combo = step; this.comboWindow = 0.45;
+        if (this.queued) { this.queued = false; this.startAttack((step + 1) % 3); }
+      }
+    }
+    // shoot
+    if (ctl && (input.held.shoot) && this.shootCd <= 0) {
+      const cost = this.overcharge > 0 ? 0 : 22;
+      if (this.energy >= cost) {
+        this.energy -= cost; this.shootCd = this.overcharge > 0 ? 0.16 : 0.42;
+        const dir = g.combat.aimDirection(this, cam);
+        this.yaw = Math.atan2(dir.x, dir.z);
+        g.combat.playerShoot(this, dir);
+        this.shootAnim = 0.25;
+      } else if (input.pressed('shoot')) g.audio.play('empty');
+    }
+    this.shootAnim = Math.max(0, (this.shootAnim || 0) - dt);
+    // dash
+    if (ctl && input.pressed('dash') && this.dashCd <= 0 && (this.onGround || this.airDash)) {
+      this.dashT = 0.2; this.dashCd = 0.65; this.invuln = Math.max(this.invuln, 0.25);
+      if (!this.onGround) this.airDash = false;
+      this.dashDir.copy(wishLen > 0.1 ? wish : this.forward());
+      this.yaw = Math.atan2(this.dashDir.x, this.dashDir.z);
+      g.audio.play('dash'); g.camera.addShake(0.12);
+      this.atk = null;
+    }
+    // horizontal velocity
+    const speed = 5.2;
+    if (this.dashT > 0) {
+      this.dashT -= dt;
+      this.vel.x = this.dashDir.x * 17; this.vel.z = this.dashDir.z * 17; this.vel.y = Math.max(this.vel.y, 0);
+      if (Math.random() < 0.9) g.glow.spawn(this.pos.x, this.pos.y + 0.6, this.pos.z, 0, 0.2, 0, new THREE.Color(0.4, 0.85, 1.6), 0.35, 0.35, 1);
+    } else {
+      const atkSlow = this.atk ? 0.25 : 1;
+      const tx = wish.x * speed * wishLen * atkSlow, tz = wish.z * speed * wishLen * atkSlow;
+      const accel = this.onGround ? 14 : 5;
+      this.vel.x += (tx - this.vel.x) * Math.min(1, accel * dt);
+      this.vel.z += (tz - this.vel.z) * Math.min(1, accel * dt);
+      if (wishLen > 0.1 && !this.atk && !this.shootAnim) this.yaw = dampAngle(this.yaw, Math.atan2(wish.x, wish.z), 12, dt);
+      if (this.atk && this.atk.lunge) { this.vel.x += this.atk.lunge.x * dt * 30; this.vel.z += this.atk.lunge.z * dt * 30; }
+    }
+    // jump
+    this.coyote = this.onGround ? 0.12 : this.coyote - dt;
+    this.jumpBuf = ctl && input.pressed('jump') ? 0.13 : this.jumpBuf - dt;
+    if (this.jumpBuf > 0 && this.coyote > 0) {
+      this.vel.y = 7.6; this.onGround = false; this.coyote = 0; this.jumpBuf = 0; g.audio.play('jump');
+    }
+    if (!(input.held.jump) && this.vel.y > 2.5) this.vel.y -= 30 * dt; // variable jump height
+    // gravity
+    if (this.dashT <= 0) this.vel.y -= 22 * dt;
+    // integrate
+    const prevY = this.pos.y;
+    this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt;
+    col.resolve(this.pos, this.radius, this.height);
+    this.pos.y += this.vel.y * dt;
+    const ground = col.groundAt(this.pos.x, this.pos.z, Math.max(prevY, this.pos.y), this.radius);
+    const wasGround = this.onGround;
+    if (this.pos.y <= ground && this.vel.y <= 0) {
+      this.pos.y = ground; this.vel.y = 0; this.onGround = true; this.airDash = true;
+      if (!wasGround) { g.audio.play('land'); g.glow.burst(new THREE.Vector3(this.pos.x, ground + 0.05, this.pos.z), new THREE.Color(0.3, 0.45, 0.7), 8, 1.5, 0.4, 0.08, -2); }
+    } else if (wasGround && this.vel.y <= 0 && this.pos.y - ground < 0.3) { this.pos.y = ground; this.vel.y = 0; this.onGround = true; }
+    else this.onGround = false;
+    // safe pos tracking
+    this.safeT -= dt;
+    if (this.onGround && this.safeT <= 0) { this.safePos.copy(this.pos); this.safeT = 0.5; }
+    if (this.pos.y < col.killY) g.onPlayerFell();
+    // footsteps
+    const hs = Math.hypot(this.vel.x, this.vel.z);
+    if (this.onGround && hs > 1 && this.dashT <= 0) {
+      this.stepT -= dt * (hs / 5.2);
+      if (this.stepT <= 0) { this.stepT = 0.29; g.audio.play('step'); }
+    }
+    // visuals
+    this.syncRoot();
+    this.shieldMesh.visible = this.shield > 0;
+    this.shieldMesh.material.uniforms.uA.value = Math.min(1, this.shield) * (0.8 + Math.sin(g.time * 20) * 0.05);
+    this.shieldMesh.material.uniforms.uTime.value = g.time;
+    const eb = this.overcharge > 0 ? 5.5 : 3.2;
+    this.mats.eye.color.copy(this.mats.eyeCol).multiplyScalar(this.dead ? 0.3 : eb * (this.hurtT > 0 ? 0.5 : 1));
+    this.eyeLight.intensity = this.dead ? 0.1 : (this.overcharge > 0 ? 3 : 1.6);
+    if (this.overcharge > 0 && Math.random() < 0.5) {
+      const h = this.rig.parts.armL.hand, w = new THREE.Vector3(); h.getWorldPosition(w);
+      g.sparks.burst(w, new THREE.Vector3(0, 1, 0), new THREE.Color(0.4, 0.8, 2), 1, 3, 1.5);
+    }
+    // flicker when invulnerable after hit
+    this.rig.parts.body.visible = !(this.invuln > 0 && this.hurtT > 0 && Math.floor(g.time * 30) % 2 === 0);
+    const camLook = new THREE.Vector3(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw));
+    let lookYaw = Math.atan2(camLook.x, camLook.z) - this.yaw;
+    while (lookYaw > Math.PI) lookYaw -= Math.PI * 2; while (lookYaw < -Math.PI) lookYaw += Math.PI * 2;
+    lookYaw = clamp(lookYaw, -0.8, 0.8) * (hs < 0.5 ? 0.6 : 0.2);
+    this.anim.update(dt, {
+      speed: this.dashT > 0 ? 6 : hs, onGround: this.onGround, dash: this.dashT > 0,
+      attack: this.atk ? this.atkT / this.atk.dur : (this.shootAnim > 0 ? 0.3 : 0), attackType: this.atk ? this.atk.type : 'shoot', attackSide: this.atk ? this.atk.side : -1,
+      hurt: this.hurtT > 0, dead: this.dead, kneel: this.kneel, lookYaw: this.kneel ? -0.15 : lookYaw, lookPitch: this.kneel ? 0.42 : cam.pitch * -0.3, tilt: this.kneel ? 0.18 : 0,
+    });
+  }
+  startAttack(step) {
+    const a = ATTACKS[step];
+    this.atk = { ...a, step, t: 0, hit: false };
+    this.atkT = 0; this.queued = false;
+    const tgt = this.game.combat.nearestEnemy(this.pos, 3.2);
+    if (tgt) { const d = tgt.pos.clone().sub(this.pos); this.yaw = Math.atan2(d.x, d.z); }
+    this.atk.lunge = this.forward().multiplyScalar(step === 2 ? 0.25 : 0.15);
+    this.game.audio.play(step === 2 ? 'whooshBig' : 'whoosh');
+  }
+  damage(n, from) {
+    if (this.dead || this.invuln > 0) return false;
+    const g = this.game;
+    if (this.shield > 0) { g.audio.play('shieldHit'); g.glow.burst(this.pos.clone().setY(this.pos.y + 0.7), new THREE.Color(0.7, 0.5, 1.6), 20, 3, 0.4, 0.1); this.invuln = 0.3; return false; }
+    this.hp -= n; this.invuln = 0.75; this.hurtT = 0.35;
+    if (from) { const d = this.pos.clone().sub(from).setY(0).normalize(); this.vel.x += d.x * 6; this.vel.z += d.z * 6; this.vel.y = Math.max(this.vel.y, 2.5); }
+    g.camera.addShake(0.45); g.hitStop(0.07); g.ui.flashDamage(); g.audio.play('hurt');
+    g.sparks.burst(this.pos.clone().setY(this.pos.y + 0.8), new THREE.Vector3(0, 1, 0), new THREE.Color(1.6, 0.9, 0.4), 18, 6);
+    g.onPlayerHit();
+    if (this.hp <= 0) { this.hp = 0; this.dead = true; this.deadT = 0; this.atk = null; g.onPlayerDied(); }
+    return true;
+  }
+}

@@ -1,0 +1,161 @@
+// Procedural props: lamps, signs, cables, dumpsters, cars, crates...
+import * as THREE from 'three';
+import { mat4 } from './batch.js';
+import { neonSignTexture } from '../gfx/textures.js';
+
+const G = {
+  box: new THREE.BoxGeometry(1, 1, 1),
+  cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 12),
+  cyl6: new THREE.CylinderGeometry(0.5, 0.5, 1, 6),
+  sph: new THREE.IcosahedronGeometry(0.5, 1),
+  cone: new THREE.ConeGeometry(1, 1, 20, 1, true),
+  plane: new THREE.PlaneGeometry(1, 1),
+};
+G.cone.translate(0, -0.5, 0); // apex at origin, pointing down
+
+export function addBox(B, mat, x, y, z, sx, sy, sz, ry = 0, { uv = [2, 2], collide = false, color = null, walk = true, solid = true } = {}) {
+  B.batch.add(G.box, mat, mat4(x, y + sy / 2, z, ry, sx, sy, sz), { uv, color });
+  if (collide) {
+    if (Math.abs(ry) < 0.01 || Math.abs(Math.abs(ry) - Math.PI) < 0.01) B.col.addCentered(x, y, z, sx, sy, sz, { walk, solid });
+    else if (Math.abs(Math.abs(ry) - Math.PI / 2) < 0.01) B.col.addCentered(x, y, z, sz, sy, sx, { walk, solid });
+    else { const r = Math.max(sx, sz) * 0.8; B.col.addCentered(x, y, z, r, sy, r, { walk, solid }); }
+  }
+}
+
+export function lampPost(B, x, z, side, color) {
+  const m = B.mats;
+  const h = 6.2, armLen = 1.8;
+  B.batch.add(G.cyl, m.darkMetal, mat4(x, h / 2, z, 0, 0.16, h, 0.16));
+  B.batch.add(G.cyl, m.darkMetal, mat4(x, 0.3, z, 0, 0.32, 0.6, 0.32));
+  const ax = x - side * armLen / 2;
+  B.batch.add(G.box, m.darkMetal, mat4(ax, h - 0.05, z, 0, armLen, 0.1, 0.1));
+  const hx = x - side * armLen;
+  B.batch.add(G.box, m.darkMetal, mat4(hx, h - 0.15, z, 0, 0.9, 0.18, 0.45));
+  B.batch.add(G.box, m.bulb, mat4(hx, h - 0.27, z, 0, 0.7, 0.05, 0.3), { color });
+  B.col.addCentered(x, 0, z, 0.3, h, 0.3, { walk: false });
+  // light cone
+  B.cones.add(G.cone, m.cone, mat4(hx, h - 0.3, z, 0, 3.2, h - 0.3, 3.2), { color });
+  B.pool.add(new THREE.Vector3(hx, h - 0.9, z), color, 28, 16, { flicker: B.rng.chance(0.15) ? 0.3 : 0 });
+  B.lamps.push(new THREE.Vector3(hx, h - 0.3, z));
+}
+
+// vertical sign hanging from facade (faces along street)
+export function verticalSign(B, x, y, z, side, word, color) {
+  const tex = neonSignTexture(word, color, { vertical: true });
+  const h = Math.min(6, 1.2 * (1 / tex.userData.aspect) * 1.0);
+  const w = 1.1;
+  const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(2.4, 2.4, 2.4), toneMapped: true });
+  const bx = x - side * 0.15;
+  B.batch.add(G.box, B.mats.darkMetal, mat4(bx, y, z, 0, w + 0.12, h + 0.12, 0.22));
+  for (const s of [1, -1]) {
+    const p = new THREE.Mesh(G.plane, mat);
+    p.scale.set(w, h, 1); p.position.set(bx, y + h / 2, z + s * 0.115); p.rotation.y = s > 0 ? 0 : Math.PI;
+    B.group.add(p);
+  }
+  // brackets
+  B.batch.add(G.box, B.mats.darkMetal, mat4(x + side * 0.6, y + h * 0.85, z, 0, 1.2, 0.08, 0.08));
+  B.batch.add(G.box, B.mats.darkMetal, mat4(x + side * 0.6, y + h * 0.15, z, 0, 1.2, 0.08, 0.08));
+  const em = B.pool.add(new THREE.Vector3(bx - side * 0.8, y + h / 2, z), color, 18, 11, { flicker: B.rng.chance(0.2) ? 0.5 : 0 });
+  B.signs.push({ mat, em, base: 2.4, flicker: em.flicker });
+  return h;
+}
+
+// horizontal sign on facade facing the street
+export function wallSign(B, x, y, z, side, word, color, maxW = 6) {
+  const tex = neonSignTexture(word, color, { vertical: false });
+  const h = 1.0, w = Math.min(maxW, h * tex.userData.aspect);
+  const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(2.2, 2.2, 2.2) });
+  const p = new THREE.Mesh(G.plane, mat);
+  p.scale.set(w, h, 1); p.position.set(x - side * 0.08, y, z); p.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+  B.group.add(p);
+  B.batch.add(G.box, B.mats.darkMetal, mat4(x - side * 0.03, y, z, 0, 0.08, h + 0.1, w + 0.1));
+  const em = B.pool.add(new THREE.Vector3(x - side * 1.2, y, z), color, 12, 9, { flicker: B.rng.chance(0.15) ? 0.4 : 0 });
+  B.signs.push({ mat, em, base: 2.2, flicker: em.flicker });
+}
+
+export function shopfront(B, x, z, side, w, lit, color) {
+  const m = B.mats;
+  const fx = x - side * 0.06;
+  const geoRot = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+  if (lit) {
+    B.batch.add(G.plane, m.shopGlow, mat4(fx, 1.75, z, geoRot, w, 3.3, 1), { color });
+    // frame
+    B.batch.add(G.box, m.darkMetal, mat4(fx, 3.45, z, 0, 0.15, 0.15, w + 0.2));
+    B.batch.add(G.box, m.darkMetal, mat4(fx, 1.75, z, 0, 0.12, 3.4, 0.12));
+    B.pool.add(new THREE.Vector3(x - side * 1.5, 1.8, z), color, 8, 7);
+  } else {
+    B.batch.add(G.plane, m.shutter, mat4(fx, 1.75, z, geoRot, w, 3.3, 1), { uv: null });
+  }
+  // awning
+  if (B.rng.chance(0.5)) {
+    const ac = B.rng.pick([0x5a1a22, 0x1a3a5a, 0x2a4a2a, 0x4a3a1a]);
+    B.batch.add(G.box, m.fabric, mat4(x - side * 0.9, 3.75, z, 0, 1.8, 0.06, w, 0, side * 0.35), { color: ac });
+  }
+}
+
+export function cable(B, a, b, sag, thick = 0.025) {
+  const mid = a.clone().add(b).multiplyScalar(0.5); mid.y -= sag;
+  const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+  const g = new THREE.TubeGeometry(curve, 16, thick, 4, false);
+  B.batch.add(g, B.mats.cable, null);
+  g.dispose();
+  return curve;
+}
+
+export function dumpster(B, x, z, ry) {
+  const c = B.rng.pick([0x1d4a2a, 0x2a3a5a, 0x5a2a1a]);
+  addBox(B, B.mats.paintMetal, x, 0, z, 2.0, 1.3, 1.1, ry, { collide: true, color: c, uv: [1.5, 1.5] });
+  addBox(B, B.mats.paintMetal, x, 1.3, z, 2.05, 0.1, 1.15, ry, { color: c });
+}
+export function crate(B, x, y, z, s = 1, ry = 0) { addBox(B, B.mats.crate, x, y, z, s, s, s, ry, { collide: true, uv: [s, s] }); }
+export function barrel(B, x, z, color = 0x6a2a14) {
+  B.batch.add(G.cyl, B.mats.paintMetal, mat4(x, 0.5, z, 0, 0.62, 1.0, 0.62), { color });
+  B.col.addCentered(x, 0, z, 0.6, 1.0, 0.6);
+}
+export function trashBags(B, x, z) {
+  for (let i = 0; i < B.rng.int(2, 5); i++) {
+    const s = B.rng.range(0.45, 0.75);
+    B.batch.add(G.sph, B.mats.plastic, mat4(x + B.rng.range(-0.6, 0.6), s * 0.35, z + B.rng.range(-0.6, 0.6), B.rng.range(0, 6), s, s * 0.75, s));
+  }
+}
+export function cone(B, x, z) {
+  B.batch.add(new THREE.ConeGeometry(0.2, 0.6, 8), B.mats.plastic, mat4(x, 0.3, z), { color: 0xff5a10 });
+}
+export function barrier(B, x, z, ry = 0) {
+  addBox(B, B.mats.concrete, x, 0, z, 2.2, 0.9, 0.5, ry, { collide: true, uv: [2, 2] });
+  addBox(B, B.mats.concrete, x, 0, z, 2.2, 0.25, 0.8, ry, {});
+}
+export function car(B, x, z, ry = 0) {
+  const c = B.rng.pick([0x3a1418, 0x1a2a3a, 0x2a2a2a, 0x4a4a40, 0x14303a]);
+  const q = new THREE.Matrix4().makeRotationY(ry);
+  const P = (lx, ly, lz) => new THREE.Vector3(lx, ly, lz).applyMatrix4(q).add(new THREE.Vector3(x, 0, z));
+  const body = P(0, 0, 0);
+  B.batch.add(G.box, B.mats.carPaint, mat4(body.x, 0.75, body.z, ry, 1.9, 0.75, 4.3), { color: c });
+  const cab = P(0, 0, 0.3);
+  B.batch.add(G.box, B.mats.carPaint, mat4(cab.x, 1.4, cab.z, ry, 1.7, 0.6, 2.2), { color: c });
+  B.batch.add(G.box, B.mats.glass, mat4(cab.x, 1.42, cab.z, ry, 1.72, 0.45, 2.0));
+  for (const [lx, lz] of [[-0.9, 1.4], [0.9, 1.4], [-0.9, -1.4], [0.9, -1.4]]) {
+    const w = P(lx, 0, lz);
+    B.batch.add(G.cyl, B.mats.rubber, mat4(w.x, 0.38, w.z, ry, 0.72, 0.3, 0.72, 0, Math.PI / 2));
+  }
+  // dead tail lights
+  const tl = P(0, 0, -2.16);
+  B.batch.add(G.box, B.mats.tail, mat4(tl.x, 0.95, tl.z, ry, 1.6, 0.12, 0.05));
+  const r = Math.abs(Math.sin(ry)) > 0.7;
+  B.col.addCentered(x, 0, z, r ? 4.3 : 1.9, 1.15, r ? 1.9 : 4.3);
+  B.col.addCentered(x, 0, z, r ? 2.2 : 1.7, 1.7, r ? 1.7 : 2.2);
+}
+export function vending(B, x, z, side, color) {
+  const ry = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+  addBox(B, B.mats.paintMetal, x, 0, z, 0.9, 1.9, 1.1, 0, { collide: true, color: 0x22262c });
+  B.batch.add(G.plane, B.mats.shopGlow, mat4(x - side * 0.46, 1.15, z, ry, 0.8, 1.2, 1), { color });
+  B.pool.add(new THREE.Vector3(x - side * 1.0, 1.2, z), color, 5, 5);
+}
+export function acUnit(B, x, y, z, side) {
+  addBox(B, B.mats.paintMetal, x - side * 0.4, y, z, 0.8, 0.6, 1.0, 0, { color: 0x6a6e74 });
+}
+export function steamVent(B, x, z) {
+  addBox(B, B.mats.darkMetal, x, 0, z, 1.2, 0.08, 1.2, 0);
+  B.steam.push(new THREE.Vector3(x, 0.1, z));
+}
+export { G as PROP_GEO };

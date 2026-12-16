@@ -1,0 +1,231 @@
+// Procedural Web Audio: rain ambience, synthesized SFX and a generative synth score.
+const NOTE = (n) => 440 * Math.pow(2, (n - 69) / 12);
+
+export class AudioEngine {
+  constructor() {
+    this.ready = false; this.vol = { master: 0.8, music: 0.55, sfx: 0.8 };
+    this.listener = { x: 0, y: 0, z: 0, yaw: 0 };
+    this.music = { mode: 'none', step: 0, next: 0, intensity: 0, targetIntensity: 0, root: 57, bpm: 84 };
+    this.lastPlay = {};
+  }
+  init() {
+    if (this.ready) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    const ctx = (this.ctx = new AC());
+    this.master = ctx.createGain(); this.master.gain.value = this.vol.master;
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.005; comp.release.value = 0.2;
+    this.master.connect(comp).connect(ctx.destination);
+    this.sfx = ctx.createGain(); this.sfx.gain.value = this.vol.sfx; this.sfx.connect(this.master);
+    this.mus = ctx.createGain(); this.mus.gain.value = this.vol.music; this.mus.connect(this.master);
+    this.amb = ctx.createGain(); this.amb.gain.value = 0.9; this.amb.connect(this.master);
+    // reverb
+    this.verb = ctx.createConvolver(); this.verb.buffer = this.impulse(3.2, 2.2);
+    this.verbOut = ctx.createGain(); this.verbOut.gain.value = 0.55; this.verb.connect(this.verbOut).connect(this.master);
+    // delay for arps
+    this.delay = ctx.createDelay(1.5); this.delay.delayTime.value = 0.357;
+    this.delayFb = ctx.createGain(); this.delayFb.gain.value = 0.38;
+    const dlp = ctx.createBiquadFilter(); dlp.type = 'lowpass'; dlp.frequency.value = 2400;
+    this.delay.connect(dlp).connect(this.delayFb).connect(this.delay);
+    this.delayOut = ctx.createGain(); this.delayOut.gain.value = 0.35; dlp.connect(this.delayOut).connect(this.mus);
+    this.noiseBuf = this.makeNoise(2);
+    this.musicBus = ctx.createGain(); this.musicBus.connect(this.mus);
+    const mv = ctx.createGain(); mv.gain.value = 0.35; this.musicBus.connect(mv).connect(this.verb);
+    this.startRain();
+    this.ready = true;
+    this.timer = setInterval(() => this.schedule(), 25);
+    this.setVolumes(this.vol);
+  }
+  impulse(sec, decay) {
+    const ctx = this.ctx, len = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay); }
+    return b;
+  }
+  makeNoise(sec) {
+    const ctx = this.ctx, len = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    return b;
+  }
+  setVolumes(v) {
+    Object.assign(this.vol, v);
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    this.master.gain.setTargetAtTime(this.vol.master, t, 0.05);
+    this.mus.gain.setTargetAtTime(this.vol.music, t, 0.05);
+    this.sfx.gain.setTargetAtTime(this.vol.sfx, t, 0.05);
+    this.amb.gain.setTargetAtTime(0.9 * this.vol.sfx, t, 0.05);
+  }
+  // ---------- ambience ----------
+  startRain() {
+    const ctx = this.ctx;
+    const mk = (type, f, q, g) => {
+      const src = ctx.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true; src.playbackRate.value = 0.7 + Math.random() * 0.6;
+      const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+      const gn = ctx.createGain(); gn.gain.value = g;
+      src.connect(fl).connect(gn).connect(this.amb); src.start();
+      return gn;
+    };
+    this.rainHi = mk('bandpass', 3800, 0.4, 0.16);
+    this.rainMid = mk('bandpass', 1200, 0.5, 0.12);
+    this.rainLo = mk('lowpass', 260, 0.7, 0.22);
+    this.rainLevel = 1;
+    this.dripT = 0;
+  }
+  setRain(k) { this.rainLevel = k; if (!this.ready) return; const t = this.ctx.currentTime; this.rainHi.gain.setTargetAtTime(0.16 * k, t, 0.5); this.rainMid.gain.setTargetAtTime(0.12 * k, t, 0.5); this.rainLo.gain.setTargetAtTime(0.22 * Math.max(0.3, k), t, 0.5); }
+  // ---------- helpers ----------
+  env(g, t, a, peak, d, sus = 0.0001) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(Math.max(sus, 0.0001), t + a + d); }
+  osc(type, f0, f1, dur, vol, t, out, { a = 0.005, filter = null, detune = 0 } = {}) {
+    const ctx = this.ctx, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur); o.detune.value = detune;
+    this.env(g, t, a, vol, dur);
+    let n = o; if (filter) { n = n.connect(filter); }
+    n.connect(g).connect(out); o.start(t); o.stop(t + a + dur + 0.05);
+    return o;
+  }
+  noise(dur, vol, t, out, type = 'bandpass', f0 = 1000, f1 = f0, q = 1, a = 0.003) {
+    const ctx = this.ctx, s = ctx.createBufferSource(); s.buffer = this.noiseBuf; s.playbackRate.value = 0.8 + Math.random() * 0.4;
+    const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.setValueAtTime(f0, t); if (f1 !== f0) fl.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); fl.Q.value = q;
+    const g = ctx.createGain(); this.env(g, t, a, vol, dur);
+    s.connect(fl).connect(g).connect(out); s.start(t, Math.random() * 1.5); s.stop(t + a + dur + 0.05);
+  }
+  spatial(pos) {
+    const ctx = this.ctx, g = ctx.createGain(), p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    if (pos) {
+      const dx = pos.x - this.listener.x, dz = pos.z - this.listener.z, d = Math.hypot(dx, dz);
+      g.gain.value = Math.min(1, 6 / Math.max(6, d)) * (d > 40 ? 0 : 1);
+      if (p) { const ang = Math.atan2(dx, dz) - this.listener.yaw; p.pan.value = Math.max(-0.8, Math.min(0.8, -Math.sin(ang))); }
+    }
+    if (p) { g.connect(p).connect(this.sfx); } else g.connect(this.sfx);
+    return g;
+  }
+  play(name, pos = null, arg) {
+    if (!this.ready) return;
+    const now = this.ctx.currentTime;
+    if (this.lastPlay[name] && now - this.lastPlay[name] < 0.03) return;
+    this.lastPlay[name] = now;
+    const t = now + 0.005, out = this.spatial(pos), wet = this.verb;
+    const R = Math.random;
+    switch (name) {
+      case 'step':
+        this.noise(0.05, 0.12, t, out, 'bandpass', 1500 + R() * 800, 900, 1.2);
+        this.osc('sine', 130, 55, 0.06, 0.18, t, out);
+        this.osc('sine', 2400 + R() * 600, 2200, 0.05, 0.02, t, out);
+        this.noise(0.04, 0.05, t + 0.01, out, 'highpass', 4000, 4000, 0.7);
+        break;
+      case 'jump': this.osc('sine', 260, 620, 0.14, 0.15, t, out); this.noise(0.12, 0.05, t, out, 'bandpass', 800, 2500, 2); break;
+      case 'land': this.osc('sine', 110, 45, 0.12, 0.3, t, out); this.noise(0.08, 0.12, t, out, 'lowpass', 1800, 400, 0.7); this.noise(0.1, 0.06, t, out, 'highpass', 3500, 3500, 0.7); break;
+      case 'dash': this.noise(0.25, 0.2, t, out, 'bandpass', 500, 3000, 2.5, 0.02); this.osc('sawtooth', 140, 380, 0.2, 0.04, t, out, { filter: this.lp(1200) }); break;
+      case 'whoosh': this.noise(0.14, 0.12, t, out, 'bandpass', 700, 2200, 3, 0.01); break;
+      case 'whooshBig': this.noise(0.22, 0.18, t, out, 'bandpass', 400, 2600, 3, 0.02); this.osc('sawtooth', 90, 300, 0.2, 0.05, t, out, { filter: this.lp(900) }); break;
+      case 'hit':
+        this.noise(0.08, 0.3, t, out, 'lowpass', 3000, 500, 0.8); this.osc('square', 190, 60, 0.1, 0.18, t, out, { filter: this.lp(1500) });
+        this.osc('sine', 1300 + R() * 200, 1250, 0.22, 0.05, t, out); this.osc('sine', 1870, 1800, 0.18, 0.035, t, wet);
+        break;
+      case 'hitHeavy':
+        this.noise(0.15, 0.4, t, out, 'lowpass', 4000, 300, 0.8); this.osc('sine', 140, 40, 0.25, 0.45, t, out);
+        this.osc('sawtooth', 800, 1600, 0.12, 0.06, t, out, { filter: this.bp(2000, 4) }); this.osc('sine', 980, 960, 0.4, 0.05, t, wet);
+        break;
+      case 'zap': for (let i = 0; i < 5; i++) this.osc('square', 300 + R() * 1500, 80 + R() * 600, 0.06, 0.06, t + i * 0.035, out, { filter: this.bp(2500, 2) }); this.noise(0.3, 0.12, t, out, 'highpass', 2500, 6000, 1); break;
+      case 'shoot': this.osc('sine', 1100, 180, 0.18, 0.2, t, out); this.osc('square', 520, 90, 0.12, 0.05, t, out, { filter: this.lp(1800) }); this.noise(0.06, 0.08, t, out, 'highpass', 3000, 3000, 1); break;
+      case 'enemyShoot': this.osc('square', 340, 120, 0.3, 0.12, t, out, { filter: this.lp(900) }); this.osc('sine', 90, 50, 0.3, 0.2, t, out); break;
+      case 'alert': this.osc('square', 880, 880, 0.07, 0.06, t, out, { filter: this.lp(2200) }); this.osc('square', 620, 620, 0.1, 0.06, t + 0.09, out, { filter: this.lp(2200) }); break;
+      case 'slam': this.osc('sine', 70, 28, 0.6, 0.7, t, out); this.noise(0.5, 0.35, t, out, 'lowpass', 900, 80, 0.8); this.noise(0.2, 0.1, t, wet, 'bandpass', 2000, 600, 1); break;
+      case 'lunge': this.osc('sawtooth', 500, 1400, 0.18, 0.07, t, out, { filter: this.bp(1500, 3) }); this.noise(0.15, 0.1, t, out, 'bandpass', 1500, 3000, 3); break;
+      case 'explode':
+        this.noise(0.9, 0.5, t, out, 'lowpass', 2500, 60, 0.7); this.osc('sine', 90, 25, 0.7, 0.6, t, out);
+        for (let i = 0; i < 6; i++) this.noise(0.03, 0.15, t + 0.08 + R() * 0.4, out, 'highpass', 3000, 3000, 1);
+        this.noise(0.8, 0.12, t, wet, 'lowpass', 1200, 200, 0.7);
+        break;
+      case 'hurt': this.osc('square', 240, 90, 0.25, 0.14, t, out, { filter: this.lp(1600) }); this.noise(0.12, 0.2, t, out, 'bandpass', 1200, 400, 1.5); this.osc('sine', 2600, 1800, 0.1, 0.04, t, out); break;
+      case 'shieldHit': this.osc('sine', 1500, 1500, 0.5, 0.12, t, out); this.osc('sine', 2250, 2250, 0.4, 0.06, t, wet); break;
+      case 'deflect': this.osc('triangle', 1800, 2600, 0.25, 0.15, t, out); this.osc('sine', 3600, 3600, 0.3, 0.05, t, wet); break;
+      case 'empty': this.osc('square', 200, 180, 0.04, 0.05, t, out, { filter: this.lp(900) }); break;
+      case 'pickup': {
+        const scale = [0, 3, 5, 7, 10, 12, 15, 17, 19];
+        const n = arg === 'yildiz' ? 7 : arg === 'kok' ? 9 : 4, base = arg === 'sifa' ? 72 : arg === 'volt' ? 74 : arg === 'kalkan' ? 69 : 76;
+        for (let i = 0; i < n; i++) {
+          const f = NOTE(base + scale[i % scale.length]);
+          this.osc('sine', f, f, 0.6, 0.1, t + i * 0.06, this.sfx); this.osc('triangle', f * 2, f * 2, 0.4, 0.03, t + i * 0.06, wet);
+        }
+        if (arg === 'volt' || arg === 'kalkan' || arg === 'sifa') this.osc('sawtooth', NOTE(base - 12), NOTE(base), 0.6, 0.05, t, out, { filter: this.lp(1400) });
+        break;
+      }
+      case 'combo': this.osc('triangle', NOTE(84 + (arg || 0)), NOTE(84 + (arg || 0)), 0.15, 0.05, t, this.sfx); break;
+      case 'checkpoint': [0, 4, 7, 12].forEach((s, i) => this.osc('sine', NOTE(72 + s), NOTE(72 + s), 0.9, 0.08, t + i * 0.1, wet)); break;
+      case 'ui': this.osc('sine', 1200, 1000, 0.05, 0.06, t, this.sfx); break;
+      case 'uiOk': this.osc('sine', 880, 1320, 0.12, 0.08, t, this.sfx); break;
+      case 'holo': for (let i = 0; i < 4; i++) this.osc('sine', 600 + i * 220, 800 + i * 220, 0.25, 0.04, t + i * 0.05, wet); this.noise(0.3, 0.05, t, out, 'bandpass', 3000, 1000, 4); break;
+      case 'gate': this.osc('sawtooth', 60, 120, 1.2, 0.15, t, out, { filter: this.lp(600) }); this.noise(1.2, 0.12, t, wet, 'lowpass', 800, 200, 1); break;
+      case 'bossRoar':
+        this.osc('sawtooth', 70, 40, 1.4, 0.3, t, out, { filter: this.lp(500) }); this.osc('square', 110, 55, 1.2, 0.1, t, out, { filter: this.lp(800) });
+        this.noise(1.4, 0.25, t, out, 'bandpass', 300, 120, 2); this.noise(1.2, 0.1, t, wet, 'lowpass', 1000, 100, 1);
+        break;
+      case 'laser': this.osc('sawtooth', 220, 200, 1.0, 0.08, t, out, { filter: this.bp(900, 3) }); this.osc('sine', 1800, 1700, 1.0, 0.03, t, out); break;
+      case 'thunder': this.noise(2.5, 0.5, t, this.amb, 'lowpass', 400, 60, 0.7, 0.05); this.noise(0.4, 0.3, t, this.amb, 'lowpass', 2000, 300, 0.7); break;
+      case 'grow': for (let i = 0; i < 12; i++) { const f = NOTE(60 + [0, 4, 7, 11, 12, 16, 19, 23][i % 8] + Math.floor(i / 8) * 12); this.osc('sine', f, f, 1.6, 0.06, t + i * 0.12, wet); } break;
+    }
+  }
+  lp(f) { const b = this.ctx.createBiquadFilter(); b.type = 'lowpass'; b.frequency.value = f; return b; }
+  bp(f, q) { const b = this.ctx.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; return b; }
+
+  // ---------- music ----------
+  setMusic(mode, opts = {}) {
+    const m = this.music;
+    if (m.mode === mode && m.root === (opts.root ?? m.root)) return;
+    m.mode = mode; m.root = opts.root ?? 57; m.bpm = opts.bpm ?? (mode === 'boss' ? 112 : mode === 'menu' ? 72 : 84);
+    m.step = 0; if (this.ready) m.next = this.ctx.currentTime + 0.1;
+    m.prog = opts.prog || (mode === 'boss' ? [[0, 3, 7], [-4, 0, 3], [-2, 2, 5], [-5, -2, 2]] : [[0, 3, 7, 10], [-4, 0, 3, 7], [-9, -5, -2, 3], [-7, -3, 0, 5]]);
+  }
+  setIntensity(k) { this.music.targetIntensity = k; }
+  schedule() {
+    if (!this.ready) return;
+    const ctx = this.ctx, m = this.music;
+    // rain drips
+    this.dripT -= 0.025;
+    if (this.dripT < 0 && this.rainLevel > 0.2) { this.dripT = 0.05 + Math.random() * 0.25; const t = ctx.currentTime + 0.01; this.osc('sine', 2000 + Math.random() * 3000, 800, 0.03, 0.006 * this.rainLevel, t, this.amb); }
+    m.intensity += (m.targetIntensity - m.intensity) * 0.02;
+    if (m.mode === 'none') return;
+    if (m.next < ctx.currentTime) m.next = ctx.currentTime + 0.05;
+    const spb = 60 / m.bpm / 4; // 16th
+    while (m.next < ctx.currentTime + 0.15) { this.step(m, m.next, spb); m.next += spb; m.step++; }
+  }
+  step(m, t, spb) {
+    const s = m.step % 64, bar = Math.floor(m.step / 16) % m.prog.length, chord = m.prog[bar], root = m.root;
+    const out = this.musicBus;
+    // pad at bar start
+    if (s % 16 === 0) {
+      for (const iv of chord) for (const det of [-8, 7]) {
+        const f = NOTE(root + iv); const o = this.ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det;
+        const fl = this.ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.setValueAtTime(400, t); fl.frequency.linearRampToValueAtTime(900 + m.intensity * 900, t + spb * 8); fl.frequency.linearRampToValueAtTime(400, t + spb * 16);
+        const g = this.ctx.createGain(); const dur = spb * 16;
+        g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.022, t + spb * 4); g.gain.setValueAtTime(0.022, t + dur - spb * 2); g.gain.linearRampToValueAtTime(0.0001, t + dur + 0.3);
+        o.connect(fl).connect(g).connect(out); o.start(t); o.stop(t + dur + 0.4);
+      }
+    }
+    // bass
+    if (m.mode !== 'menu' && (s % 8 === 0 || (m.mode === 'boss' && s % 4 === 2) || (s % 16 === 10 && m.intensity > 0.3))) {
+      const f = NOTE(root - 24 + chord[0]);
+      const fl = this.lp(220 + m.intensity * 400);
+      this.osc('sawtooth', f, f, spb * 3, 0.07 + m.intensity * 0.05, t, out, { filter: fl, a: 0.01 });
+      this.osc('sine', f, f, spb * 3, 0.12, t, out, { a: 0.01 });
+    }
+    // arp
+    const arpOn = m.mode === 'menu' ? s % 4 === 0 : s % 2 === 0;
+    if (arpOn) {
+      const pat = [0, 1, 2, 3, 2, 1, 3, 2];
+      const iv = chord[pat[(s / 2) % pat.length | 0] % chord.length] + (s % 32 > 15 ? 12 : 0);
+      const f = NOTE(root + 12 + iv);
+      const g = this.ctx.createGain(); g.gain.value = 1;
+      this.osc('triangle', f, f, spb * 1.5, m.mode === 'menu' ? 0.03 : 0.022, t, this.delay);
+      this.osc('triangle', f, f, spb * 1.5, m.mode === 'menu' ? 0.03 : 0.022, t, out);
+    }
+    // drums with intensity
+    const I = m.mode === 'boss' ? Math.max(0.7, m.intensity) : m.intensity;
+    if (I > 0.15) {
+      if (s % 8 === 0 || (m.mode === 'boss' && s % 8 === 6)) { this.osc('sine', 150, 40, 0.25, 0.25 * I, t, out); }
+      if (s % 8 === 4) this.noise(0.15, 0.08 * I, t, out, 'bandpass', 1800, 1200, 0.8);
+      if (s % 2 === 0) this.noise(0.03, (s % 4 === 2 ? 0.03 : 0.015) * I, t, out, 'highpass', 7000, 7000, 0.7);
+    }
+    // occasional high bell
+    if (s % 32 === 30 && Math.random() < 0.5) { const f = NOTE(root + 24 + chord[Math.floor(Math.random() * chord.length)]); this.osc('sine', f, f, 1.5, 0.025, t, this.verb); }
+  }
+}
