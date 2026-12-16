@@ -80,7 +80,8 @@ PAS-7'nin sırtındaki batarya aynı zamanda can göstergesidir.
 
 - **Hacimsel sis ve ışık huzmeleri**: ekran-uzayı raymarch (düşük çözünürlük + bulanıklaştırma), her sokak lambası ve neon bir ışık kaynağı; lambalar aşağı bakan koni şeklinde huzme verir
 - **Islak asfalt**: prosedürel doku + çatlaklar + dünya-uzayı su birikintileri (pürüzlülük haritası) + damla halkası normalleri; **düzlemsel yansıma** (dikey sürtünme bulanıklığı, fresnel)
-- **Post-process zinciri**: SSAO (N8AO), alan derinliği (bokeh), mipmap bloom, ACES film tonlama, vinyet, film grenli gürültü, kromatik sapma, SMAA
+- **Post-process zinciri**: SSAO (N8AO), alan derinliği (bokeh), mipmap bloom, ACES film tonlama, sinematik renk derecelendirmesi (soğuk gölge / sıcak parlak split-tone, hafif doygunluk düşürme), vinyet, film grenli gürültü, kromatik sapma, SMAA
+- **Menü sahnesi (referans kompozisyonu)**: asfalt çatlağından çıkan altın Işık Çiçeği, ona uzanan paslı robot; poz çekimlerinde soğuk dolgu ışığı, çiçeğin alçak ve kısa menzilli sıcak ışığı yalnızca zemini ve eli ısıtır
 - **Parçacıklar**: yüzeyin gerçek yüksekliğine düşen yağmur sıçramaları (yakındaki neonun rengini alır, robotların kafasında da sıçrar); HDR, iz bırakan, soğudukça kızaran kıvılcım şeritleri; arızalı lamba ve neonlardan ara ara kıvılcım yağmuru
 - **Robot detayı**: paslı metal dokusunda kaydırmalı panel çizgileri ve perçinler, göçük ve yanık izi (düşmanlarda daha fazla), geometrik cıvatalar; shader'da kayan yağmur damlaları, ıslak izler ve yukarı bakan yüzeylerde ıslak parlama; parlayan gözler + gözlerden ileri vuran mavi ışık konisi
 - Prosedürel neon ortam haritası (PMREM) — metaller karanlıkta bile neonu yansıtır
@@ -129,6 +130,6 @@ Boş bir depodan başlanarak tek gecede:
 4. **Hikâye**: tüm bölümlerin giriş/çıkış ara sahneleri, notlar, hologram kayıtları.
 5. **Cila**: referans görsele göre aydınlatma/yansıma ayarları, pencere dokuları, boss kamerası, okunabilirlik (sırt bataryası = can), oyun-zamanlı zamanlayıcılar.
 6. **Yayın**: GitHub Actions → `gh-pages` dalı.
-7. **Grafik turu (referansa yaklaşma)**: hacimsel sis + lamba huzmeleri, su birikintili ıslak asfalt, SSAO + alan derinliği, yağmur sıçramaları ve kıvılcımlar, paslı panel/perçin/hasar dokuları, ıslak damla shader'ı, göz ışığı. Dört kalite seviyesi (Düşük/Orta/Yüksek/Ultra).
+7. **Grafik turu (referansa yaklaşma)**: hacimsel sis + lamba huzmeleri, su birikintili ıslak asfalt, SSAO + alan derinliği, yağmur sıçramaları ve kıvılcımlar, paslı panel/perçin/hasar dokuları, ıslak damla shader'ı, göz ışığı, renk derecelendirmesi; menü sahnesi referans görsele göre yeniden ışıklandırıldı (çiçeğe uzanan el, okunan mavi gözler, görünür çatlak, puslu sokak sonu). Dört kalite seviyesi (Düşük/Orta/Yüksek/Ultra).
 
 Her adımda `npm run build` temiz geçti; oyun headless Chromium (Playwright) ile açılıp ekran görüntüsüyle kontrol edildi ve otomatik oyun testleri (`tools/playtest.cjs`, `tools/bosstest.cjs`) konsol hatası olmadan çalıştı.
