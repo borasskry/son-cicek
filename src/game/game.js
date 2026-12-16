@@ -380,12 +380,22 @@ export class Game {
     this.pool.update(dt, this.player.pos, this.time);
     this.glow.update(sim); this.sparks.update(sim, this.level.def.groundY ?? 0);
     Object.assign(this.audio.listener, { x: this.player.pos.x, z: this.player.pos.z, yaw: this.camera.yaw + Math.PI });
+    this.updateFocus();
     this.renderer.render(dt, this.time);
     if (this.settings.fps) {
       this._fpsA = (this._fpsA || 0) + dt; this._fpsN = (this._fpsN || 0) + 1;
       if (this._fpsA > 0.5) { this.ui.fps(Math.round(this._fpsN / this._fpsA)); this._fpsA = 0; this._fpsN = 0; }
     }
     inp.endFrame();
+  }
+  // depth of field: keep the robot sharp; shallow focus in menu/results, wide in play
+  updateFocus() {
+    const cp = this.camera.cam.position, p = this.player.pos;
+    const d = Math.hypot(p.x - cp.x, p.y + 0.5 - cp.y, p.z - cp.z);
+    const st = this.state;
+    if (st === 'menu' || st === 'results' || st === 'roll') this.renderer.setFocus(d, 2.2, 2.6);
+    else if (st === 'cine') this.renderer.setFocus(d, 4.5, 1.8);
+    else this.renderer.setFocus(d, 16, 1.1);
   }
   updateAmbient(dt) {
     for (const f of this.flowers) f.update(dt);
