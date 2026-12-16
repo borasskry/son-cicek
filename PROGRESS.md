@@ -33,3 +33,4 @@
   - Test: L1–L4 `playtest` (Çatılar testi düzeltildi: test düşme adımı safePos'u bozuyordu, oyun hatası değil), boss `bosstest` geçti. L1 çizim çağrısı ~695.
 - Bellek sızıntısı düzeltildi: bölümler arası geçişte varlık geometri/materyalleri serbest bırakılıyor; tekrar yüklemede GPU geometri/doku sayıları sabit (sızıntı testi: 1→5 iki tur).
 - Grafik turu 3: robot gözleri kafaya oturtuldu (artık tam yuvarlak, referanstaki gibi), lens/hale düzeltmesi, ıslak metal saten, çiçek yaprakları, çatlak kenarları, küçük yağmur halkaları.
+- Grafik turu 4: asfalt ayna yerine taneli ıslak parlama, Işık Çiçeği referans zambağı paletinde, menü kamerası yakın, gökyüzü pusu, yoğun kablo demetleri, kamera önünde sıçrama bokeh'i yok, vitrinler sıcak amber (referans paleti). Hata: bölüm sonunda kalkan balonu sonuç ekranında kalıyordu → düzeltildi. README'ye referansla yan yana görsel (`docs/screens/latest-compare.png`).

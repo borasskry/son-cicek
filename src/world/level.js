@@ -261,7 +261,8 @@ export class Level {
         P.addBox(B, M.darkMetal, cx, h, cz, depth + 0.3, 0.5, w + 0.3, 0, { uv: [2, 2] });
         // storefront
         const lit = rng.chance(0.45);
-        const sc = rng.pick(th.neon);
+        // shop interiors glow mostly warm (reference: amber windows); neon colours stay on the signs
+        const sc = rng.pick(th.shop || th.neon);
         P.shopfront(B, s * bx, cz, s, Math.min(w - 1.6, 6.5), lit, sc);
         if (rng.chance(0.6 * th.signDensity * 1.2)) P.wallSign(B, s * bx, 4.6, cz, s, signWords[rng.int(0, signWords.length - 1)], rng.pick(th.neon), w - 2);
         if (rng.chance(th.signDensity)) {
