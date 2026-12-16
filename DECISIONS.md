@@ -30,3 +30,4 @@
 - Göz ışığı nokta ışık değil spot: nokta ışık robotun kendi ıslak sırtında parlak bir sıyırma lekesi yapıyordu.
 - Islak damla efekti doku değil shader: zamana bağlı kayan damlalar ve fwidth ile uzakta söndürme (titreşim olmasın).
 
+- Menüde odak robot ile kahraman çiçek arasında (ikisi de keskin); kahraman çiçek 1.5× ölçekli ve daha sık ışık zerreciği saçıyor — referanstaki ana kompozisyon.

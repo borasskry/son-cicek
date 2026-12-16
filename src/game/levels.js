@@ -1,6 +1,6 @@
 // Level definitions + story beats.
 // Coordinates: street runs along -Z; x in [-6,6] road, [6,9] sidewalks.
-const F = (type, x, z, y = 0) => ({ type, x, z, y });
+const F = (type, x, z, y = 0, scale = 1) => ({ type, x, z, y, scale });
 const E = (type, x, z, o = {}) => ({ type, x, z, ...o });
 
 export const LEVELS = [
@@ -10,7 +10,7 @@ export const LEVELS = [
     start: { x: 0, z: 6 },
     heroCrack: { x: 0.6, z: -2.5 },
     flowers: [
-      F('isik', 0.6, -2.5), F('isik', -4.5, -16), F('isik', 4, -24), F('isik', -7.6, -33, 0.15), F('sifa', 3, -44),
+      F('isik', 0.6, -2.5, 0, 1.5), F('isik', -4.5, -16), F('isik', 4, -24), F('isik', -7.6, -33, 0.15), F('sifa', 3, -44),
       F('isik', 0, -52), F('yildiz', 7.8, -61, 0.15), F('isik', -3, -70), F('volt', 2.5, -80), F('isik', -5, -92),
       F('isik', 5, -100), F('isik', 0, -110), F('kalkan', -4, -118), F('isik', 3, -128), F('yildiz', -7.5, -136, 0.15),
       F('kok', 0, -146),

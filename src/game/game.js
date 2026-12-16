@@ -148,7 +148,7 @@ export class Game {
   }
   spawnEntities() {
     const sp = this.level.spawns;
-    for (const f of sp.flowers) this.flowers.push(new Flower(this, f.type, new THREE.Vector3(f.x, f.y || 0, f.z)));
+    for (const f of sp.flowers) this.flowers.push(new Flower(this, f.type, new THREE.Vector3(f.x, f.y || 0, f.z), { scale: f.scale }));
     for (const e of sp.enemies) this.enemies.push(new Enemy(this, e.type, new THREE.Vector3(e.x, e.y || 0, e.z), { patrol: e.patrol, yaw: e.yaw ?? 0, dormant: e.dormant }));
     for (const n of sp.notes) this.interactables.push(new NotePickup(this, n));
     for (const h of sp.holos) this.interactables.push(new HoloProjector(this, h));
@@ -435,7 +435,11 @@ export class Game {
     const cp = this.camera.cam.position, p = this.player.pos;
     const d = Math.hypot(p.x - cp.x, p.y + 0.5 - cp.y, p.z - cp.z);
     const st = this.state;
-    if (st === 'menu' || st === 'results' || st === 'roll') this.renderer.setFocus(d, 2.2, 2.6);
+    if (st === 'menu' && this.flowers[0]) {
+      // keep both the kneeling robot and the hero flower sharp, blur the street behind
+      const f = this.flowers[0].pos, df = Math.hypot(f.x - cp.x, f.y + 0.4 - cp.y, f.z - cp.z);
+      this.renderer.setFocus(d * 0.45 + df * 0.55, Math.abs(d - df) / 2 + 1.8, 1.8);
+    } else if (st === 'menu' || st === 'results' || st === 'roll') this.renderer.setFocus(d, 2.2, 2.6);
     else if (st === 'cine') this.renderer.setFocus(d, 4.5, 1.8);
     else this.renderer.setFocus(d, 16, 1.1);
   }

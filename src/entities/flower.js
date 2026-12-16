@@ -46,8 +46,8 @@ function petalMaterial(t) {
     fragmentShader: `uniform vec3 uBase; uniform vec3 uPetal; uniform vec3 uEdge; uniform float uInt; uniform float uTime; varying vec3 vP;
       void main(){
         // warm glowing heart at the base -> pale translucent blade -> bright luminous rim
-        vec3 c = mix(uBase * 1.6, uPetal, smoothstep(0.0, 0.45, vP.x));
-        c = mix(c, uEdge * 1.5, vP.y * 0.9 + smoothstep(0.8, 1.0, vP.x) * 0.5);
+        vec3 c = mix(uBase * 1.25, uPetal * 0.85, smoothstep(0.0, 0.45, vP.x));
+        c = mix(c, uEdge * 1.05, vP.y * 0.9 + smoothstep(0.8, 1.0, vP.x) * 0.5);
         float vein = (1.0 - smoothstep(0.0, 0.12, vP.z)) * smoothstep(0.1, 0.5, vP.x) * 0.35;
         float a = mix(0.55, 0.95, max(vP.y, 1.0 - smoothstep(0.0, 0.35, vP.x)));
         gl_FragColor = vec4(c * (uInt + vein) * (0.88 + 0.12*sin(uTime*3.0)), a); }`,
@@ -55,12 +55,12 @@ function petalMaterial(t) {
 }
 
 export class Flower {
-  constructor(game, type, pos) {
+  constructor(game, type, pos, opts = {}) {
     this.game = game; this.type = type; this.t = FLOWER_TYPES[type];
     this.pos = pos.clone(); this.alive = true; this.time = Math.random() * 10; this.grow = 0;
     const T = this.t, root = (this.root = new THREE.Group());
     root.position.copy(pos); root.scale.setScalar(0.001);
-    const S = T.size;
+    const S = T.size * (opts.scale || 1); this.size = S;
     const stemCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.03, 0.12, 0.01), new THREE.Vector3(-0.02, 0.26, -0.01), new THREE.Vector3(0.01, 0.4, 0)]);
     const stemMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(T.edge).multiplyScalar(0.5).lerp(new THREE.Color('#3aff9a'), 0.4).multiplyScalar(0.9) });
     const stem = new THREE.Mesh(new THREE.TubeGeometry(stemCurve, 12, 0.008, 5), stemMat);
@@ -114,10 +114,10 @@ export class Flower {
     this.moteT -= dt;
     const fx = this.game.glow;
     if (this.moteT <= 0 && fx) {
-      this.moteT = 0.05 / this.t.size;
-      const a = Math.random() * Math.PI * 2, r = 0.05 + Math.random() * 0.35 * this.t.size;
+      this.moteT = (this.game.state === 'menu' ? 0.018 : 0.05) / this.size;
+      const a = Math.random() * Math.PI * 2, r = 0.05 + Math.random() * 0.35 * this.size;
       const p = this.root.position;
-      fx.spawn(p.x + Math.cos(a) * r, p.y + 0.3 + Math.random() * 0.3 * this.t.size, p.z + Math.sin(a) * r,
+      fx.spawn(p.x + Math.cos(a) * r, p.y + 0.3 + Math.random() * 0.3 * this.size, p.z + Math.sin(a) * r,
         Math.cos(a + 1.5) * 0.25, 0.25 + Math.random() * 0.4, Math.sin(a + 1.5) * 0.25, this.moteColor, 1.6 + Math.random() * 1.5, 0.025 + Math.random() * 0.045, 0.3, 0.05);
     }
   }
