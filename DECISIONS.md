@@ -35,3 +35,9 @@
 - Düşük kalitede piksel oranı 0.75 → 1.0: modern telefonlarda 0.75 belirgin pikselleşme yapıyordu; asıl yük (hacimsel sis, AO, DOF) zaten kapalı.
 - Cephe detayları (korniş, oluk, balkon) ayrı bir RNG akışıyla üretiliyor: ana RNG'ye çağrı eklemek tüm bölüm yerleşimini (ve menü kadrajını) kaydırıyordu.
 - Renk derecelendirmesi ACES'ten sonra, doğrusal uzayda çarpımsal split-tone (gölge soğuk, parlak sıcak, doyum 0.86): toplamsal renk kaydırma siyahları kaldırıp oyunu "sütlü camgöbeği" yapıyordu.
+- Göz spot ışığı gözlerin gerçek yönünü izliyor ve yüzün 22 cm önünde duruyor: diz çökme pozunda kafa öne eğilince ışık kafatasının içine giriyor, ıslak metalde sıcak bir leke yapıyordu.
+- Menü/sonuç pozunda aynı spot ışığı soğuk dolgu ışığına dönüşüyor (ayrı ışık eklemek her materyalin shader'ını ağırlaştırır ve aç/kapa yeniden derleme yapardı).
+- Kahraman çiçeğin ışığı alçak, zayıf ve kısa menzilli (1.15 m): robotu baştan aşağı altın rengine boyuyordu; referansta çiçek yalnızca zemini ve uzanan eli ısıtıyor.
+- Göz kenarı halkaları kuru/saten ayrı bir materyal: ıslak parlak halka yakındaki her ışığı leke gibi yakalıyordu. Lens daha ince (opaklık 0.2), iris dokusu daha parlak.
+- Diz çökme pozunda baş daha az eğik ve kameraya biraz dönük: iki büyük mavi göz referanstaki gibi okunuyor.
+- Pazar teması sisi daha açık mavi-gri (#26395c) ve ufuk parlaması daha güçlü: sokak sonunda referanstaki puslu derinlik.

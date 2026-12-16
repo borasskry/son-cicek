@@ -94,7 +94,10 @@ export class Flower {
     groundGlow.rotation.x = -Math.PI / 2; groundGlow.position.y = 0.02; groundGlow.scale.setScalar(1.8 * Sg); root.add(groundGlow);
     this.color = new THREE.Color(T.glow);
     this.moteColor = new THREE.Color(T.glow).multiplyScalar(1.6);
-    this.emitter = game.pool.add(new THREE.Vector3(pos.x, pos.y + 0.5 * S, pos.z), T.light, 9 * Sg, 6 * Sg, { priority: 2 });
+    // the hero (big) flower sits right next to the kneeling robot: keep its light low and soft so it
+    // warms the ground and the reaching hand, not the robot's whole face (reference lighting)
+    const hero = (opts.scale || 1) > 1;
+    this.emitter = game.pool.add(new THREE.Vector3(pos.x, pos.y + (hero ? 0.28 : 0.5) * S, pos.z), T.light, (hero ? 2 : 9) * Sg, hero ? 1.15 : 6 * Sg, { priority: 2 });
     this.moteT = 0;
     mergeStatic(root, { head: this.head, flower: this.flower, halo: this.halo, groundGlow: this.groundGlow });
     game.scene.add(root);

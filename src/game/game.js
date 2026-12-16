@@ -23,7 +23,7 @@ import { asphaltTextures, pavementTextures, rustTextures, facadeTextures } from 
 import { damp } from '../core/math.js';
 
 const SETTINGS_KEY = 'soncicek.settings.v1', SAVE_KEY = 'soncicek.save.v1';
-const _EYE = new THREE.Vector3(), _SPARK = new THREE.Color(), _SPARK2 = new THREE.Color(), _DOWN = new THREE.Vector3(0, -0.6, 0);
+const _EYE = new THREE.Vector3(), _EYE2 = new THREE.Vector3(), _EYED = new THREE.Vector3(), _SPARK = new THREE.Color(), _SPARK2 = new THREE.Color(), _DOWN = new THREE.Vector3(0, -0.6, 0);
 const DEFAULT_SETTINGS = { quality: 'high', master: 0.8, music: 0.55, sfx: 0.8, sens: 1, invertY: false, shake: true, fps: false };
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 
@@ -418,9 +418,23 @@ export class Game {
     if (!this.backGlow || !this.pool.emitters.includes(this.backGlow)) this.backGlow = this.pool.add(new THREE.Vector3(), '#4fd8ff', 4, 5, { priority: 3, noFog: true });
     this.backGlow.pos.set(P.pos.x - fx * 1.4, P.pos.y + 0.25, P.pos.z - fz * 1.4);
     this.backGlow.on = P.rig.root.visible && P.hp > 0 && this.state !== 'menu';
-    const L = this.eyeSpot;
-    L.position.set(h.x + fx * 0.32, h.y + 0.12, h.z + fz * 0.32);
-    L.target.position.set(h.x + fx * 4, h.y - 0.55, h.z + fz * 4); L.target.updateMatrixWorld();
+    // follow the eyes' real direction (kneel/look pitch) and sit well in front of the face, so the
+    // cone never grazes the robot's own (wet, glossy) skull
+    const L = this.eyeSpot, eg = P.rig.parts.eyeGroups;
+    if (P.kneel && (this.state === 'menu' || this.state === 'results' || this.state === 'roll')) {
+      // posed shots: the same spot becomes a soft cool fill from above-front-left (city sky glow in the
+      // reference) so the robot reads as grey steel, with the flower adding only a warm accent below
+      const c = P.rig.parts.head.getWorldPosition(_EYE);
+      L.color.set('#a9c8ff'); L.angle = 0.5; L.penumbra = 1; L.decay = 1.2; L.distance = 8;
+      L.position.set(c.x - 1.3, c.y + 1.9, c.z + 2.1);
+      L.target.position.set(c.x, c.y - 0.45, c.z); L.target.updateMatrixWorld();
+      L.intensity = 12; return;
+    }
+    L.color.set('#5cc8ff'); L.angle = 0.62; L.penumbra = 0.7; L.decay = 1.6; L.distance = 11;
+    eg[0].getWorldPosition(_EYE); if (eg[1]) eg[1].getWorldPosition(_EYE2).add(_EYE).multiplyScalar(0.5); else _EYE2.copy(_EYE);
+    eg[0].parent.getWorldDirection(_EYED); _EYED.y -= 0.14; _EYED.normalize();
+    L.position.copy(_EYE2).addScaledVector(_EYED, 0.22);
+    L.target.position.copy(_EYE2).addScaledVector(_EYED, 4); L.target.updateMatrixWorld();
     L.intensity = P.rig.root.visible && P.hp > 0 ? 60 : 0;
   }
   updateSplashes(dt, camPos) {

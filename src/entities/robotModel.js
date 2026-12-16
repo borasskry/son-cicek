@@ -10,8 +10,8 @@ function eyeTexture() {
   if (eyeTexCache) return eyeTexCache;
   const S = 128, c = makeCanvas(S, S), x = c.getContext('2d');
   const g = x.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
-  g.addColorStop(0, '#ffffff'); g.addColorStop(0.18, '#e8fbff'); g.addColorStop(0.32, '#8fe6ff'); g.addColorStop(0.55, '#2aa8ff');
-  g.addColorStop(0.8, '#0a4a9a'); g.addColorStop(1, '#021028');
+  g.addColorStop(0, '#ffffff'); g.addColorStop(0.24, '#effcff'); g.addColorStop(0.42, '#9feaff'); g.addColorStop(0.68, '#3ab4ff');
+  g.addColorStop(0.88, '#145aa8'); g.addColorStop(1, '#031530');
   x.fillStyle = g; x.fillRect(0, 0, S, S);
   x.strokeStyle = 'rgba(255,255,255,0.35)'; x.lineWidth = 2;
   for (const r of [0.42, 0.62]) { x.beginPath(); x.arc(S / 2, S / 2, r * S / 2, 0, Math.PI * 2); x.stroke(); }
@@ -38,11 +38,14 @@ export function robotMaterials(opts = {}) {
   const joint = makeRobotWet(new THREE.MeshStandardMaterial({ color: 0x2b2e33, roughness: 0.4, metalness: 0.9, normalMap: rust.normalMap }), opts.wet ?? 1);
   const eyeCol = new THREE.Color(opts.eyeColor ?? '#4fd8ff');
   const eye = new THREE.MeshBasicMaterial({ map: eyeTexture(), color: eyeCol.clone().multiplyScalar(opts.eyeBoost ?? 3.2) });
-  const glass = new THREE.MeshStandardMaterial({ color: 0x0b1620, roughness: 0.02, metalness: 0.2, transparent: true, opacity: 0.35 });
+  // thin lens: a small catchlight, not a mirror that blooms over the whole eye
+  const glass = new THREE.MeshStandardMaterial({ color: 0x0b1620, roughness: 0.14, metalness: 0.1, transparent: true, opacity: 0.2 });
+  // eye rims stay dry/satin: a wet glossy torus around each eye caught every nearby light as a blob
+  const rim = new THREE.MeshStandardMaterial({ color: 0x23262b, roughness: 0.55, metalness: 0.85, normalMap: rust.normalMap });
   const glowCol = new THREE.Color(opts.glowColor ?? opts.eyeColor ?? '#4fd8ff');
   const glow = new THREE.MeshBasicMaterial({ color: glowCol.clone().multiplyScalar(3) });
   const halo = new THREE.SpriteMaterial({ map: glowTexture(), color: eyeCol, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: opts.haloOpacity ?? 0.6 });
-  return { body, joint, eye, glass, glow, halo, eyeCol };
+  return { body, joint, eye, glass, glow, halo, eyeCol, rim };
 }
 
 // Build robot; returns { root, parts, mats, height }
@@ -140,7 +143,7 @@ export function buildRobot(o = {}) {
     const eg = new THREE.Group(); eg.position.set(ex, eyeY, eyeZ);
     eg.rotation.y = ex * 1.2; head.add(eg); parts.eyeGroups.push(eg);
     const er = opt.eyeR;
-    const rim = M(new THREE.TorusGeometry(er * 1.05, er * 0.24, 10, 28), mats.joint); eg.add(rim);
+    const rim = M(new THREE.TorusGeometry(er * 1.05, er * 0.24, 10, 28), mats.rim || mats.joint); eg.add(rim);
     const socket = M(cyl(er * 1.1, er * 1.15, er * 0.6, 24), mats.joint); socket.rotation.x = Math.PI / 2; socket.position.z = -er * 0.3; eg.add(socket);
     const iris = M(new THREE.CircleGeometry(er * 0.95, 28), mats.eye); iris.position.z = 0.004; eg.add(iris); parts.eyes.push(iris);
     const lens = M(sph(er * 0.98, 20, 12, ), mats.glass); lens.scale.z = 0.45; lens.position.z = 0.006; eg.add(lens);

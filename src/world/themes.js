@@ -1,6 +1,6 @@
 export const THEMES = {
   market: {
-    fog: '#1a2840', fogDensity: 0.028, bg: '#060a12', hemiSky: '#1d3157', hemiGround: '#0b0710', hemiInt: 0.55,
+    fog: '#26395c', skyGain: 2.5, fogDensity: 0.028, bg: '#060a12', hemiSky: '#1d3157', hemiGround: '#0b0710', hemiInt: 0.55,
     neon: ['#2ee8ff', '#ff3fb4', '#7d5cff', '#ff9a3c', '#2ee8ff', '#ff3fb4'], lamp: '#ff8a3a',
     words: ['OTEL', 'BAR', 'ÇAY', 'RAMEN', '24 SAAT', 'TAMİR', 'KEBAP', 'NEON', 'PANSİYON', 'OYUN', 'ECZANE', 'KAHVE', 'SİBER', 'LOKANTA', 'BERBER', 'KARAOKE', 'DÖNER'],
     vwords: ['OTEL', 'BAR', 'ÇAY', 'RAMEN', 'NEON', 'OYUN', 'SAAT', 'AÇIK', 'KAFE'],
