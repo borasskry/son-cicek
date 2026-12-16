@@ -131,5 +131,6 @@ Boş bir depodan başlanarak tek gecede:
 5. **Cila**: referans görsele göre aydınlatma/yansıma ayarları, pencere dokuları, boss kamerası, okunabilirlik (sırt bataryası = can), oyun-zamanlı zamanlayıcılar.
 6. **Yayın**: GitHub Actions → `gh-pages` dalı.
 7. **Grafik turu (referansa yaklaşma)**: hacimsel sis + lamba huzmeleri, su birikintili ıslak asfalt, SSAO + alan derinliği, yağmur sıçramaları ve kıvılcımlar, paslı panel/perçin/hasar dokuları, ıslak damla shader'ı, göz ışığı, renk derecelendirmesi; menü sahnesi referans görsele göre yeniden ışıklandırıldı (çiçeğe uzanan el, okunan mavi gözler, görünür çatlak, puslu sokak sonu). Dört kalite seviyesi (Düşük/Orta/Yüksek/Ultra).
+8. **Grafik turu 2–3**: robot gözleri kafaya düzgün oturtuldu (önceden kafatası gözlerin ortasını örtüyordu, artık referanstaki gibi iki büyük yuvarlak göz), ıslak metal ayna yerine saten; Işık Çiçeği referans zambağına göre yeniden renklendirildi (altın kalp, buz-beyazı yaprak, camgöbeği kenar); ıslak asfalt tek parça ayna yerine taneli parlama; menü kamerası yaklaştı; buhar bacaları; otomatik kalite düşürme; bölüm geçişlerindeki GPU bellek sızıntısı giderildi.
 
 Her adımda `npm run build` temiz geçti; oyun headless Chromium (Playwright) ile açılıp ekran görüntüsüyle kontrol edildi ve otomatik oyun testleri (`tools/playtest.cjs`, `tools/bosstest.cjs`) konsol hatası olmadan çalıştı.
