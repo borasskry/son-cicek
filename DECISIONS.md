@@ -62,3 +62,5 @@
 - Menü kamerası robota yaklaştı (yörünge 2.5→2.15 m): referanstaki gibi robot ve çiçek kadrajın ana öğesi; başlık çiçeğe binmiyor, mobil yatay kadraj kontrol edildi.
 - Bölüm bitince güçlendirmeler (kalkan, aşırı yük) sıfırlanır: kalkan balonu çıkış sinematiğinde ve sonuç ekranının arkasında dev bir küre olarak kalıyordu.
 - Gökyüzü: ufuk parlaması daha yukarı kadar uzanıyor (zenit = bg + sis×0.35, geçiş 0→0.85): yağmur pusu kuleler arasındaki göğü referanstaki gibi aydınlık tutuyor, silüetler okunuyor.
+- Neon Çarşı'da kablo yoğunluğu 1→1.7: referanstaki gibi kuleler arası sarkan kablo demetleri açık göğe karşı siluet veriyor (birleştirilmiş geometri, çizim çağrısı değişmedi).
+- Yağmur sıçramaları kameraya 1.5 m'den yakın doğmuyor, taç parçacığı küçük ve sönük: menüde robotun ayağında beyaz bokeh topları oluşuyordu.

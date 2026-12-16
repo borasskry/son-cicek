@@ -4,7 +4,7 @@ export const THEMES = {
     neon: ['#2ee8ff', '#ff3fb4', '#7d5cff', '#ff9a3c', '#2ee8ff', '#ff3fb4'], lamp: '#ff8a3a',
     words: ['OTEL', 'BAR', 'ÇAY', 'RAMEN', '24 SAAT', 'TAMİR', 'KEBAP', 'NEON', 'PANSİYON', 'OYUN', 'ECZANE', 'KAHVE', 'SİBER', 'LOKANTA', 'BERBER', 'KARAOKE', 'DÖNER'],
     vwords: ['OTEL', 'BAR', 'ÇAY', 'RAMEN', 'NEON', 'OYUN', 'SAAT', 'AÇIK', 'KAFE'],
-    rain: 1, mist: '#2a4a7a', moon: '#6b8fd6', cableDensity: 1, signDensity: 0.75, propDensity: 1,
+    rain: 1, mist: '#2a4a7a', moon: '#6b8fd6', cableDensity: 1.7, signDensity: 0.75, propDensity: 1,
   },
   canal: {
     fog: '#0f2a2e', fogDensity: 0.036, bg: '#041012', hemiSky: '#174a52', hemiGround: '#05100f', hemiInt: 0.5,

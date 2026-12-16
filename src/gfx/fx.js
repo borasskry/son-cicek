@@ -162,7 +162,7 @@ export class RainSplashes {
   setRate(r) { this.rate = r; }
   splash(x, y, z, color, scale = 1) {
     const P = this.p;
-    P.spawn(x, y + 0.03, z, 0, 0.3, 0, _sc2.copy(color).multiplyScalar(0.55), 0.12, 0.2 * scale, 1, 0);
+    P.spawn(x, y + 0.03, z, 0, 0.3, 0, _sc2.copy(color).multiplyScalar(0.32), 0.12, 0.13 * scale, 1, 0);
     const n = 3 + ((Math.random() * 4) | 0);
     for (let k = 0; k < n; k++) {
       const a = Math.random() * Math.PI * 2, h = (0.35 + Math.random() * 0.75) * scale, vy = (1.0 + Math.random() * 1.3) * Math.sqrt(scale);
@@ -189,6 +189,8 @@ export class RainSplashes {
         const x = focus.x + Math.cos(a) * r, z = focus.z + Math.sin(a) * r;
         const y = col.groundAt(x, z, cam.y + 40, 0.02, 0);
         if (!isFinite(y) || y > cam.y + 6) continue;
+        // right under the lens a splash turns into a huge white bokeh disc (menu camera sits 2 m from the robot)
+        const cx = x - cam.x, cy = y - cam.y, cz = z - cam.z; if (cx * cx + cy * cy + cz * cz < 2.25) continue;
         this.splash(x, y, z, this.tint(pool, x, y, z), 0.9 + Math.random() * 0.3);
       }
       // drops bursting on top of robots (head/shoulders)
