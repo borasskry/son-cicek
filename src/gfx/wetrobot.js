@@ -51,7 +51,8 @@ export function makeRobotWet(material, amount = 1) {
   float wUp = clamp(vWetUp * 0.5 + 0.5, 0.0, 1.0);
   float wMask = clamp(wD.z, 0.0, 1.0) * wAA * uWetAmt;
   float wTrail = wD.w * wAA * uWetAmt;
-  roughnessFactor *= mix(0.92, 0.5, wUp * uWetAmt);
+  // a wet film, not a mirror: up-facing metal at ~0.14 reflected the street so cleanly the skull read as glass
+  roughnessFactor = max(roughnessFactor * mix(0.95, 0.7, wUp * uWetAmt), 0.3);
   roughnessFactor = mix(roughnessFactor, 0.06, max(wMask, wTrail * 0.6));
   diffuseColor.rgb *= 1.0 - 0.18 * uWetAmt * wUp;
   vec2 wSlope = wD.xy * wAA * uWetAmt * 0.9;`)

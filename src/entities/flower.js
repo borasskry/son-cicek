@@ -33,7 +33,7 @@ function petalGeometry(L = 0.24, W = 0.075, bend = 1.5, cup = 2.4) {
   return g;
 }
 const PETAL = petalGeometry();
-const LEAF = petalGeometry(0.2, 0.05, 1.2, 1.2);
+const LEAF = petalGeometry(0.24, 0.042, 1.9, 0.5); // long blade that arcs out and droops
 const STAMEN = [0.11, 0.135].map((h) => new THREE.CylinderGeometry(0.0025, 0.0025, h, 4));
 const ANTHER = new THREE.SphereGeometry(0.008, 6, 4);
 
@@ -69,10 +69,10 @@ export class Flower {
     const stem = new THREE.Mesh(new THREE.TubeGeometry(stemCurve, 12, 0.008, 5), stemMat);
     const flower = (this.flower = new THREE.Group()); flower.add(stem); flower.scale.setScalar(S); root.add(flower);
     this.mat = petalMaterial(T);
-    const leafMat = petalMaterial({ core: '#1d4a22', petal: '#3f8f3a', edge: T.edge }); leafMat.uniforms.uInt.value = 0.9;
+    const leafMat = petalMaterial({ core: '#123d2a', petal: '#2c8a5c', edge: T.edge }); leafMat.uniforms.uInt.value = 0.9;
     this.leafMat = leafMat;
-    for (const [y, a] of [[0.1, 0.3], [0.17, 3.5]]) {
-      const lf = new THREE.Mesh(LEAF, leafMat); lf.position.y = y; lf.rotation.set(-1.0, a, 0); flower.add(lf);
+    for (const [y, a] of [[0.1, 1.45], [0.17, -1.8]]) {
+      const lf = new THREE.Mesh(LEAF, leafMat); lf.position.y = y; lf.rotation.set(0.75, a, 0); flower.add(lf);
     }
     const head = (this.head = new THREE.Group()); head.position.y = 0.4; flower.add(head);
     for (let i = 0; i < T.petals; i++) {

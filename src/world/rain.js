@@ -58,15 +58,15 @@ export class Rain {
         void main(){ float B = 30.0; float ph = fract(uTime * 1.3 + aOff.y); vPh = ph;
           float cyc = floor(uTime * 1.3 + aOff.y);
           vec2 o = aOff.xz + vec2(fract(sin(cyc*12.9+aOff.x)*43758.5)*7.0, fract(sin(cyc*78.2+aOff.z)*12345.6)*7.0);
-          vec3 p = position * (0.15 + ph * 0.5);
+          vec3 p = position * (0.05 + ph * 0.26); // raindrop rings stay small (a 0.65 m ring read as a drawn ellipse)
           p.x += uCam.x + mod(o.x - uCam.x + B*0.5, B) - B*0.5;
           p.z += uCam.z + mod(o.y - uCam.z + B*0.5, B) - B*0.5;
           p.y += uGround + 0.02;
           vFade = 1.0 - smoothstep(8.0, 15.0, length(p.xz - uCam.xz));
           vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
       fragmentShader: `uniform vec3 uColor; uniform float uIntensity; varying vec2 vUv; varying float vPh; varying float vFade;
-        void main(){ float r = length(vUv - 0.5) * 2.0; float ring = smoothstep(0.75, 0.9, r) * (1.0 - smoothstep(0.9, 1.0, r));
-          float a = ring * (1.0 - vPh) * 0.35 * vFade * uIntensity; gl_FragColor = vec4(uColor * a, a); }`,
+        void main(){ float r = length(vUv - 0.5) * 2.0; float ring = smoothstep(0.8, 0.92, r) * (1.0 - smoothstep(0.92, 1.0, r));
+          float a = ring * (1.0 - vPh) * (1.0 - vPh) * 0.3 * vFade * uIntensity; gl_FragColor = vec4(uColor * a, a); }`,
     });
     this.ripples = new THREE.Mesh(inst, rm); this.ripples.frustumCulled = false; this.group.add(this.ripples);
   }

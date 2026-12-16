@@ -39,7 +39,8 @@ export function robotMaterials(opts = {}) {
   const eyeCol = new THREE.Color(opts.eyeColor ?? '#4fd8ff');
   const eye = new THREE.MeshBasicMaterial({ map: eyeTexture(), color: eyeCol.clone().multiplyScalar(opts.eyeBoost ?? 3.2) });
   // thin lens: a small catchlight, not a mirror that blooms over the whole eye
-  const glass = new THREE.MeshStandardMaterial({ color: 0x0b1620, roughness: 0.14, metalness: 0.1, transparent: true, opacity: 0.2 });
+  // no depth write: the lens bulges past the halo sprite and would cut a dark disc out of the eye glow
+  const glass = new THREE.MeshStandardMaterial({ color: 0x0b1620, roughness: 0.14, metalness: 0.1, transparent: true, opacity: 0.2, depthWrite: false });
   // eye rims stay dry/satin: a wet glossy torus around each eye caught every nearby light as a blob
   const rim = new THREE.MeshStandardMaterial({ color: 0x23262b, roughness: 0.55, metalness: 0.85, normalMap: rust.normalMap });
   const glowCol = new THREE.Color(opts.glowColor ?? opts.eyeColor ?? '#4fd8ff');
@@ -129,7 +130,8 @@ export function buildRobot(o = {}) {
     const hb = M(RB(R * 1.5, R * 1.1, R * 1.3, 0.05), mats.body); hb.position.y = R * 0.6; head.add(hb);
   } else {
     const skull = M(sph(R, 28, 20), mats.body); skull.scale.set(1.06, 0.93, 1.0); skull.position.y = R * 0.85; head.add(skull);
-    const seam = M(new THREE.TorusGeometry(R * 1.03, 0.008, 6, 40), mats.joint); seam.rotation.x = Math.PI / 2; seam.position.y = R * 0.75; seam.scale.set(1.04, 1, 1); head.add(seam);
+    // brow seam sits above the eyes: at eye height it ran in front of both lenses as a dark bar
+    const seam = M(new THREE.TorusGeometry(R * 0.975, 0.008, 6, 40), mats.joint); seam.rotation.x = Math.PI / 2; seam.position.y = R * 1.12; seam.scale.set(1.045, 1, 1); head.add(seam);
     const seam2 = M(new THREE.TorusGeometry(R * 0.95, 0.007, 6, 40, Math.PI), mats.joint); seam2.rotation.y = Math.PI / 2; seam2.position.y = R * 0.85; seam2.scale.set(1, 0.95, 1); head.add(seam2);
     // jaw / chin plate
     const jaw = M(RB(R * 1.2, R * 0.35, R * 1.2, 0.05), mats.body); jaw.position.set(0, R * 0.18, 0.02); head.add(jaw);
@@ -140,9 +142,17 @@ export function buildRobot(o = {}) {
   const eyeZ = opt.cannonHead ? R * 0.67 : R * 0.86;
   const eyeXs = opt.eyes === 1 ? [0] : [-opt.eyeGap, opt.eyeGap];
   for (const ex of eyeXs) {
+    const er = opt.eyeR;
     const eg = new THREE.Group(); eg.position.set(ex, eyeY, eyeZ);
     eg.rotation.y = ex * 1.2; head.add(eg); parts.eyeGroups.push(eg);
-    const er = opt.eyeR;
+    if (!opt.cannonHead) {
+      // sit each eye ON the skull ellipsoid (semi-axes 1.06R, 0.93R, R around y = 0.85R), facing along its normal,
+      // proud by the disc's sagitta: at a fixed z the skull swallowed the middle of both eyes, leaving crescents
+      const a = 1.06 * R, b = 0.93 * R, dy = eyeY - 0.85 * R;
+      const zs = R * Math.sqrt(Math.max(0.05, 1 - (ex / a) ** 2 - (dy / b) ** 2));
+      eg.rotation.y = Math.atan2(ex / (a * a), zs / (R * R)) * 0.9;
+      eg.position.z = zs + er * 0.2;
+    }
     const rim = M(new THREE.TorusGeometry(er * 1.05, er * 0.24, 10, 28), mats.rim || mats.joint); eg.add(rim);
     const socket = M(cyl(er * 1.1, er * 1.15, er * 0.6, 24), mats.joint); socket.rotation.x = Math.PI / 2; socket.position.z = -er * 0.3; eg.add(socket);
     const iris = M(new THREE.CircleGeometry(er * 0.95, 28), mats.eye); iris.position.z = 0.004; eg.add(iris); parts.eyes.push(iris);
