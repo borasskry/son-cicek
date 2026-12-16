@@ -41,7 +41,7 @@ export function makeMaterials(refl, q) {
   const rustDark = rustTextures(256, 8, { rust: 0.35, base: [0.18, 0.19, 0.21], rustCol: [0.3, 0.14, 0.06] });
   const std = (o) => new THREE.MeshStandardMaterial(o);
   const ground = makeWet(std({ map: asp.map, roughnessMap: asp.roughnessMap, normalMap: asp.normalMap, normalScale: new THREE.Vector2(1.1, 1.1) }), refl, { strength: 1.15 });
-  const sidewalk = makeWet(std({ map: pave.map, roughnessMap: pave.roughnessMap, normalMap: pave.normalMap, color: 0xb0b4bc }), refl, { strength: 0.8 });
+  const sidewalk = makeWet(std({ map: pave.map, roughnessMap: pave.roughnessMap, normalMap: pave.normalMap, color: 0xb0b4bc }), refl, { strength: 0.8, puddle: 0.7 });
   const facades = [0, 1, 2, 3].map((v) => {
     const f = facadeTextures(v, 1);
     return std({ map: f.map, emissiveMap: f.emissiveMap, emissive: 0xffffff, emissiveIntensity: 1.15, roughnessMap: f.roughnessMap, metalness: 0.15 });
@@ -69,7 +69,7 @@ export function makeMaterials(refl, q) {
     water: null,
     container: null,
     trim: new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(3, 3, 3) }),
-    marking: std({ color: 0x8a8462, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2 }),
+    marking: std({ color: 0x6e6a52, map: wornPaintTexture(), alphaTest: 0.5, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 }),
     cone: new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true, side: THREE.DoubleSide,
       uniforms: { uTime: { value: 0 }, uInt: { value: 0.11 } },
@@ -94,7 +94,7 @@ export function makeMaterials(refl, q) {
     }),
   };
   const wn = asp.normalMap.clone(); wn.needsUpdate = true;
-  MATS.water = makeWet(std({ color: 0x02080a, roughness: 0.06, metalness: 0.1, normalMap: wn, normalScale: new THREE.Vector2(0.3, 0.3) }), refl, { strength: 1.5, streak: 1.6, base: 0.6 });
+  MATS.water = makeWet(std({ color: 0x02080a, roughness: 0.06, metalness: 0.1, normalMap: wn, normalScale: new THREE.Vector2(0.3, 0.3) }), refl, { strength: 1.5, streak: 1.6, base: 0.6, puddle: 2.0, ripples: 1.4 });
   MATS.roofTop = sidewalk;
   MATS.container = std({ map: corrugatedTex(), roughnessMap: rust.rmMap, vertexColors: true, metalness: 0.5, roughness: 0.9 });
   return MATS;
@@ -118,6 +118,19 @@ function makeSkyDome(th) {
   m.frustumCulled = false; m.renderOrder = -10;
   m.onBeforeRender = (r, scene) => { if (scene.background?.isColor) mat.uniforms.uTop.value.copy(scene.background); if (scene.fog) mat.uniforms.uHorizon.value.copy(scene.fog.color); };
   return m;
+}
+
+// worn road paint: chipped alpha so asphalt shows through
+function wornPaintTexture() {
+  const W = 32, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d'), img = x.createImageData(W, H), d = img.data;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const n = Math.sin(i * 1.7 + j * 0.31) * 0.15 + Math.sin(j * 0.093 + i * 0.4) * 0.25 + Math.random() * 0.55;
+    const k = (j * W + i) * 4, v = 200 + Math.random() * 40;
+    d[k] = v; d[k + 1] = v; d[k + 2] = v * 0.9; d[k + 3] = n > 0.32 ? 255 : 0;
+  }
+  x.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
 export class Level {

@@ -73,9 +73,9 @@ export class PlanarReflection {
 }
 
 // Inject wet reflections into a MeshStandardMaterial.
-export function makeWet(material, refl, { strength = 1.0, streak = 1.0, base = 0.15 } = {}) {
+export function makeWet(material, refl, { strength = 1.0, streak = 1.0, base = 0.15, puddle = 0.64, ripples = 1.0 } = {}) {
   material.userData.wet = true;
-  const u = { uWetStrength: { value: strength }, uStreak: { value: streak }, uWetBase: { value: base } };
+  const u = { uWetStrength: { value: strength }, uStreak: { value: streak }, uWetBase: { value: base }, uPuddle: { value: puddle }, uRipple: { value: ripples } };
   material.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, refl.uniforms, u);
     sh.vertexShader = sh.vertexShader
@@ -84,7 +84,42 @@ export function makeWet(material, refl, { strength = 1.0, streak = 1.0, base = 0
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform sampler2D tReflect; uniform float uReflOn; uniform float uWetStrength; uniform float uStreak; uniform float uWetBase; uniform float uReflTime;
-varying vec4 vReflCoord; varying vec3 vWPos;`)
+uniform float uPuddle; uniform float uRipple;
+varying vec4 vReflCoord; varying vec3 vWPos;
+float wHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float wNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(wHash(i), wHash(i + vec2(1, 0)), f.x), mix(wHash(i + vec2(0, 1)), wHash(i + vec2(1, 1)), f.x), f.y); }
+// expanding raindrop rings -> horizontal normal gradient
+vec2 wRipples(vec2 p, float t) {
+  vec2 g = vec2(0.0);
+  for (int L = 0; L < 3; L++) {
+    float sc = 1.7 + float(L) * 0.83;
+    vec2 q = p * sc + float(L) * 7.31;
+    vec2 id = floor(q), f = fract(q) - 0.5;
+    vec2 c = (vec2(wHash(id), wHash(id + 3.1)) - 0.5) * 0.5;
+    float tt = fract(t * (0.8 + 0.3 * wHash(id + 1.7)) + wHash(id + 9.7));
+    vec2 d = f - c; float r = length(d), R = tt * 0.42;
+    float ring = sin((r - R) * 70.0) * smoothstep(0.07, 0.0, abs(r - R)) * (1.0 - tt) * (1.0 - tt);
+    g += d / max(r, 1e-3) * ring;
+  }
+  return g;
+}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+  // world-space puddles break the texture tiling: dark, mirror-smooth pools
+  float wPn = wNoise(vWPos.xz * 0.13) * 0.62 + wNoise(vWPos.xz * 0.41 + 13.1) * 0.38;
+  float wPud = smoothstep(uPuddle, uPuddle + 0.05, wPn);
+  roughnessFactor = mix(roughnessFactor * 0.85, 0.035, wPud);
+  diffuseColor.rgb *= mix(1.0, 0.5, wPud);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  {
+    float wMask = (1.0 - smoothstep(0.05, 0.5, roughnessFactor)) * uRipple;
+    if (wMask > 0.01) {
+      vec2 rg = wRipples(vWPos.xz, uReflTime);
+      normal = normalize(normal + (viewMatrix * vec4(rg.x, 0.0, rg.y, 0.0)).xyz * 0.35 * wMask);
+      normal = mix(normal, nonPerturbedNormal, wPud * 0.6); // pools are flatter than the asphalt grain
+      normal = normalize(normal + (viewMatrix * vec4(rg.x, 0.0, rg.y, 0.0)).xyz * 0.25 * wPud);
+    }
+  }`)
       .replace('#include <opaque_fragment>', `
 {
   float wet = 1.0 - smoothstep(0.03, 0.7, roughnessFactor);
@@ -110,7 +145,7 @@ varying vec4 vReflCoord; varying vec3 vWPos;`)
 }
 #include <opaque_fragment>`);
   };
-  material.customProgramCacheKey = () => 'wet1';
+  material.customProgramCacheKey = () => 'wet2';
   material.needsUpdate = true;
   return material;
 }
