@@ -169,8 +169,15 @@ export class Level {
     }
     if (d.canal) {
       // channel walls, dark water, bridges, boats
-      for (const s of [-1, 1]) P.addBox(B, M.concrete, s * (cw + 0.15), -1.6, (z0 + z1) / 2, 0.3, 1.65, len, 0, { uv: [2, 2] });
-      const wg = new THREE.PlaneGeometry(cw * 2, len); wg.rotateX(-Math.PI / 2); wg.translate(0, -0.55, (z0 + z1) / 2); worldUV(wg, 5, 5);
+      // the canal ends in a basin wall before the final arena; solid paving beyond it
+      const zc = d.canalEnd ?? -(L - 14), clen = z0 - zc;
+      for (const s of [-1, 1]) P.addBox(B, M.concrete, s * (cw + 0.15), -1.6, (z0 + zc) / 2, 0.3, 1.65, clen, 0, { uv: [2, 2] });
+      P.addBox(B, M.concrete, 0, -1.6, zc - 0.15, cw * 2 + 0.6, 1.65, 0.3, 0, { uv: [2, 2] });
+      B.batch.add(P.PROP_GEO.box, M.trim, mat4(0, 0.02, zc - 0.32, 0, cw * 2, 0.03, 0.05), { color: '#2ee8ff' });
+      const pg = new THREE.PlaneGeometry(cw * 2, zc - z1); pg.rotateX(-Math.PI / 2); pg.translate(0, 0, (zc + z1) / 2); worldUV(pg, 7, 7);
+      const pm = new THREE.Mesh(pg, M.ground); this.group.add(pm); this.ctx.refl.hidden.push(pm);
+      B.col.add(-cw, -1, z1, cw, 0, zc);
+      const wg = new THREE.PlaneGeometry(cw * 2, clen); wg.rotateX(-Math.PI / 2); wg.translate(0, -0.55, (z0 + zc) / 2); worldUV(wg, 5, 5);
       const water = new THREE.Mesh(wg, M.water); this.group.add(water); this.ctx.refl.hidden.push(water);
       this.col.killY = -0.4;
       for (const bz of d.bridges || []) {
@@ -184,7 +191,7 @@ export class Level {
         B.batch.add(P.PROP_GEO.box, M.trim, mat4(0, 0.1, bz + 1.5, 0, cw * 2 + 1, 0.04, 0.04), { color: rng.pick(th.neon) });
       }
       for (let i = 0; i < 5; i++) {
-        const bz = rng.range(z1 + 10, z0 - 10); if ((d.bridges || []).some((b) => Math.abs(b - bz) < 6)) continue;
+        const bz = rng.range(zc + 5, z0 - 10); if ((d.bridges || []).some((b) => Math.abs(b - bz) < 6)) continue;
         P.boat(B, rng.range(-0.6, 0.6), bz, rng.range(-0.15, 0.15));
       }
     } else {

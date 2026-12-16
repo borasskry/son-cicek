@@ -14,3 +14,4 @@
 - Menü arka planı = Bölüm 1 sahnesi; robot çatlaktaki çiçeğe diz çökmüş (referans görsel kadrajı) — yeni oyun buradan kesintisiz ara sahneye geçer.
 - Pages: GitHub Actions (configure-pages enablement + deploy-pages); depo ayarı gerekirse workflow yine de derler.
 - Pages: Actions'ın deploy-pages adımı Pages kapalı olduğu için 404 verdi, API proxy'den kapalı → workflow dist'i gh-pages dalına itiyor (Pages'i açmak tek tık: Settings → Pages → gh-pages).
+- Düşük kalite: yansıma kapalıyken oyun kimliğini kaybediyordu → 0.2 ölçekli yansıma açık (maliyet çoğunlukla çizim çağrısı, piksel değil).

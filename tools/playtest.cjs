@@ -28,6 +28,20 @@ const { chromium } = require('playwright');
   console.log('collect', JSON.stringify(await stat()));
   await page.waitForTimeout(1000);
   await page.screenshot({ path: prefix + '-after.png' });
+  // fall test: drop player below killY
+  await page.evaluate(() => { const P = game.player; P.setPosition(new P.pos.constructor(P.pos.x, game.level.col.killY - 1, P.pos.z)); });
+  await page.waitForTimeout(2500);
+  console.log('fall', JSON.stringify(await stat()), await page.evaluate(() => game.deaths));
+  for (let i = 0; i < 20 && (await page.evaluate(() => game.state)) !== 'play'; i++) await page.waitForTimeout(1000);
+  // kill all enemies (arenas) then go to goal
+  await page.evaluate(() => { for (const e of game.enemies) e.damage(9999); });
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => { const f = game.flowers.find((f) => f.t.goal); if (f) { game.player.setPosition(f.pos.clone().add(new f.pos.constructor(0, 0, 0.3))); } });
+  await page.waitForTimeout(4000);
+  console.log('goal', JSON.stringify(await stat()), await page.evaluate(() => ({ arena: game.arena && game.arena.locked, goalAlive: game.flowers.find((f) => f.t.goal)?.alive })));
+  for (let i = 0; i < 12 && (await page.evaluate(() => game.state)) === 'cine'; i++) { await page.keyboard.press('Enter'); await page.waitForTimeout(1200); }
+  console.log('end', JSON.stringify(await stat()));
+  await page.screenshot({ path: prefix + '-end.png' });
   console.log(logs.slice(0, 20).join('\n'));
   await browser.close();
 })();

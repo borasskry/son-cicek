@@ -6,7 +6,7 @@ import {
 import { PlanarReflection } from './reflection.js';
 
 export const QUALITY = {
-  low: { label: 'Düşük', pr: 0.75, refl: 0, rain: 2500, lights: 4, smaa: false, msaa: 0, bloomRes: 0.5, ripples: 120, chroma: false, texSize: 512 },
+  low: { label: 'Düşük', pr: 0.75, refl: 0.2, rain: 2500, lights: 4, smaa: false, msaa: 0, bloomRes: 0.5, ripples: 120, chroma: false, texSize: 512 },
   medium: { label: 'Orta', pr: 1.0, refl: 0.35, rain: 5000, lights: 6, smaa: true, msaa: 0, bloomRes: 0.5, ripples: 250, chroma: true, texSize: 1024 },
   high: { label: 'Yüksek', pr: 1.5, refl: 0.5, rain: 8000, lights: 8, smaa: true, msaa: 0, bloomRes: 0.5, ripples: 400, chroma: true, texSize: 1024 },
   ultra: { label: 'Ultra', pr: 2.0, refl: 0.75, rain: 12000, lights: 10, smaa: false, msaa: 4, bloomRes: 0.75, ripples: 600, chroma: true, texSize: 1024 },

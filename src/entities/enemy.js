@@ -169,6 +169,12 @@ export class Enemy {
     }
     // integrate
     const prevY = this.pos.y;
+    // ledge avoidance: don't walk off roofs / into the canal by themselves (knockback still can)
+    if (this.state !== 'hurt' && this.vel.y === 0 && (this.vel.x || this.vel.z)) {
+      const ax = this.pos.x + Math.sign(this.vel.x) * Math.min(0.6, Math.abs(this.vel.x) * 0.25 + this.radius), az = this.pos.z + Math.sign(this.vel.z) * Math.min(0.6, Math.abs(this.vel.z) * 0.25 + this.radius);
+      const ga = col.groundAt(ax, az, this.pos.y + 0.5, 0.05);
+      if (!(ga > this.pos.y - 0.8)) { this.vel.x = 0; this.vel.z = 0; }
+    }
     this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt;
     col.resolve(this.pos, this.radius, T.height);
     this.vel.y -= 22 * dt; this.pos.y += this.vel.y * dt;
