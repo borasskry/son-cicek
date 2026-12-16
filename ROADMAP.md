@@ -59,4 +59,8 @@ Durum: `[ ]` yapılacak · `[~]` sürüyor · `[x]` bitti
 - [x] CC0 model kaynakları ağdan erişilemedi → tamamen prosedürel
 
 ## M13+ — Cila turları
+- [x] Bellek: bölüm geçişlerinde GPU geometri/materyal sızıntısı giderildi
+- [x] Robot gözleri kafaya oturtuldu, Işık Çiçeği referans paleti, taneli ıslak asfalt, sıcak vitrinler, kablo demetleri
+- [x] Otomatik kalite düşürme, shader ön derleme, buhar bacaları
+- [x] Hata: kalkan balonu sonuç ekranında kalıyordu
 - [~] Referans görsele yakınlık turları, performans, denge, efektler
