@@ -434,8 +434,8 @@ export function crackDecalTexture(seed = 5) {
         x.lineWidth = pts[i][2] + extra + (jitter ? rng.range(-1, 2) : 0); x.beginPath(); x.moveTo(pts[i - 1][0], pts[i - 1][1]); x.lineTo(pts[i][0], pts[i][1]); x.stroke();
       }
     };
-    stroke('rgba(58,55,50,0.55)', 8, true);    // chipped, dusty edge
-    stroke('rgba(96,90,82,0.5)', 3.5, true);   // broken lip catching light
+    stroke('rgba(58,55,50,0.5)', 6, true);    // chipped, dusty edge
+    stroke('rgba(96,90,82,0.42)', 2.5, true);   // broken lip catching light
     stroke('rgba(4,3,3,0.97)', 0, false);       // the fissure
     // dark soil pocket where the flower grows
     const g = x.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, 30);
