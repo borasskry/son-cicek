@@ -94,7 +94,29 @@ export class Game {
   }
 
   // ---------------- settings / save ----------------
-  setSetting(k, v) { this.settings[k] = v; localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings)); this.applySettings(k); }
+  setSetting(k, v) { this.settings[k] = v; if (k === 'quality') this.settings.qualityUser = true; localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings)); this.applySettings(k); }
+  // Adaptive quality: the desktop default (Yüksek) can be too heavy for integrated GPUs. Once the game
+  // has settled, sample real frame times; if the median is slower than ~28 fps step one level down
+  // (at most twice). Never overrides a quality the player picked (settings or ?q=), never goes up.
+  autoQuality(rawMs) {
+    if (this._aqDone || this.settings.qualityUser || this.params.get('q')) return;
+    if (this.state !== 'menu' && this.state !== 'play') { this._aqS = null; return; }
+    const a = this._aqS || (this._aqS = { skip: 3, t: [] });
+    if (a.skip > 0) { a.skip -= Math.min(rawMs, 100) / 1000; return; }
+    a.t.push(rawMs);
+    if (a.t.length < 90) return;
+    const med = a.t.sort((x, y) => x - y)[a.t.length >> 1];
+    this._aqS = null;
+    const order = ['low', 'medium', 'high', 'ultra'], i = order.indexOf(this.settings.quality);
+    if (med > 36 && i > 0) {
+      const q = order[i - 1];
+      this.settings.quality = q; localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings)); this.applySettings('quality');
+      this._aqMsg = `Grafik kalitesi otomatik olarak “${QUALITY[q].label}” yapıldı — Ayarlar'dan değiştirebilirsin`;
+      if (this.state === 'play') { this.ui.toast(this._aqMsg, 4.5); this._aqMsg = null; } // else shown when play starts (toast lives in the HUD)
+      this._aqSteps = (this._aqSteps || 0) + 1;
+      if (this._aqSteps >= 2) this._aqDone = true;
+    } else this._aqDone = true;
+  }
   applySettings(changed) {
     const s = this.settings;
     this.audio.setVolumes({ master: s.master, music: s.music, sfx: s.sfx });
@@ -227,6 +249,7 @@ export class Game {
     this.camera.cine = null; this.camera.yaw = 0; this.camera.pitch = 0.25; this.camera.snap(this.player.pos);
     this.input.requestLock();
     this.ui.chapterCard(this.def, true); setTimeout(() => this.ui.chapterCard(this.def, false), 3500);
+    if (this._aqMsg) { this.ui.toast(this._aqMsg, 4.5); this._aqMsg = null; }
     this.updateObjective();
   }
   playCutscene(shots, done) {
@@ -369,7 +392,9 @@ export class Game {
   // ---------------- per-frame ----------------
   loop(now) {
     requestAnimationFrame((t) => this.loop(t));
-    let dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
+    const rawMs = now - this.last;
+    let dt = Math.min(0.05, rawMs / 1000); this.last = now;
+    this.autoQuality(rawMs);
     this.frameDt = dt;
     const inp = this.input;
     inp.update();
