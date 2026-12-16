@@ -48,3 +48,4 @@
 - Giriş sinematiğinin 2. çekimi robotun yüzüne, ön planda çiçekle (önceden kafanın arkası görünüyordu); diz çökme pozundaki soğuk dolgu ışığı sinematiklerde de açık.
 - Düşman göz halesi oyuncununkinden küçük (göz yarıçapı × 3.2): Hantal'ın kırmızı halesi bütün kafayı kaplayıp biçimini yok ediyordu.
 - Gölgelendiriciler yükleme ekranındayken `compileAsync` ile derleniyor (8 sn korumalı) ve yükleme ekranı ilk kare çizildikten sonra kapanıyor: önceden ekran kapanınca ilk görünür kare saniyelerce donuyordu.
+- Rögar/menfez buharı (`src/gfx/steam.js`): instanced, kameraya bakan yumuşak bulut kümeleri; ışıksız ama doğduğu anda sis rengi + en yakın neonun rengini alıyor (pembe tabelanın yanındaki buhar pembe parlar). Kameraya çok yakınken ve siste sönümleniyor (ekranı kaplayan aşırı çizim yok), yansıma geçişinde gizli. Kaliteye göre yoğunluk (0.5–1.25). Dekoratif menfezlerin konumu zaten toplanıyordu ama hiç buhar çıkmıyordu.

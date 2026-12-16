@@ -8,6 +8,7 @@ import { LightPool } from '../world/lightpool.js';
 import { Rain } from '../world/rain.js';
 import { Level } from '../world/level.js';
 import { GlowParticles, Sparks, RainSplashes } from '../gfx/fx.js';
+import { SteamPlumes } from '../gfx/steam.js';
 import { Combat } from './combat.js';
 import { FollowCamera } from './camera.js';
 import { Cutscene } from './cutscene.js';
@@ -69,6 +70,7 @@ export class Game {
     this.glow = new GlowParticles(this.scene, 3000);
     this.sparks = new Sparks(this.scene, 1200);
     this.splashes = new RainSplashes(this.scene); this.splashes.setRate(this.q.splash || 0);
+    this.steam = new SteamPlumes(this.scene); this.steam.setRate(this.q.steam ?? 1);
     this.combat = new Combat(this);
     this.player = new Player(this);
     this.ui.setLoading(0.9, 'Yağmur başlıyor…'); await nextFrame();
@@ -103,7 +105,7 @@ export class Game {
       this.renderer.setQuality(s.quality);
       this.pool?.setCount(this.q.lights);
       this.rain?.build(this.q.rain, this.q.ripples);
-      this.splashes?.setRate(this.q.splash || 0);
+      this.splashes?.setRate(this.q.splash || 0); this.steam?.setRate(this.q.steam ?? 1);
     }
   }
   writeSave() { localStorage.setItem(SAVE_KEY, JSON.stringify(this.save)); }
@@ -129,6 +131,7 @@ export class Game {
     this.def = def;
     this.envCache = this.envCache || {};
     this.level = new Level(def, { scene: this.scene, refl: this.renderer.reflection, pool: this.pool, quality: this.q, renderer: this.renderer.renderer, envCache: this.envCache }).build();
+    if (this.steam) { this.steam.clear(); this.renderer.reflection.hidden.push(this.steam.mesh); this.steam.uniforms.uFogDensity.value = this.scene.fog?.density ?? 0.03; }
     this.renderer.setVolume(this.pool, this.level.theme.vol || {});
     this.level.onSpark = (p, k) => this.ambientSpark(p, k);
     this.rain.uniforms.uIntensity.value = def.rain ?? 1;
@@ -392,6 +395,7 @@ export class Game {
     this.distanceCull();
     const camPos = this.camera.cam.position;
     this.rain.update(dt, camPos, this.time);
+    this.steam.update(sim, { vents: this.level.steam, cam: camPos, pool: this.pool, fog: this.scene.fog.color });
     this.updateSplashes(sim, camPos);
     this.updateEyeLight();
     this.pool.update(dt, this.player.pos, this.time);
@@ -536,6 +540,7 @@ export class Game {
     for (const h of this.level.hazards) {
       const cyc = (this.time + h.phase) % h.period, on = cyc < 0.9, warn = cyc > h.period - 0.6;
       if ((on || warn) && Math.random() < (on ? 0.9 : 0.25)) for (let k = 0; k < (on ? 3 : 1); k++) this.glow.spawn(h.pos.x + (Math.random() - 0.5) * 0.4, 0.2, h.pos.z + (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.6, on ? 4 + Math.random() * 2 : 1, (Math.random() - 0.5) * 0.6, on ? new THREE.Color(0.35, 0.33, 0.3) : new THREE.Color(0.6, 0.25, 0.1), 0.9, on ? 0.9 : 0.3, 1.2, 0);
+      if (on && Math.random() < dt * 14) this.steam.burst(h.pos.x, h.pos.z, this.pool, this.scene.fog.color);
       if (on && !h.was) this.audio.play('dash', h.pos);
       h.was = on;
       if (on && !p.dead && Math.hypot(p.pos.x - h.pos.x, p.pos.z - h.pos.z) < 0.9 && p.pos.y < 2.5) p.damage(12, h.pos);
