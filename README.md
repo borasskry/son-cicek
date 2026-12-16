@@ -98,7 +98,7 @@ PAS-7'nin sırtındaki batarya aynı zamanda can göstergesidir.
 | Alan derinliği | – | – | ✓ | ✓ |
 | Yağmur damlası | 2 500 | 5 000 | 8 000 | 12 000 |
 
-Dokunmatik cihazlarda ilk açılışta Düşük seçilir. URL'de `?q=ultra` gibi bir parametreyle de zorlanabilir.
+Dokunmatik cihazlarda ilk açılışta Düşük seçilir. Kaliteyi kendin seçmediysen oyun ilk saniyelerde kare süresini ölçer; ~28 FPS'in altındaysa bir (en fazla iki) seviye düşürüp haber verir. URL'de `?q=ultra` gibi bir parametreyle de zorlanabilir (otomatik ayar o zaman devre dışı).
 
 | | |
 |---|---|
