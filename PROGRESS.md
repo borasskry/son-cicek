@@ -22,3 +22,12 @@
   - Karşılaştırma: menü görüntüsü referansla (paslı-ıslak robot, mavi gözler, çiçek, ıslak asfalt yansıması, lamba huzmesi) büyük ölçüde örtüşüyor; referans daha soğuk/griye çekik, bizimki daha doygun neon.
   - Test: tüm bölümler `playtest`, boss `bosstest` (headless'ta oyun zamanı ~0.4× aktığı için outro birkaç saniye sonra geliyor) konsol hatasız.
 
+- **Grafik turu 2 (referans karşılaştırması, menü odaklı)**:
+  - Renk derecelendirmesi (`src/gfx/grade.js`): ACES sonrası çarpımsal split-tone (soğuk gölge, sıcak parlak), doygunluk 0.86. İlk sürüm toplamsal kaydırmayla siyahları kaldırıyordu → düzeltildi.
+  - Menü ışığı: robotun kafasındaki sıcak leke göz spotunun kafatasına girmesinden (spot artık gözlerin gerçek yönünde, yüzün önünde); robotun altın rengine boyanması kahraman çiçeğin ışığındandı (alçak, zayıf, 1.15 m menzil). Poz çekimlerinde (menü/sonuç/sinematik) aynı spot soğuk dolgu ışığı → robot referanstaki gibi gri çelik + sıcak vurgu.
+  - Gözler: daha parlak iris dokusu, ince lens, kuru göz kenarı halkası; diz çökme pozunda baş daha az eğik ve kameraya dönük → iki büyük mavi göz okunuyor.
+  - Poz: sağ el çiçeğe uzanıyor (referansın hikâye anı), sol el kalkık dizde.
+  - Çiçek: altın taç yaprak + ince camgöbeği kenar, doğal yeşil gövde/yaprak. Asfalt çatlağı ışıkla etkileşen decal (koyu yarık + kırık kenar) + kırıntılar (tek InstancedMesh).
+  - Pazar ve meydan temalarında daha açık sis + güçlü ufuk parlaması: sokak sonunda puslu derinlik.
+  - Giriş sinematiği 2. çekim: PAS-7'nin yüzü, ön planda çiçek. Düşman göz halesi küçültüldü.
+  - Test: L1–L4 `playtest` (Çatılar testi düzeltildi: test düşme adımı safePos'u bozuyordu, oyun hatası değil), boss `bosstest` geçti. L1 çizim çağrısı ~695.
