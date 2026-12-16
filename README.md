@@ -1,0 +1,118 @@
+# Son Çiçek
+
+> Yağmur hiç dinmeyen, insanların terk ettiği neon bir şehirde son çalışan bakım robotu **PAS-7**,
+> asfaltın çatlağında parlayan bir çiçek bulur. Çiçekler, şehri zombiye çeviren **Gri Çürüme**
+> virüsüne karşı panzehirin parçalarıdır. PAS-7 onları toplayıp şehrin merkezindeki **Kalp Ağacı**'nı
+> yeniden canlandırmak zorundadır.
+
+Tarayıcıda çalışan, üçüncü şahıs 3D aksiyon-macera oyunu. Vite + Three.js + postprocessing.
+**Tüm modeller, dokular, sesler ve müzik kodla prosedürel olarak üretilir** — dışarıdan hiçbir asset yok.
+
+![Ana menü](docs/screens/latest-menu.png)
+
+## Oyna
+
+**GitHub Pages:** https://borasskry.github.io/son-cicek/
+
+> Sayfa açılmıyorsa Pages henüz etkin değildir (bir kerelik ayar):
+> GitHub → **Settings → Pages → Build and deployment → Source: "Deploy from a branch" → `gh-pages` / `(root)` → Save**.
+> `main` dalına her push'ta `.github/workflows/pages.yml` oyunu derleyip `gh-pages` dalına yayınlar.
+
+### Yerelde çalıştırma
+
+Node 20+ gerekir.
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+Tarayıcıda `http://localhost:5173` adresini açın. Üretim derlemesi için:
+
+```bash
+npm run build
+```
+
+```bash
+npm run preview
+```
+
+Geliştirici URL parametreleri: `?level=3` (doğrudan bölüm), `&skip` (giriş sahnesini atla), `&q=low|medium|high|ultra` (grafik kalitesi).
+
+## Kontroller
+
+| Eylem | Klavye / Fare | Gamepad | Dokunmatik |
+|---|---|---|---|
+| Hareket | WASD / Ok tuşları | Sol çubuk | Sol sanal çubuk |
+| Kamera | Fare (tıklayınca imleç kilitlenir) | Sağ çubuk | Ekranın sağında sürükle |
+| Zıpla (erken bırakınca kısa zıplar) | Boşluk | A | ⤒ |
+| Atılma (dash) | Shift | LB / LT | » |
+| Yumruk / elektrik kombosu (3. vuruş şok) | Sol tık / J | X / RB | ✊ |
+| Enerji atışı | Sağ tık / K / F | B / RT | ✦ |
+| Etkileşim (not, hologram) | E | Y | E |
+| Kamerayı arkaya al | Q | Sağ çubuk tık | — |
+| Duraklat | Esc / P | Start | II |
+| Ara sahneyi atla | Boşluk / Enter | A | dokun |
+
+İpuçları: Gözcü'lerin enerji kürelerini yumrukla geri sektirebilirsin. Kombo çarpanı skoru katlar.
+KOLOS'un şok dalgalarının üstünden zıpla; sersemlediğinde göğsündeki çekirdeğe vurmak iki kat hasar verir.
+PAS-7'nin sırtındaki batarya aynı zamanda can göstergesidir.
+
+## İçerik
+
+- **5 bölüm**, her biri farklı mahalle ve atmosfer:
+  1. **Neon Çarşı**: pembe/mavi tabelalı, ıslak çarşı sokağı
+  2. **Kanal Mahallesi**: taşmış kanallar, köprüler, tekneler (suya düşmek tehlikeli)
+  3. **Pas Fabrikası**: turuncu-kızıl sis, konteynerler, buhar tehlikeleri
+  4. **Gökdelen Çatıları**: çatılar arası zıplama, şimşekler, aşağıda şehrin ışıkları
+  5. **Final: Kalp Ağacı**: merkez meydan ve boss **KOLOS**
+- Çiçek türleri: Işık (puan), Yıldız (nadir, çok puan), Şifa (can), Volt (geçici aşırı yük: bedava enerji atışı), Kalkan (geçici koruma), Kök Çiçeği (bölüm hedefi)
+- 3 zombi robot tipi: **Hantal** (yavaş, dayanıklı), **Çakal** (hızlı saldırgan), **Gözcü** (uzaktan ateş); devriye → fark etme → kovalama yapay zekâsı
+- Hit-stop, ekran sarsıntısı, kıvılcımlar, kombo ve skor sistemi, bölüm sonu skor ekranı, localStorage en yüksek skor
+- Checkpoint'ler, ölüm/yeniden doğma, ana menü, duraklatma, ayarlar (grafik kalitesi, ses seviyeleri, hassasiyet, Y ekseni, sarsıntı, FPS)
+- Ara sahneler (sinema bantları + altyazı), bulunabilir notlar ve Dr. Elif Arslan'ın hologram kayıtları, final sinematiği ve jenerik
+- Prosedürel Web Audio: yağmur katmanları, adımlar, vuruşlar, çiçek sesleri, synth müzik (keşif + dövüş yoğunluk katmanı, boss teması)
+
+## Görsel teknik
+
+- Islak asfalt: prosedürel doku + çatlaklar + su birikintileri; **düzlemsel yansıma** (dikey sürtünme bulanıklığı, pürüzlülüğe bağlı ıslaklık maskesi, fresnel, yağmur halkası bozulması)
+- ACES film tonlama, mipmap bloom, vinyet, film grenli gürültü, kromatik sapma, SMAA
+- Prosedürel neon ortam haritası (PMREM) — metaller karanlıkta bile neonu yansıtır
+- Işık havuzu: sabit sayıda gerçek nokta ışık, kameraya en yakın yayıcılara dinamik atanır
+- GPU yağmuru, damla halkaları, sis kartları, sokak lambası ışık konileri, havada süzülen ışık zerrecikleri
+
+| | |
+|---|---|
+| ![Kanal](docs/screens/latest-kanal.png) | ![Fabrika](docs/screens/latest-fabrika.png) |
+| ![Çatılar](docs/screens/latest-catilar.png) | ![KOLOS](docs/screens/latest-boss.png) |
+
+## Proje yapısı
+
+```
+src/core      matematik, gürültü, girdi (klavye/fare/gamepad/dokunmatik)
+src/gfx       renderer + efekt zinciri, prosedürel dokular, yansıma, ortam haritası, parçacıklar
+src/world     bölüm inşası, sahne objeleri, temalar, çarpışma, ışık havuzu, yağmur, Kalp Ağacı
+src/entities  PAS-7, zombi robotlar, KOLOS, çiçekler, notlar/hologramlar/checkpoint
+src/game      oyun döngüsü, dövüş, kamera, ara sahneler, bölüm ve hikâye verisi
+src/audio     prosedürel ses ve müzik
+src/ui        menüler ve HUD
+tools/        Playwright ile ekran görüntüsü ve otomatik oyun testleri
+```
+
+Kararların gerekçeleri `DECISIONS.md`, yol haritası `ROADMAP.md`, gelişim günlüğü `PROGRESS.md` içinde.
+
+## Gece neler yapıldı
+
+Boş bir depodan başlanarak tek gecede:
+
+1. **M1: çekirdek**: Vite/Three/postprocessing iskeleti; ıslak neon sokak; prosedürel paslı robot PAS-7 (kocaman mavi gözler, prosedürel yürüme/saldırı/diz çökme animasyonları); çiçekler; 3 zombi tipi ve yapay zekâ; dövüş; HUD; menüler; prosedürel ses/müzik; Bölüm 1.
+2. **Bölümler 2–5**: kanal, fabrika, çatı ve meydan yerleşimleri, her biri kendi renk teması, sisi, hava durumu ve tehlikeleriyle.
+3. **KOLOS ve final**: üç fazlı boss, Kalp Ağacı, final sinematiği (yağmurun dinmesi) ve kayan jenerik.
+4. **Hikâye**: tüm bölümlerin giriş/çıkış ara sahneleri, notlar, hologram kayıtları.
+5. **Cila**: referans görsele göre aydınlatma/yansıma ayarları, pencere dokuları, boss kamerası, okunabilirlik (sırt bataryası = can), oyun-zamanlı zamanlayıcılar.
+6. **Yayın**: GitHub Actions → `gh-pages` dalı.
+
+Her adımda `npm run build` temiz geçti; oyun headless Chromium (Playwright) ile açılıp ekran görüntüsüyle kontrol edildi ve otomatik oyun testleri (`tools/playtest.cjs`, `tools/bosstest.cjs`) konsol hatası olmadan çalıştı.
