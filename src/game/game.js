@@ -514,7 +514,7 @@ export class Game {
     const d = this.def, f = d.heroCrack ? new THREE.Vector3(d.heroCrack.x, 0, d.heroCrack.z) : this.player.pos;
     // low camera in front; scene framed in the right half (menu UI lives on the left)
     const a = 0.05 + Math.sin(this.menuT * 0.07) * 0.09;
-    const cam = this.camera.cam, R = 2.5 + Math.sin(this.menuT * 0.05) * 0.12;
+    const cam = this.camera.cam, R = 2.15 + Math.sin(this.menuT * 0.05) * 0.1;
     cam.position.set(f.x + 0.15 + Math.sin(a) * R, 0.4 + Math.sin(this.menuT * 0.11) * 0.04, f.z + Math.cos(a) * R);
     const side = this.state === 'menu' ? -0.75 : -0.2;
     this._menuSide = damp(this._menuSide ?? side, side, 2, dt);
