@@ -183,6 +183,7 @@ export class Level {
 
   buildStreet(B) {
     const d = this.def, th = this.theme, rng = B.rng, M = this.mats;
+    const dr = new RNG((d.seed || 1) * 7919 + 13); // facade details: separate stream so layouts stay put
     const L = d.length, hw = 6, bx = 9, z0 = 16, z1 = -L - 12;
     const len = z0 - z1;
     // ground: road (or canal walkways) + sidewalks
@@ -270,7 +271,26 @@ export class Level {
         if (rng.chance(0.35)) B.batch.add(P.PROP_GEO.box, M.trim, mat4(s * (bx + 0.05), h / 2 + 2, z - 0.1, 0, 0.08, h - 4, 0.08), { color: rng.pick(th.neon) });
         // AC units & fire escape bits
         for (let k = 0; k < 3; k++) if (rng.chance(0.5)) P.acUnit(B, s * bx, rng.range(5, h - 3), cz + rng.range(-w / 3, w / 3), s);
-        if (rng.chance(0.3)) {
+        // floor cornices: break the flat slab and catch neon on their wet tops
+        for (let fy = 8; fy < h - 1; fy += 4) B.batch.add(P.PROP_GEO.box, M.darkMetal, mat4(s * (bx - 0.12), fy, cz, 0, 0.26, 0.14, w - 0.3));
+        // rain gutter running down the building edge
+        if (dr.chance(0.55)) {
+          const pz = z - 0.35 - dr.next() * 0.3;
+          B.batch.add(P.PROP_GEO.cyl, M.darkMetal, mat4(s * (bx - 0.16), h / 2, pz, 0, 0.16, h, 0.16));
+          B.batch.add(P.PROP_GEO.cyl, M.darkMetal, mat4(s * (bx - 0.3), 0.25, pz, 0, 0.18, 0.5, 0.18, 0, s * 0.9));
+        }
+        const balc = dr.chance(0.3);
+        if (balc) {
+          const bw = Math.min(3.2, w - 2), bz = cz + dr.range(-(w - bw) / 2 + 0.5, (w - bw) / 2 - 0.5);
+          for (let fy = 8; fy < h - 3; fy += 4) {
+            if (dr.chance(0.35)) continue;
+            B.batch.add(P.PROP_GEO.box, M.darkMetal, mat4(s * (bx - 0.55), fy + 0.05, bz, 0, 1.1, 0.1, bw));
+            B.batch.add(P.PROP_GEO.box, M.darkMetal, mat4(s * (bx - 1.08), fy + 0.55, bz, 0, 0.04, 0.9, bw));
+            B.batch.add(P.PROP_GEO.box, M.darkMetal, mat4(s * (bx - 1.08), fy + 1.02, bz, 0, 0.07, 0.05, bw + 0.04));
+          }
+        }
+        const fireEsc = rng.chance(0.3); // always drawn: keeps the main layout stream unchanged
+        if (!balc && fireEsc) {
           for (let fy = 5; fy < h - 3; fy += 4) {
             P.addBox(B, M.darkMetal, s * (bx - 0.6), fy, cz, 1.2, 0.08, Math.min(4, w - 2), 0, {});
             P.addBox(B, M.darkMetal, s * (bx - 1.15), fy, cz, 0.05, 1.0, Math.min(4, w - 2), 0, {});
