@@ -23,6 +23,11 @@ export class GlowParticles {
         void main(){ float a = texture2D(tMap, gl_PointCoord).r * vA; gl_FragColor = vec4(vC * a, a); }`,
     });
     this.points = new THREE.Points(g, m); this.points.frustumCulled = false; scene.add(this.points);
+    // point size must follow the *current* target height (main buffer, low-res reflection RT, mobile DPR)
+    this.points.onBeforeRender = (r, sc, cam) => {
+      const rt = r.getRenderTarget(); const h = rt ? rt.height : r.domElement.height;
+      m.uniforms.uScale.value = h * cam.projectionMatrix.elements[5] * 0.5 * 0.87; m.uniformsNeedUpdate = true;
+    };
     g.setDrawRange(0, 0);
   }
   spawn(x, y, z, vx, vy, vz, color, life = 1, size = 0.2, drag = 1, grav = 0) {

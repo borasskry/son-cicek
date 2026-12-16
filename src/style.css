@@ -179,3 +179,16 @@ kbd { font-family: var(--font); font-size: 0.82em; padding: 1px 6px; border: 1px
 .roll-end { margin: 120px 0 40vh; font-size: 30px; letter-spacing: 0.3em; color: #fff; text-shadow: 0 0 18px #7dff3a; }
 .roll-end small { font-size: 14px; letter-spacing: 0.2em; color: #9fb8c8; }
 .roll-skip { position: absolute; right: 24px; bottom: 18px; font-size: 12px; color: #8aa; }
+
+/* short landscape screens (phones) */
+@media (max-height: 520px) {
+  .menu-left { padding: 0 0 4vh 5vw; gap: 6px; }
+  #menu .logo { font-size: clamp(30px, 9vh, 52px); }
+  .tag { font-size: 12px; max-width: 320px; }
+  .menu-nav { margin-top: 6px; gap: 0; }
+  .menu-nav button, .panel > button { font-size: 14px; padding: 4px 0; }
+  .panel { max-height: 94vh; overflow-y: auto; }
+  .menu-hint { display: none; }
+  .hud-tl { left: 12px; top: 8px; } .meter label { font-size: 9px; }
+  .objective { top: 70px; font-size: 11px; }
+}
