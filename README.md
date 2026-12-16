@@ -100,6 +100,10 @@ PAS-7'nin sırtındaki batarya aynı zamanda can göstergesidir.
 
 Dokunmatik cihazlarda ilk açılışta Düşük seçilir. Kaliteyi kendin seçmediysen oyun ilk saniyelerde kare süresini ölçer; ~28 FPS'in altındaysa bir (en fazla iki) seviye düşürüp haber verir. URL'de `?q=ultra` gibi bir parametreyle de zorlanabilir (otomatik ayar o zaman devre dışı).
 
+Referansla yan yana (solda referans görsel, sağda oyunun gerçek zamanlı menü sahnesi):
+
+![Referans karşılaştırması](docs/screens/latest-compare.png)
+
 | | |
 |---|---|
 | ![Kanal](docs/screens/latest-kanal.png) | ![Fabrika](docs/screens/latest-fabrika.png) |
