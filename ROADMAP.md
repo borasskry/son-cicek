@@ -49,5 +49,14 @@ Durum: `[ ]` yapılacak · `[~]` sürüyor · `[x]` bitti
 ## M11 — Yayın
 - [x] GitHub Actions ile Pages dağıtımı (gh-pages dalı), README
 
-## M12+ — Cila turları
+## M12 — Grafik turu (referansa yaklaşma)
+- [x] G1 Neon/sokak lambası ışıkları + hacimsel sis ve ışık huzmeleri
+- [x] G2 Yansıtıcı ıslak asfalt: düzlemsel yansıma, pürüzlülük haritası, su birikintileri, damla halkaları
+- [x] G3 Bloom, SSAO, DOF, vinyet, film greni, ACES
+- [x] G4 Yağmur sıçraması ve kıvılcım parçacıkları
+- [x] G5 Robot/düşman detayı: paslı panel çizgileri, cıvatalar, hasar, ıslak damlalar, parlayan gözler
+- [x] Grafik kalitesi: Düşük / Orta / Yüksek / Ultra
+- [x] CC0 model kaynakları ağdan erişilemedi → tamamen prosedürel
+
+## M13+ — Cila turları
 - [~] Referans görsele yakınlık turları, performans, denge, efektler
