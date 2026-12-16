@@ -109,7 +109,8 @@ function makeSkyDome(th) {
     fragmentShader: `uniform vec3 uTop; uniform vec3 uHorizon; uniform vec3 uGlow; uniform float uGain; varying vec3 vDir;
       void main(){ vec3 d = normalize(vDir); float h = d.y;
         vec3 hz = uHorizon * uGain + uGlow * 0.16;
-        vec3 c = mix(hz, uTop, smoothstep(0.0, 0.55, h));
+        // rain haze keeps the sky lit well above the horizon (reference: bright grey-blue gap between towers)
+        vec3 c = mix(hz, uTop + uHorizon * 0.35, smoothstep(0.0, 0.85, h));
         c = mix(c, uHorizon * 0.8, smoothstep(0.0, -0.25, h));
         c += uGlow * 0.08 * exp(-abs(h) * 9.0);
         gl_FragColor = vec4(c, 1.0); }`,

@@ -61,3 +61,4 @@
 - Işık Çiçeği referans paletine geçti: altın kalp + buz-beyazı yapraklar + camgöbeği kenar, koyu teal gövde; parıltı/ışık/zerreler altın kaldı (toplanabilir olarak okunur). Yaprak gövdesi kalp ve kenardan sönük, öz küresi ×5→×2.4: bloom yaprakları tek beyaz topa eritiyordu. Dış yapraklar daha açık (0.52).
 - Menü kamerası robota yaklaştı (yörünge 2.5→2.15 m): referanstaki gibi robot ve çiçek kadrajın ana öğesi; başlık çiçeğe binmiyor, mobil yatay kadraj kontrol edildi.
 - Bölüm bitince güçlendirmeler (kalkan, aşırı yük) sıfırlanır: kalkan balonu çıkış sinematiğinde ve sonuç ekranının arkasında dev bir küre olarak kalıyordu.
+- Gökyüzü: ufuk parlaması daha yukarı kadar uzanıyor (zenit = bg + sis×0.35, geçiş 0→0.85): yağmur pusu kuleler arasındaki göğü referanstaki gibi aydınlık tutuyor, silüetler okunuyor.
