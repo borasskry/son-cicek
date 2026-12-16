@@ -171,6 +171,14 @@ export class Player {
     }
     // flicker when invulnerable after hit
     this.rig.parts.body.visible = !(this.invuln > 0 && this.hurtT > 0 && Math.floor(g.time * 30) % 2 === 0);
+    // back battery = health gauge
+    const P = this.rig.parts;
+    if (P.battery) {
+      const k = Math.max(0.04, this.hp / this.maxHp);
+      P.battery.scale.y = k; P.battery.position.y = -0.01 - P.batteryH * (1 - k) / 2;
+      const low = k < 0.3 ? 0.5 + 0.5 * Math.sin(g.time * 12) : 1;
+      P.batteryMat.color.setRGB(0.3 + (1 - k) * 2.6, 0.85 * k * 3 + 0.2, (k * 3) * low);
+    }
     const camLook = new THREE.Vector3(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw));
     let lookYaw = Math.atan2(camLook.x, camLook.z) - this.yaw;
     while (lookYaw > Math.PI) lookYaw -= Math.PI * 2; while (lookYaw < -Math.PI) lookYaw += Math.PI * 2;

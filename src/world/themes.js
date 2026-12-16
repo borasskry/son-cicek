@@ -14,11 +14,11 @@ export const THEMES = {
     rain: 1.2, mist: '#1f6a6a', moon: '#5ec2c8', cableDensity: 0.8, signDensity: 0.6, propDensity: 0.8,
   },
   factory: {
-    fog: '#1a110b', fogDensity: 0.03, bg: '#0d0805', hemiSky: '#4a2d1a', hemiGround: '#0a0604', hemiInt: 0.55,
+    fog: '#1a110b', fogDensity: 0.026, bg: '#0d0805', hemiSky: '#4a2d1a', hemiGround: '#0a0604', hemiInt: 0.85,
     neon: ['#ff6a2a', '#ffcc33', '#ff2a40', '#2ee8ff'], lamp: '#ff9a40',
     words: ['TEHLİKE', 'DÖKÜMHANE', 'HAT 7', 'YÜKSEK VOLTAJ', 'DEPO', 'ÇIKIŞ', 'PRES'],
     vwords: ['DİKKAT', 'HAT', 'GAZ', 'ÇIKIŞ'],
-    rain: 0.8, mist: '#7a4a2a', moon: '#d08a50', cableDensity: 1.3, signDensity: 0.4, propDensity: 1.3,
+    rain: 0.8, mist: '#7a4a2a', moon: '#d08a50', cableDensity: 1.3, signDensity: 0.65, propDensity: 1.3,
   },
   roofs: {
     fog: '#150c22', fogDensity: 0.022, bg: '#0a0614', hemiSky: '#3a2560', hemiGround: '#0a0610', hemiInt: 0.6,

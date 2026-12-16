@@ -164,3 +164,18 @@ kbd { font-family: var(--font); font-size: 0.82em; padding: 1px 6px; border: 1px
   .score b { font-size: 24px; } .objective { left: 14px; top: 92px; font-size: 11px; max-width: 220px; }
   .ctl-grid { grid-template-columns: 1fr; gap: 10px; }
 }
+
+/* ---------- end credits roll ---------- */
+#roll { position: fixed; inset: 0; z-index: 60; background: radial-gradient(ellipse at 50% 120%, rgba(60,140,60,0.25), rgba(0,0,0,0.92) 60%); display: none; overflow: hidden; }
+#roll.on { display: block; }
+.roll-inner { position: absolute; left: 50%; top: 100%; width: min(640px, 90vw); transform: translateX(-50%); text-align: center; color: #d9f2ff; }
+#roll.on .roll-inner { animation: rollUp 42s linear forwards; }
+@keyframes rollUp { from { top: 100%; transform: translate(-50%, 0); } to { top: 0; transform: translate(-50%, -100%); } }
+.roll-logo { font-size: clamp(40px, 7vw, 84px); letter-spacing: 0.18em; font-weight: 800; color: #fff; text-shadow: 0 0 24px #7dff3a, 0 0 60px #2ee8ff; margin-bottom: 40px; }
+.roll-epi { font-size: 20px; line-height: 1.7; color: #e8fff0; margin-bottom: 60px; }
+.roll-total { font-size: 18px; color: #ffd27a; letter-spacing: 0.12em; margin-bottom: 60px; }
+#roll h4 { margin: 44px 0 6px; font-size: 13px; letter-spacing: 0.3em; text-transform: uppercase; color: #7fe0ff; font-weight: 600; }
+#roll p { margin: 0; font-size: 18px; line-height: 1.6; }
+.roll-end { margin: 120px 0 40vh; font-size: 30px; letter-spacing: 0.3em; color: #fff; text-shadow: 0 0 18px #7dff3a; }
+.roll-end small { font-size: 14px; letter-spacing: 0.2em; color: #9fb8c8; }
+.roll-skip { position: absolute; right: 24px; bottom: 18px; font-size: 12px; color: #8aa; }

@@ -56,6 +56,7 @@ export class UI {
       case 'quit': g.toMenu(); break;
       case 'closeNote': g.closeNote(); break;
       case 'next': g.nextLevel(); break;
+      case 'roll': g.playRoll(); break;
       case 'retry': g.retryLevel(); break;
       case 'chapter': g.startLevel(+btn.dataset.idx); break;
     }
@@ -131,12 +132,18 @@ export class UI {
     $('.le-total').textContent = r.total.toLocaleString('tr-TR');
     $('.le-best').textContent = r.best;
     $('#levelEnd [data-act=next]').classList.toggle('hidden', !r.hasNext);
+    $('#levelEnd [data-act=roll]').classList.toggle('hidden', !r.final);
     this.setRoot('levelEnd');
   }
   setMenuInfo(save, levels) {
     $('#menu [data-act=continue]').classList.toggle('hidden', !(save.unlocked > 0 || save.lastLevel > 0));
     const total = Object.values(save.best).reduce((a, b) => a + b, 0);
     $('.hiscore').textContent = total ? `EN YÜKSEK TOPLAM SKOR · ${total.toLocaleString('tr-TR')}` : '';
+  }
+  roll(on, total) {
+    const el = document.getElementById('roll');
+    if (on) { el.querySelector('.roll-total').textContent = total ? `TOPLAM SKOR · ${total.toLocaleString('tr-TR')}` : ''; this.only(null); this.current = null; }
+    el.classList.remove('on'); if (on) { void el.offsetWidth; el.classList.add('on'); }
   }
   pauseStats(t) { $('.pause-stats').textContent = t; }
 }

@@ -158,4 +158,13 @@ export function steamVent(B, x, z) {
   addBox(B, B.mats.darkMetal, x, 0, z, 1.2, 0.08, 1.2, 0);
   B.steam.push(new THREE.Vector3(x, 0.1, z));
 }
+export function container(B, x, y, z, ry = 0, color = 0x7a2a1a) {
+  addBox(B, B.mats.container, x, y, z, 2.5, 2.6, 6, ry, { collide: true, color, uv: [0.6, 2.6] });
+  addBox(B, B.mats.darkMetal, x, y + 2.6, z, 2.55, 0.06, 6.05, ry, {});
+}
+export function boat(B, x, z, ry = 0) {
+  addBox(B, B.mats.paintMetal, x, -0.75, z, 1.4, 0.45, 3.6, ry, { color: B.rng.pick([0x5a2a1a, 0x1a3a4a, 0x3a3a2a]) });
+  addBox(B, B.mats.darkMetal, x, -0.3, z - 0.6, 1.0, 0.5, 1.0, ry, {});
+  B.batch.add(G.box, B.mats.trim, mat4(x, 0.22, z - 0.6, ry, 0.3, 0.06, 0.3), { color: B.rng.pick(B.theme.neon) });
+}
 export { G as PROP_GEO };

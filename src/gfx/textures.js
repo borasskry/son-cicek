@@ -227,11 +227,23 @@ export function facadeTextures(variant = 0, seed = 1) {
           const pal = rng.chance(0.6) ? warm : rng.chance(0.7) ? cool : pink;
           const cc = rng.pick(pal);
           const k = rng.range(0.35, 1);
-          ex.globalAlpha = k; ex.fillStyle = cc; ex.fillRect(wx, wy, ww, wh);
-          // blinds / silhouettes
-          ex.globalAlpha = 1; ex.fillStyle = 'rgba(0,0,0,0.55)';
-          if (rng.chance(0.5)) for (let b = 0; b < wh; b += 7) ex.fillRect(wx, wy + b, ww, 3);
-          else if (rng.chance(0.5)) ex.fillRect(wx + rng.range(0, ww * 0.6), wy + wh * 0.3, ww * 0.25, wh * 0.7);
+          // interior: ceiling light falloff + floor shadow
+          const ig = ex.createLinearGradient(wx, wy, wx, wy + wh);
+          ig.addColorStop(0, cc); ig.addColorStop(0.55, cc); ig.addColorStop(1, '#2a1a10');
+          ex.globalAlpha = k; ex.fillStyle = ig; ex.fillRect(wx, wy, ww, wh);
+          const rg = ex.createRadialGradient(wx + ww * rng.range(0.3, 0.7), wy + wh * 0.15, 2, wx + ww / 2, wy + wh * 0.3, ww * 0.7);
+          rg.addColorStop(0, 'rgba(255,255,255,0.35)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
+          ex.fillStyle = rg; ex.fillRect(wx, wy, ww, wh);
+          // blinds / curtains / silhouettes
+          ex.globalAlpha = 1; ex.fillStyle = 'rgba(0,0,0,0.6)';
+          const t = rng.next();
+          if (t < 0.35) { const drop = rng.range(0.2, 0.9); for (let b = 0; b < wh * drop; b += 6) ex.fillRect(wx, wy + b, ww, 3); }
+          else if (t < 0.65) { ex.fillRect(wx, wy, ww * rng.range(0.15, 0.4), wh); ex.fillRect(wx + ww * rng.range(0.65, 0.85), wy, ww, wh); }
+          else { // furniture / plant silhouettes
+            ex.fillRect(wx + rng.range(0, ww * 0.5), wy + wh * 0.62, ww * rng.range(0.25, 0.5), wh * 0.38);
+            if (rng.chance(0.5)) { ex.beginPath(); ex.arc(wx + ww * rng.range(0.6, 0.85), wy + wh * 0.55, ww * 0.1, 0, Math.PI * 2); ex.fill(); }
+          }
+          ex.fillStyle = 'rgba(0,0,0,0.85)'; ex.fillRect(wx + ww / 2 - 1.5, wy, 3, wh); ex.fillRect(wx, wy + wh * 0.4, ww, 2);
           x.fillStyle = cc; x.globalAlpha = 0.35 * k; x.fillRect(wx, wy, ww, wh); x.globalAlpha = 1;
         } else if (rng.chance(0.25)) {
           // broken window

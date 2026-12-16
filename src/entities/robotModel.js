@@ -83,6 +83,15 @@ export function buildRobot(o = {}) {
   if (opt.backpack) {
     const bp = M(RB(opt.chestW * 0.8, opt.chestH * 0.8, 0.14, 0.04), mats.body); bp.position.set(0, 0, -opt.chestD / 2 - 0.06); chest.add(bp);
     for (const s of [-1, 1]) { const p = M(cyl(0.025, 0.025, 0.22, 8), mats.joint); p.position.set(s * 0.09, 0.12, -opt.chestD / 2 - 0.14); chest.add(p); }
+    if (opt.batteryLight !== false) {
+      // glowing battery cell on the back: readable from the follow camera, doubles as a health gauge
+      const bz = -opt.chestD / 2 - 0.135;
+      const frame = M(RB(0.1, opt.chestH * 0.62, 0.03, 0.012), mats.joint); frame.position.set(0, -0.01, bz); chest.add(frame);
+      const cellMat = mats.glow.clone(); const cell = M(new THREE.BoxGeometry(0.06, opt.chestH * 0.5, 0.012), cellMat);
+      cell.position.set(0, -0.01, bz - 0.012); chest.add(cell);
+      for (let i = 1; i < 4; i++) { const sep = M(new THREE.BoxGeometry(0.07, 0.008, 0.016), mats.joint); sep.position.set(0, -0.01 - opt.chestH * 0.25 + i * opt.chestH * 0.125, bz - 0.014); chest.add(sep); }
+      parts.battery = cell; parts.batteryH = opt.chestH * 0.5; parts.batteryMat = cellMat;
+    }
   }
   if (opt.shoulderPads) for (const s of [-1, 1]) { const sp = M(RB(0.2, 0.1, 0.24, 0.04), mats.body); sp.position.set(s * (opt.chestW / 2 + 0.05), opt.chestH / 2 - 0.01, 0); sp.rotation.z = -s * 0.25; chest.add(sp); }
   if (opt.spikes) for (let i = 0; i < 4; i++) { const sp = M(new THREE.ConeGeometry(0.03, 0.14, 6), mats.joint); sp.position.set(-0.12 + i * 0.08, opt.chestH / 2 - 0.02, -opt.chestD / 2 - 0.02); sp.rotation.x = -0.9; chest.add(sp); }

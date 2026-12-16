@@ -13,10 +13,12 @@ import { FollowCamera } from './camera.js';
 import { Cutscene } from './cutscene.js';
 import { Player } from '../entities/player.js';
 import { Enemy } from '../entities/enemy.js';
+import { Boss } from '../entities/boss.js';
 import { Flower, FLOWER_TYPES } from '../entities/flower.js';
 import { NotePickup, HoloProjector, Checkpoint } from '../entities/interactables.js';
 import { LEVELS, STORY } from './levels.js';
 import { asphaltTextures, pavementTextures, rustTextures, facadeTextures } from '../gfx/textures.js';
+import { damp } from '../core/math.js';
 
 const SETTINGS_KEY = 'soncicek.settings.v1', SAVE_KEY = 'soncicek.save.v1';
 const DEFAULT_SETTINGS = { quality: 'high', master: 0.8, music: 0.55, sfx: 0.8, sens: 1, invertY: false, shake: true, fps: false };
@@ -41,7 +43,7 @@ export class Game {
     this.ui = new UI(this);
     this.applySettings();
     this.enemies = []; this.flowers = []; this.interactables = []; this.checkpoints = [];
-    window.game = this;
+    window.game = this; this._THREE = THREE;
     const unlockAudio = () => { this.audio.init(); };
     addEventListener('pointerdown', unlockAudio); addEventListener('keydown', unlockAudio); addEventListener('touchstart', unlockAudio);
     this.input.onUnlock = () => { if (this.state === 'play' && !this.input.isTouch) this.pause(); };
@@ -97,6 +99,7 @@ export class Game {
     for (const e of this.enemies) e.dispose(); for (const f of this.flowers) f.dispose();
     for (const i of this.interactables) i.dispose(); for (const c of this.checkpoints) c.dispose();
     this.boss?.dispose?.(); this.boss = null;
+    for (const f of this.decor || []) f.dispose(); this.decor = [];
     this.enemies = []; this.flowers = []; this.interactables = []; this.checkpoints = [];
     this.combat?.clear(); this.glow?.clear(); this.sparks?.clear();
     this.arenaWalls?.forEach((w) => this.scene.remove(w.mesh)); this.arenaWalls = [];
@@ -105,6 +108,7 @@ export class Game {
     this.ui.holoSub(null);
   }
   loadLevel(idx) {
+    this.timers = [];
     this.clearLevel();
     this.levelIdx = idx;
     const def = this.levels[idx];
@@ -125,6 +129,12 @@ export class Game {
     this.score = 0; this.combo = 0; this.comboT = 0; this.maxCombo = 0; this.kills = 0; this.deaths = 0; this.damageTaken = 0; this.levelTime = 0;
     this.flowersGot = 0; this.flowersTotal = this.flowers.length; this.loreFound = 0;
     this.cp = { pos: sp.player.pos.clone(), yaw: Math.PI };
+    this.decor = []; this.treeTween = null; this.weather = null; this.lightT = 5; this.flashK = 0; this.weatherHemi = 1;
+    if (def.boss) {
+      const C = new THREE.Vector3(def.center.x, 0, def.center.z);
+      this.boss = new Boss(this, C.clone().add(new THREE.Vector3(0, 0, 9)), C);
+      this.level.tree?.setLife(0);
+    }
     this.arena = def.arena ? { ...def.arena, locked: false, cleared: false } : null;
     if (this.arena) this.setupArena();
     this.renderer.setScene(this.scene, this.camera.cam);
@@ -215,7 +225,7 @@ export class Game {
     }
     if (kind === 'stand') { p.kneel = false; }
   }
-  cineEvent(ev) { if (this.onCineEvent) this.onCineEvent(ev); }
+  cineEvent(ev) { this.cineEventHandler(ev); }
   pause() {
     if (this.state !== 'play') return;
     this.state = 'paused'; this.input.releaseLock(); this.ui.setRoot('pause');
@@ -230,6 +240,13 @@ export class Game {
   closeNote() { this.state = 'play'; this.ui.setRoot(null); this.input.requestLock(); }
   foundLore(id) { this.loreFound++; if (!this.save.notes.includes(id)) { this.save.notes.push(id); this.writeSave(); } }
   nextLevel() { const n = this.levelIdx + 1; if (n < this.levels.length) this.startLevel(n); else this.toMenu(); }
+  playRoll() {
+    this.state = 'roll'; this.rollT = 0;
+    const total = Object.values(this.save.best).reduce((a, b) => a + b, 0);
+    this.ui.roll(true, total);
+    this.audio.setMusic('menu', { root: 62, prog: [[0, 4, 7, 11], [5, 9, 12, 16], [-3, 0, 4, 7], [7, 11, 14, 17]] });
+  }
+  endRoll() { this.ui.roll(false); this.toMenu(); }
   retryLevel() { this.startLevel(this.levelIdx, { skipIntro: true }); }
 
   // ---------------- scoring ----------------
@@ -283,6 +300,7 @@ export class Game {
   }
   levelComplete() {
     this.state = 'cine';
+    if (this.boss && this.boss.dead) this.boss.vanish();
     const outro = STORY[this.def.outro];
     const finish = () => this.showResults();
     if (outro) this.playCutscene(outro, finish); else finish();
@@ -304,12 +322,21 @@ export class Game {
     this.writeSave();
     const mm = Math.floor(t / 60), ss = Math.floor(t % 60);
     this.ui.showResults({
-      kicker: d.name.toUpperCase() + ' TAMAMLANDI', title: d.title,
+      kicker: d.boss ? 'NEONKENT YENİDEN NEFES ALIYOR' : d.name.toUpperCase() + ' TAMAMLANDI', title: d.title,
       rows: [['Puan', this.score.toLocaleString('tr-TR')], ['Çiçekler', `${this.flowersGot}/${this.flowersTotal}` + (flowerBonus ? ' (+1.500)' : '')], ['Etkisiz robotlar', this.kills], ['En uzun kombo', `${this.maxCombo} (+${comboBonus})`],
         ['Süre', `${mm}:${String(ss).padStart(2, '0')} (+${timeBonus})`], ['Devre dışı kalma', this.deaths + (noDeath ? ' (+1.000)' : '')], ['Bulunan kayıtlar', this.loreFound]],
-      total, best: rec ? '★ Yeni rekor!' : `En iyi: ${prev.toLocaleString('tr-TR')}`, hasNext: this.levelIdx + 1 < this.levels.length,
+      total, best: rec ? '★ Yeni rekor!' : `En iyi: ${prev.toLocaleString('tr-TR')}`, hasNext: this.levelIdx + 1 < this.levels.length, final: !!d.boss,
     });
     this.audio.setMusic('menu', { root: (d.music?.root ?? 57) });
+  }
+
+  // game-time timers (frame-rate independent of wall clock; cleared on level load)
+  after(sec, fn) { (this.timers || (this.timers = [])).push({ t: sec, fn }); }
+  tickTimers(dt) {
+    if (!this.timers || !this.timers.length) return;
+    const due = [];
+    for (const tm of this.timers) { tm.t -= dt; if (tm.t <= 0) due.push(tm); }
+    if (due.length) { this.timers = this.timers.filter((tm) => tm.t > 0); due.forEach((tm) => tm.fn()); }
   }
 
   // ---------------- per-frame ----------------
@@ -325,15 +352,17 @@ export class Game {
     else if (this.state === 'paused' && inp.anyRawPressed(['pause'])) this.resume();
     else if (this.state === 'note' && (inp.anyRawPressed(['interact', 'pause']))) this.closeNote();
     if (this.state === 'cine' && inp.anyRawPressed(['jump', 'confirm', 'pause'])) this.cutscene?.skip();
+    if (this.state === 'roll') { this.rollT += dt; if (this.rollT > 43 || (this.rollT > 1 && inp.anyRawPressed(['jump', 'confirm', 'pause']))) this.endRoll(); }
 
     const sim = this.stopT > 0 ? dt * 0.04 : dt;
+    if (this.state !== 'paused' && this.state !== 'note') this.tickTimers(dt);
     this.stopT = Math.max(0, this.stopT - dt);
     this.time += dt;
 
     if (this.state === 'play' || this.state === 'dead') this.updatePlay(sim, dt);
     else if (this.state === 'cine') { this.cutscene?.update(dt); this.updateAmbient(dt); this.player.update(dt, inp, this.camera); }
     else if (this.state === 'menu') { this.updateMenuCam(dt); this.updateAmbient(dt); this.player.update(dt, inp, this.camera); }
-    else if (this.state === 'results') { this.updateMenuCam(dt, true); this.updateAmbient(dt); }
+    else if (this.state === 'results' || this.state === 'roll') { this.updateMenuCam(dt, true); this.updateAmbient(dt); }
     // world
     this.level.update(dt, this.time);
     const camPos = this.camera.cam.position;
@@ -353,6 +382,8 @@ export class Game {
     for (const i of this.interactables) i.update(dt);
     for (const c of this.checkpoints) c.update(dt);
     if (this.kokCage) this.kokCage.rotation.y += dt;
+    for (const f of this.decor || []) f.update(dt);
+    this.updateWeather(dt);
   }
   updateMenuCam(dt, slow) {
     this.menuT = (this.menuT || 0) + dt * (slow ? 0.5 : 1);
@@ -370,6 +401,9 @@ export class Game {
     for (const e of this.enemies) e.update(dt);
     this.enemies = this.enemies.filter((e) => e.alive);
     this.boss?.update(dt);
+    const bossOn = this.boss && this.boss.active && !this.boss.dead;
+    this.camera.distBoost = damp(this.camera.distBoost, bossOn ? 2.4 : 0, 1.5, rawDt);
+    this.camera.lookUp = damp(this.camera.lookUp, bossOn ? 0.9 : 0, 1.5, rawDt);
     this.combat.update(dt);
     this.updateAmbient(dt);
     if (this.state === 'dead') {
@@ -401,9 +435,19 @@ export class Game {
       if (alive === 0 && a.enemies.length) this.unlockArena(true);
       if (!a.enemies.length) a.cleared = true;
     }
+    // hazards
+    for (const h of this.level.hazards) {
+      const cyc = (this.time + h.phase) % h.period, on = cyc < 0.9, warn = cyc > h.period - 0.6;
+      if ((on || warn) && Math.random() < (on ? 0.9 : 0.25)) for (let k = 0; k < (on ? 3 : 1); k++) this.glow.spawn(h.pos.x + (Math.random() - 0.5) * 0.4, 0.2, h.pos.z + (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.6, on ? 4 + Math.random() * 2 : 1, (Math.random() - 0.5) * 0.6, on ? new THREE.Color(0.35, 0.33, 0.3) : new THREE.Color(0.6, 0.25, 0.1), 0.9, on ? 0.9 : 0.3, 1.2, 0);
+      if (on && !h.was) this.audio.play('dash', h.pos);
+      h.was = on;
+      if (on && !p.dead && Math.hypot(p.pos.x - h.pos.x, p.pos.z - h.pos.z) < 0.9 && p.pos.y < 2.5) p.damage(12, h.pos);
+    }
+    // final boss trigger
+    if (this.boss && !this.boss.active && !this.boss.dead && p.pos.z < this.def.center.z + this.def.radius + 1) this.bossIntro();
     // music intensity
     const chasing = this.enemies.some((e) => !e.dead && ['chase', 'windup', 'strike', 'alert', 'recover', 'hurt'].includes(e.state));
-    this.audio.setIntensity(chasing || (a && a.locked) ? 1 : 0);
+    this.audio.setIntensity(chasing || (a && a.locked) || (this.boss && this.boss.active && !this.boss.dead) ? 1 : 0);
     this.updateObjective();
     this.ui.updateHUD(this);
   }
@@ -419,14 +463,87 @@ export class Game {
     if (T.power === 'overcharge') { p.overcharge = 12; p.energy = p.maxEnergy; this.ui.toast('VOLT! 12 sn sınırsız enerji'); }
     if (T.power === 'shield') { p.shield = 10; this.ui.toast('KALKAN! 10 sn koruma'); }
     p.energy = Math.min(p.maxEnergy, p.energy + 15);
-    if (T.goal) { this.ui.prompt(''); setTimeout(() => this.levelComplete(), 600); this.state = 'cine'; this.player.frozen = true; }
+    if (T.goal) { this.ui.prompt(''); this.after(0.6, () => this.levelComplete()); this.state = 'cine'; this.player.frozen = true; }
+  }
+  bossIntro() {
+    const b = this.boss, C = b.center, d = this.def;
+    const z = C.z + d.radius + 3;
+    this.arena = { locked: true, cleared: false, enemies: [] };
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(14, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 1.2, 0.15), transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
+    mesh.position.set(0, 4, z); this.scene.add(mesh);
+    this.arenaWalls = [{ mesh, box: this.level.col.add(-7, 0, z - 0.3, 7, 9, z + 0.3, { cam: false, walk: false }) }];
+    this.audio.setMusic('boss', { root: 50 });
+    const bp = b.pos;
+    this.playCutscene([
+      { cam: [[bp.x + 6, 1.2, bp.z + 9], [bp.x, 3, bp.z]], to: [[bp.x + 3, 2, bp.z + 7], [bp.x, 3.6, bp.z]], dur: 3.6, sub: [[0.2, 'KOLOS uyanıyor.'], [1.6, 'GERİ DÖN, BAKIM ÜNİTESİ. VERİMSİZSİN.', 'MERKEZ']], event: 'roar', eventAt: 1.2 },
+    ], () => this.resumePlay());
+  }
+  resumePlay() {
+    this.state = 'play'; this.cutscene = null; this.camera.cine = null;
+    this.ui.cine(false); this.ui.setHUD(true); this.input.requestLock();
+    document.getElementById('touch').classList.add('play');
+    this.camera.snap(this.player.pos, this.camera.yaw);
+  }
+  onBossDefeated(b) {
+    this.addScore(b.T.points, 'KOLOS', b.chestPos(), '#c6ff8a'); this.kills++;
+    this.ui.toast('KOLOS DÜŞTÜ', 3); this.audio.play('bossRoar'); this.hitStop(0.3); this.camera.addShake(1);
+    for (const e of this.enemies) if (!e.dead) e.damage(999);
+    this.audio.setMusic('none');
+    this.after(4.2, () => { if (this.def.boss) { this.unlockArena(false); this.levelComplete(); } });
+  }
+  updateWeather(dt) {
+    const L = this.level;
+    // lightning
+    if (this.def.lightning && this.weather?.kind !== 'clear') {
+      this.lightT -= dt;
+      if (this.lightT <= 0) { this.lightT = 6 + Math.random() * 9; this.flashK = 1; this._flash2 = 0.18; setTimeout(() => this.audio.play('thunder'), 300 + Math.random() * 900); }
+      if (this._flash2 > 0) { this._flash2 -= dt; if (this._flash2 <= 0) this.flashK = 0.8; }
+    }
+    this.flashK = Math.max(0, this.flashK - dt * 6);
+    L.hemi.intensity = L.theme.hemiInt * (this.weatherHemi || 1) + this.flashK * 3.5;
+    L.moon.intensity = 0.55 + this.flashK * 4;
+    // tree revival tween
+    if (this.treeTween && L.tree) {
+      const tw = this.treeTween; tw.t += dt; const k = Math.min(1, tw.t / tw.dur);
+      L.tree.setLife(k);
+      if (L.treeEmitter) { L.treeEmitter.color.set('#7dff3a').lerp(new THREE.Color('#ffd27a'), k); L.treeEmitter.intensity = 30 + k * 50; }
+      if (Math.random() < 0.6) { const tp = L.tree.tips[Math.floor(Math.random() * L.tree.tips.length)].clone().add(L.tree.pos); this.glow.spawn(tp.x, tp.y, tp.z, (Math.random() - 0.5), -0.3 - Math.random() * 0.5, (Math.random() - 0.5), new THREE.Color(1.6, 1.1, 0.5), 3, 0.25, 0.2, -0.2); }
+    }
+    // clearing weather
+    if (this.weather?.kind === 'clear') {
+      const w = this.weather; w.t += dt; const k = Math.min(1, w.t / 6);
+      this.rain.uniforms.uIntensity.value = (1 - k) * (this.def.rain ?? 1);
+      this.scene.fog.color.copy(w.fog0).lerp(new THREE.Color('#3a3346'), k);
+      this.scene.fog.density = w.den0 * (1 - k * 0.55);
+      this.scene.background.copy(w.bg0).lerp(new THREE.Color('#5a4a6a'), k);
+      this.weatherHemi = 1 + k * 1.6;
+      L.hemi.color.copy(new THREE.Color(L.theme.hemiSky)).lerp(new THREE.Color('#ffc8a0'), k);
+    }
+  }
+  cineEventHandler(ev) {
+    const L = this.level, C = L.tree ? L.tree.pos : this.player.pos;
+    if (ev === 'roar') { this.boss?.activate(); }
+    if (ev === 'plant') {
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + 0.4;
+        const f = new Flower(this, 'kok', C.clone().add(new THREE.Vector3(Math.sin(a) * 3.2, 0, Math.cos(a) * 3.2)));
+        this.decor.push(f); this.glow.burst(f.pos.clone().setY(0.5), new THREE.Color(1.6, 1.3, 0.6), 40, 3, 1, 0.15, -1);
+      }
+      this.audio.play('pickup', null, 'kok');
+    }
+    if (ev === 'bloom') { this.treeTween = { t: 0, dur: 6 }; this.audio.play('grow'); this.audio.setMusic('menu', { root: 62, prog: [[0, 4, 7, 11], [5, 9, 12, 16], [-3, 0, 4, 7], [7, 11, 14, 17]] }); }
+    if (ev === 'clear') { this.weather = { kind: 'clear', t: 0, fog0: this.scene.fog.color.clone(), den0: this.scene.fog.density, bg0: this.scene.background.clone() }; this.audio.setRain(0); }
+    if (ev === 'sit') { const p = this.player; p.dead = false; p.kneel = true; p.frozen = true; p.setPosition(new THREE.Vector3(C.x + 0.6, 0, C.z + 7.6), 0.5); }
   }
   updateObjective() {
     let t;
     const a = this.arena;
-    if (a && a.locked) t = `Virüslü robotları temizle — <b>${a.enemies.filter((e) => !e.dead).length}</b> kaldı`;
+    if (this.boss && this.boss.active && !this.boss.dead) t = `KOLOS’u durdur — şok dalgalarının üstünden <b>zıpla</b>, sersemlediğinde <b>çekirdeğine</b> vur`;
+    else if (a && a.locked) t = `Virüslü robotları temizle — <b>${a.enemies.filter((e) => !e.dead).length}</b> kaldı`;
     else if (this.def.objective) t = this.def.objective(this);
-    else t = 'Çiçekleri topla ve sokağın sonundaki <b>Kök Çiçeği</b>ne ulaş';
+    else if (this.boss && this.boss.active && !this.boss.dead) t = `KOLOS’u durdur — şok dalgalarının üstünden <b>zıpla</b>, sersemlediğinde <b>çekirdeğine</b> vur`;
+    else if (this.def.boss) t = 'Meydana ilerle: <b>Kalp Ağacı</b>';
+    else t = 'Çiçekleri topla ve yolun sonundaki <b>Kök Çiçeği</b>ne ulaş';
     if (t !== this._obj) { this._obj = t; this.ui.objective(t); }
   }
 }

@@ -177,7 +177,7 @@ export class Enemy {
     if (this.pos.y < col.killY && !this.dead) { this.hp = 0; this.die(); this.explode(); }
     this.sync();
     // visuals
-    this.mats.body.emissive.setRGB(this.flash * 1.5, this.flash * 0.3, this.flash * 0.2);
+    this.mats.body.emissive.setRGB(this.flash * 1.0, this.flash * 0.28, this.flash * 0.16);
     const pulse = 0.6 + Math.sin(g.time * 4 + this.home.z) * 0.4;
     this.mats.glow.color.setRGB(0.6 * 3 * pulse, 1.0 * 3 * pulse, 0.2 * 3 * pulse);
     if (this.state === 'windup') this.mats.eye.color.copy(this.mats.eyeCol).multiplyScalar(6 + Math.sin(g.time * 40) * 2);

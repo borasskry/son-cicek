@@ -5,7 +5,7 @@ import { clamp, damp, valueNoise } from '../core/math.js';
 export class FollowCamera {
   constructor() {
     this.cam = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.08, 400);
-    this.yaw = 0; this.pitch = 0.22; this.dist = 3.7; this.curDist = 3.7;
+    this.yaw = 0; this.pitch = 0.22; this.dist = 3.7; this.curDist = 3.7; this.distBoost = 0; this.lookUp = 0;
     this.fill = new THREE.PointLight('#9fc4ff', 2.2, 7, 2);
     this.target = new THREE.Vector3(); this.smoothTarget = new THREE.Vector3();
     this.trauma = 0; this.t = 0; this.idle = 0; this.cine = null;
@@ -32,7 +32,7 @@ export class FollowCamera {
     const dir = new THREE.Vector3(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     const origin = this.smoothTarget.clone().addScaledVector(right, 0.35);
-    let want = this.dist;
+    let want = this.dist + this.distBoost;
     const hit = col.raycast(origin, dir, want + 0.3, 'cam');
     if (hit < want + 0.3) want = Math.max(0.7, hit - 0.3);
     this.curDist = want < this.curDist ? want : damp(this.curDist, want, 3, dt);
@@ -40,7 +40,7 @@ export class FollowCamera {
     // keep above ground
     const gy = col.groundAt(this.cam.position.x, this.cam.position.z, this.cam.position.y, 0.1);
     if (isFinite(gy) && this.cam.position.y < gy + 0.25) this.cam.position.y = gy + 0.25;
-    this.cam.lookAt(origin.x, origin.y + 0.1, origin.z);
+    this.cam.lookAt(origin.x, origin.y + 0.1 + this.lookUp, origin.z);
     this.fill.position.lerpVectors(this.cam.position, player.pos, 0.35).setY(player.pos.y + 1.8);
     this.applyShake(dt);
   }

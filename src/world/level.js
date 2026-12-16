@@ -8,6 +8,7 @@ import { makeWet } from '../gfx/reflection.js';
 import { asphaltTextures, pavementTextures, facadeTextures, rustTextures, shutterTexture, fogNoiseTexture, crackDecalTexture, makeCanvas, toTexture } from '../gfx/textures.js';
 import * as P from './props.js';
 import { makeNeonEnv } from '../gfx/envmap.js';
+import { buildRoofs, buildPlaza } from './builders.js';
 
 let MATS = null;
 function shopGlowTex() {
@@ -25,6 +26,13 @@ function shopGlowTex() {
   return toTexture(c, { repeat: false });
 }
 
+function corrugatedTex() {
+  const c = makeCanvas(64, 256), x = c.getContext('2d');
+  for (let i = 0; i < 64; i++) { const v = 150 + Math.sin(i / 64 * Math.PI * 8) * 70; x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(i, 0, 1, 256); }
+  for (let k = 0; k < 30; k++) { x.fillStyle = `rgba(90,40,10,${Math.random() * 0.4})`; x.fillRect(Math.random() * 64, Math.random() * 256, Math.random() * 20, Math.random() * 60); }
+  return toTexture(c);
+}
+
 export function makeMaterials(refl, q) {
   if (MATS) return MATS;
   const asp = asphaltTextures(q.texSize);
@@ -36,7 +44,7 @@ export function makeMaterials(refl, q) {
   const sidewalk = makeWet(std({ map: pave.map, roughnessMap: pave.roughnessMap, normalMap: pave.normalMap, color: 0xb0b4bc }), refl, { strength: 0.8 });
   const facades = [0, 1, 2, 3].map((v) => {
     const f = facadeTextures(v, 1);
-    return std({ map: f.map, emissiveMap: f.emissiveMap, emissive: 0xffffff, emissiveIntensity: 1.5, roughnessMap: f.roughnessMap, metalness: 0.15 });
+    return std({ map: f.map, emissiveMap: f.emissiveMap, emissive: 0xffffff, emissiveIntensity: 1.15, roughnessMap: f.roughnessMap, metalness: 0.15 });
   });
   const farFacades = [0, 2].map((v) => {
     const f = facadeTextures(v, 7);
@@ -58,6 +66,8 @@ export function makeMaterials(refl, q) {
     glass: std({ color: 0x05070a, roughness: 0.05, metalness: 0.9 }),
     rubber: std({ color: 0x0a0a0a, roughness: 0.9 }),
     tail: new THREE.MeshBasicMaterial({ color: 0x400808 }),
+    water: null,
+    container: null,
     trim: new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(3, 3, 3) }),
     marking: std({ color: 0x8a8462, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2 }),
     cone: new THREE.ShaderMaterial({
@@ -83,6 +93,10 @@ export function makeMaterials(refl, q) {
           float a = n * n2 * e * uAlpha; gl_FragColor = vec4(uColor * a, a); }`,
     }),
   };
+  const wn = asp.normalMap.clone(); wn.needsUpdate = true;
+  MATS.water = makeWet(std({ color: 0x02080a, roughness: 0.06, metalness: 0.1, normalMap: wn, normalScale: new THREE.Vector2(0.3, 0.3) }), refl, { strength: 1.5, streak: 1.6, base: 0.6 });
+  MATS.roofTop = sidewalk;
+  MATS.container = std({ map: corrugatedTex(), roughnessMap: rust.rmMap, vertexColors: true, metalness: 0.5, roughness: 0.9 });
   return MATS;
 }
 
@@ -92,7 +106,7 @@ export class Level {
     this.theme = THEMES[def.theme] || THEMES.market;
     this.group = new THREE.Group(); this.group.name = 'level';
     this.col = new CollisionWorld();
-    this.signs = []; this.lamps = []; this.steam = []; this.updaters = [];
+    this.signs = []; this.lamps = []; this.steam = []; this.updaters = []; this.hazards = []; this.beacons = [];
     this.spawns = { player: { pos: new THREE.Vector3(0, 0, 4), yaw: Math.PI }, flowers: [], enemies: [], notes: [], holos: [], checkpoints: [], goal: null };
   }
 
@@ -117,6 +131,9 @@ export class Level {
       rng: new RNG(this.def.seed || 1), theme: th, signs: this.signs, lamps: this.lamps, steam: this.steam,
     };
     if (this.def.layout === 'street') this.buildStreet(B);
+    else if (this.def.layout === 'roofs') buildRoofs(this, B);
+    else if (this.def.layout === 'plaza') buildPlaza(this, B);
+    if (this.def.layout !== 'street') this.setSpawns();
     const meshes = B.batch.build(this.group);
     B.cones.build(this.group);
     for (const m of meshes) if (m.material.userData.wet) refl.hidden.push(m);
@@ -134,11 +151,15 @@ export class Level {
     const d = this.def, th = this.theme, rng = B.rng, M = this.mats;
     const L = d.length, hw = 6, bx = 9, z0 = 16, z1 = -L - 12;
     const len = z0 - z1;
-    // ground: road + sidewalks
-    const road = new THREE.PlaneGeometry(hw * 2, len, 1, 1); road.rotateX(-Math.PI / 2);
-    road.translate(0, 0, (z0 + z1) / 2);
-    worldUV(road, 7, 7);
-    const roadMesh = new THREE.Mesh(road, M.ground); this.group.add(roadMesh); this.ctx.refl.hidden.push(roadMesh);
+    // ground: road (or canal walkways) + sidewalks
+    const cw = d.canal ? 2.3 : 0;
+    const strips = d.canal ? [[-hw, -cw], [cw, hw]] : [[-hw, hw]];
+    for (const [a, b] of strips) {
+      const road = new THREE.PlaneGeometry(b - a, len, 1, 1); road.rotateX(-Math.PI / 2);
+      road.translate((a + b) / 2, 0, (z0 + z1) / 2); worldUV(road, 7, 7);
+      const roadMesh = new THREE.Mesh(road, M.ground); this.group.add(roadMesh); this.ctx.refl.hidden.push(roadMesh);
+      B.col.add(a, -1, z1, b, 0, z0);
+    }
     for (const s of [-1, 1]) {
       const g = new THREE.BoxGeometry(bx - hw, 0.18, len); g.translate(s * (hw + bx) / 2, -0.09 + 0.15, (z0 + z1) / 2);
       worldUV(g, 3, 3);
@@ -146,11 +167,31 @@ export class Level {
       P.addBox(B, M.concrete, s * (hw + 0.1), -0.05, (z0 + z1) / 2, 0.22, 0.24, len, 0, { uv: [1, 1] });
       B.col.add(s > 0 ? hw : -bx, -1, z1, s > 0 ? bx : -hw, 0.15, z0);
     }
-    B.col.add(-hw, -1, z1, hw, 0, z0);
-    // lane markings (dashed)
-    for (let z = z0 - 2; z > z1; z -= 6) {
-      if (rng.chance(0.25)) continue;
-      B.batch.add(P.PROP_GEO.box, M.marking, mat4(0, 0.005, z, 0, 0.16, 0.01, 2.6));
+    if (d.canal) {
+      // channel walls, dark water, bridges, boats
+      for (const s of [-1, 1]) P.addBox(B, M.concrete, s * (cw + 0.15), -1.6, (z0 + z1) / 2, 0.3, 1.65, len, 0, { uv: [2, 2] });
+      const wg = new THREE.PlaneGeometry(cw * 2, len); wg.rotateX(-Math.PI / 2); wg.translate(0, -0.55, (z0 + z1) / 2); worldUV(wg, 5, 5);
+      const water = new THREE.Mesh(wg, M.water); this.group.add(water); this.ctx.refl.hidden.push(water);
+      this.col.killY = -0.4;
+      for (const bz of d.bridges || []) {
+        P.addBox(B, M.darkMetal, 0, -0.25, bz, cw * 2 + 1.2, 0.3, 3, 0, { collide: true, uv: [2, 2] });
+        for (const s of [-1, 1]) {
+          P.addBox(B, M.darkMetal, 0, 0.05, bz + s * 1.45, cw * 2 + 1.2, 0.06, 0.06, 0, {});
+          P.addBox(B, M.darkMetal, 0, 0.85, bz + s * 1.45, cw * 2 + 1.2, 0.05, 0.05, 0, {});
+          for (let x = -cw; x <= cw; x += 1.15) P.addBox(B, M.darkMetal, x, 0.05, bz + s * 1.45, 0.05, 0.8, 0.05, 0, {});
+        }
+        B.pool.add(new THREE.Vector3(0, 1.5, bz), rng.pick(th.neon), 7, 7);
+        B.batch.add(P.PROP_GEO.box, M.trim, mat4(0, 0.1, bz + 1.5, 0, cw * 2 + 1, 0.04, 0.04), { color: rng.pick(th.neon) });
+      }
+      for (let i = 0; i < 5; i++) {
+        const bz = rng.range(z1 + 10, z0 - 10); if ((d.bridges || []).some((b) => Math.abs(b - bz) < 6)) continue;
+        P.boat(B, rng.range(-0.6, 0.6), bz, rng.range(-0.15, 0.15));
+      }
+    } else {
+      for (let z = z0 - 2; z > z1; z -= 6) {
+        if (rng.chance(0.25)) continue;
+        B.batch.add(P.PROP_GEO.box, M.marking, mat4(0, 0.005, z, 0, 0.16, 0.01, 2.6));
+      }
     }
     // end walls
     for (const [zz, face] of [[z0 + 1, 1], [z1 - 1, -1]]) {
@@ -234,16 +275,19 @@ export class Level {
       else if (t < 0.48) { P.crate(B, x, 0.15, z, 1.0); if (rng.chance(0.5)) P.crate(B, x, 1.15, z + 0.1, 0.8, 0.3); }
       else if (t < 0.58) P.barrel(B, x, z);
       else if (t < 0.66) P.vending(B, s * 8.5, z, s, rng.pick(th.neon));
-      else if (t < 0.76) { x = s * rng.range(2.5, 4); if (!this._reserved(x, z, 4)) P.car(B, x, z, rng.range(-0.3, 0.3) + (rng.chance(0.5) ? Math.PI : 0)); }
-      else if (t < 0.84) { x = s * rng.range(1, 4); if (!this._reserved(x, z, 3)) P.barrier(B, x, z, rng.range(-0.5, 0.5)); }
-      else if (t < 0.9) { P.cone(B, s * rng.range(1, 5), z); P.cone(B, s * rng.range(1, 5), z + 1); }
-      else P.steamVent(B, rng.range(-4, 4), z);
+      else if (t < 0.76) { x = s * rng.range(d.canal ? 3.6 : 2.5, 4.2); if (!this._reserved(x, z, 4)) P.car(B, x, z, rng.range(-0.3, 0.3) + (rng.chance(0.5) ? Math.PI : 0)); }
+      else if (t < 0.84) { x = s * rng.range(d.canal ? 3.2 : 1, 4.5); if (!this._reserved(x, z, 3)) P.barrier(B, x, z, rng.range(-0.5, 0.5)); }
+      else if (t < 0.9) { P.cone(B, s * rng.range(d.canal ? 3 : 1, 5), z); P.cone(B, s * rng.range(d.canal ? 3 : 1, 5), z + 1); }
+      else if (!d.canal) P.steamVent(B, rng.range(-4, 4), z);
     }
+    if (d.factory) this.buildFactoryExtras(B, z0, z1);
     // explicit level props
     for (const p of this.def.props || []) {
       if (p.t === 'crate') P.crate(B, p.x, p.y || 0, p.z, p.s || 1, p.ry || 0);
       if (p.t === 'car') P.car(B, p.x, p.z, p.ry || 0);
       if (p.t === 'barrier') P.barrier(B, p.x, p.z, p.ry || 0);
+      if (p.t === 'container') P.container(B, p.x, p.y || 0, p.z, p.ry || 0, p.c);
+      if (p.t === 'vent') { P.steamVent(B, p.x, p.z); this.hazards.push({ type: 'steam', pos: new THREE.Vector3(p.x, 0, p.z), period: p.period || 3.2, phase: p.phase || 0 }); }
       if (p.t === 'platform') P.addBox(B, M.darkMetal, p.x, p.y || 0, p.z, p.w, p.h, p.d, 0, { collide: true, uv: [2, 2] });
     }
     // hero crack decal
@@ -259,19 +303,67 @@ export class Level {
     }
     const mist = new THREE.Mesh(new THREE.PlaneGeometry(18, len), fc); mist.rotation.x = -Math.PI / 2; mist.position.set(0, 0.35, (z0 + z1) / 2); this.group.add(mist);
     this.ctx.refl.hidden.push(mist);
-    // spawns
-    this.spawns.player.pos.set(d.start?.x ?? 0, 0, d.start?.z ?? 6);
+    this.setSpawns();
+    this.bounds = { z0, z1 };
+  }
+
+  buildFactoryExtras(B, z0, z1) {
+    const rng = B.rng, M = this.mats, th = this.theme;
+    const cols = [0x7a2a1a, 0x1a4a6a, 0x6a5a1a, 0x2a5a3a, 0x5a5a5a];
+    // overhead pipes along the street
+    for (const x of [-7.6, 7.6, -5.5]) {
+      const y = rng.range(5.5, 7.5);
+      B.batch.add(P.PROP_GEO.cyl, M.darkMetal, mat4(x, y, (z0 + z1) / 2, 0, 0.45, z0 - z1, 0.45, Math.PI / 2), {});
+      for (let z = z0; z > z1; z -= 8) B.batch.add(P.PROP_GEO.box, M.darkMetal, mat4(x, y / 2, z, 0, 0.12, y, 0.12));
+    }
+    for (let z = z0 - 10; z > z1; z -= rng.range(14, 22)) {
+      const y = rng.range(6, 9);
+      B.batch.add(P.PROP_GEO.cyl, M.paintMetal, mat4(0, y, z, 0, 0.6, 18, 0.6, 0, Math.PI / 2), { color: rng.pick(cols) });
+    }
+    // containers stacked near walls
+    for (let z = z0 - 14; z > z1 + 10; z -= rng.range(10, 18)) {
+      const s = rng.sign(); const x = s * 4.6;
+      if (this._reserved(x, z, 4)) continue;
+      P.container(B, x, 0, z, Math.PI / 2 * 0, rng.pick(cols));
+      if (rng.chance(0.5)) P.container(B, x, 2.6, z + rng.range(-1, 1), 0, rng.pick(cols));
+      P.crate(B, x - s * 1.9, 0, z + 2.2, 1.1);
+    }
+    // warning beacons
+    for (let z = z0 - 8; z > z1; z -= rng.range(12, 18)) {
+      const s = rng.sign(), x = s * 8.6, y = rng.range(3.5, 5);
+      const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 0.6, 0.1) });
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.18, 0.3, 10), mat); m.position.set(x, y, z); this.group.add(m);
+      const em = B.pool.add(new THREE.Vector3(x - s * 0.8, y, z), '#ff3a10', 14, 9);
+      this.beacons.push({ mat, em, phase: rng.range(0, 6) });
+    }
+    // smokestacks
+    for (let i = 0; i < 8; i++) {
+      const x = rng.sign() * rng.range(25, 50), z = rng.range(z1, z0), h = rng.range(40, 70);
+      B.batch.add(P.PROP_GEO.cyl, M.concrete, mat4(x, h / 2, z, 0, 4, h, 4));
+      B.batch.add(P.PROP_GEO.box, M.trim, mat4(x, h - 2, z, 0, 4.2, 0.4, 4.2), { color: '#ff2a10' });
+    }
+    // steam vents (hazards)
+    for (let z = z0 - 20; z > z1 + 10; z -= rng.range(12, 20)) {
+      const x = rng.range(-4, 4); if (this._reserved(x, z, 2.5)) continue;
+      P.steamVent(B, x, z); this.hazards.push({ type: 'steam', pos: new THREE.Vector3(x, 0, z), period: rng.range(2.6, 4), phase: rng.range(0, 3) });
+    }
+  }
+
+  setSpawns() {
+    const d = this.def;
+    this.spawns.player.pos.set(d.start?.x ?? 0, d.start?.y ?? 0, d.start?.z ?? 6);
     this.spawns.flowers = d.flowers || [];
     this.spawns.enemies = d.enemies || [];
     this.spawns.notes = d.notes || [];
     this.spawns.holos = d.holos || [];
     this.spawns.checkpoints = d.checkpoints || [];
-    this.spawns.goal = d.goal ? new THREE.Vector3(d.goal.x, 0, d.goal.z) : new THREE.Vector3(0, 0, -L + 4);
-    this.bounds = { z0, z1 };
+    this.spawns.goal = d.goal ? new THREE.Vector3(d.goal.x, d.goal.y || 0, d.goal.z) : new THREE.Vector3(0, 0, -(d.length || 100) + 4);
   }
 
   update(dt, time) {
     const M = this.mats;
+    for (const b of this.beacons) { const k = Math.max(0, Math.sin(time * 5 + b.phase)); b.mat.color.setRGB(4 * k + 0.2, 0.6 * k, 0.1 * k); b.em.mult = k; }
+    if (M.water) { M.water.normalMap.offset.set(time * 0.02, time * 0.05); }
     M.cone.uniforms.uTime.value = time; M.fogCard.uniforms.uTime.value = time;
     for (const s of this.signs) {
       if (!s.flicker) continue;
