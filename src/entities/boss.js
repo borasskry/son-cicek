@@ -9,7 +9,7 @@ export class Boss {
   constructor(game, pos, center) {
     this.game = game; this.center = center.clone();
     this.T = { name: 'KOLOS', points: 5000, height: 4.6 };
-    this.mats = robotMaterials({ seed: 91, rust: 0.82, base: [0.35, 0.37, 0.36], eyeColor: '#7dff3a', glowColor: '#7dff3a', eyeBoost: 4 });
+    this.mats = robotMaterials({ seed: 91, rust: 0.82, base: [0.35, 0.37, 0.36], eyeColor: '#7dff3a', glowColor: '#7dff3a', eyeBoost: 4, panels: 6, damage: 0.9 });
     this.rig = buildRobot({ mats: this.mats, scale: 3.1, chestW: 0.7, chestH: 0.5, chestD: 0.45, headR: 0.2, eyes: 1, eyeR: 0.11, shoulderPads: true, spikes: true, virus: true, armLen: 0.3, foreR: 0.11, armR: 0.065, legLen: 0.26, ears: false, antenna: false, claws: true });
     this.anim = new RobotAnimator(this.rig);
     this.root = this.rig.root;
@@ -27,7 +27,7 @@ export class Boss {
     // laser beam
     this.beam = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 4, 0.6), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.beam.geometry.translate(0, 0, 12); this.beam.visible = false; game.scene.add(this.beam);
-    this.emitter = game.pool.add(this.pos.clone().setY(3), '#7dff3a', 0, 14, { priority: 3 });
+    this.emitter = game.pool.add(this.pos.clone().setY(3), '#7dff3a', 0, 14, { priority: 3, fog: 0.3 });
     game.scene.add(this.root); game.scene.add(this.shadow);
     this.sync();
   }
@@ -65,7 +65,12 @@ export class Boss {
       this.emitter.intensity = Math.max(0, 60 - this.deadT * 20);
       return;
     }
-    if (!this.active) { this.anim.update(dt, { speed: 0, onGround: true, tilt: Math.sin(g.time) * 0.05 }); this.sync(); return; }
+    if (!this.active) {
+      this.anim.update(dt, { speed: 0, onGround: true, tilt: Math.sin(g.time) * 0.05 }); this.sync();
+      // dormant: its own green glow still rakes the rusted plates (reads during the intro)
+      this.emitter.intensity = 26; this.emitter.pos.copy(this.chestPos()).add(new THREE.Vector3(Math.sin(this.yaw) * 2.4, -0.6, Math.cos(this.yaw) * 2.4));
+      return;
+    }
     this.cd -= dt;
     const ph = this.phase, spd = ph === 3 ? 2.6 : 1.8;
     const faceP = (rate) => { this.yaw = dampAngle(this.yaw, Math.atan2(toP.x, toP.z), rate, dt); };
