@@ -421,7 +421,7 @@ export class Game {
     // follow the eyes' real direction (kneel/look pitch) and sit well in front of the face, so the
     // cone never grazes the robot's own (wet, glossy) skull
     const L = this.eyeSpot, eg = P.rig.parts.eyeGroups;
-    if (P.kneel && (this.state === 'menu' || this.state === 'results' || this.state === 'roll')) {
+    if (P.kneel && (this.state === 'menu' || this.state === 'results' || this.state === 'roll' || this.state === 'cine')) {
       // posed shots: the same spot becomes a soft cool fill from above-front-left (city sky glow in the
       // reference) so the robot reads as grey steel, with the flower adding only a warm accent below
       const c = P.rig.parts.head.getWorldPosition(_EYE);

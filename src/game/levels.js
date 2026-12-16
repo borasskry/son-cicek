@@ -173,7 +173,7 @@ export const STORY = {
   ],
   intro1: [
     { cam: [[3.2, 1.0, 1.5], [0.6, 0.4, -2.5]], to: [[2.2, 0.7, 0.2], [0.4, 0.45, -2.5]], dur: 6, sub: [[0.3, 'Neonkent. İnsanlar gideli üç yıl oldu.'], [3.2, 'Yağmur hiç dinmedi. Işıklar hâlâ yanıyor — kimse için.']], setup: 'kneel' },
-    { cam: [[-1.8, 0.45, -3.8], [0.3, 0.7, -2.2]], to: [[-1.2, 0.5, -3.5], [0.1, 0.8, -2.0]], dur: 5, sub: [[0.2, 'Ben PAS-7. Bakım ünitesi. Son çalışan.'], [2.6, 'Ve bu… asfaltın çatlağında bir çiçek.']] },
+    { cam: [[-0.3, 0.5, -1.6], [1.1, 0.85, -2.8]], to: [[-0.12, 0.54, -1.86], [1.1, 0.8, -2.8]], dur: 5, sub: [[0.2, 'Ben PAS-7. Bakım ünitesi. Son çalışan.'], [2.6, 'Ve bu… asfaltın çatlağında bir çiçek.']] },
     { cam: [[0.2, 6, 10], [0, 1, -10]], to: [[0, 3, 7], [0, 1, -20]], dur: 5, sub: [[0.2, 'Çiçeklerin ışığı, Gri Çürüme’yi geri itiyor.'], [2.6, 'Hepsini bul. Kalp Ağacı’na giden yolu aç.']], setup: 'stand' },
   ],
   outro1: [
