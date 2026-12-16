@@ -14,7 +14,7 @@ export const THEMES = {
     rain: 1.2, mist: '#1f6a6a', moon: '#5ec2c8', vol: { strength: 0.16, densityMul: 0.8 }, cableDensity: 0.8, signDensity: 0.6, propDensity: 0.8,
   },
   factory: {
-    fog: '#2a1a10', fogDensity: 0.026, bg: '#0d0805', hemiSky: '#4a2d1a', hemiGround: '#0a0604', hemiInt: 0.85,
+    fog: '#2a1a10', fogDensity: 0.026, bg: '#0d0805', hemiSky: '#5a3a22', hemiGround: '#120a06', hemiInt: 1.05,
     neon: ['#ff6a2a', '#ffcc33', '#ff2a40', '#2ee8ff'], lamp: '#ff9a40',
     words: ['TEHLİKE', 'DÖKÜMHANE', 'HAT 7', 'YÜKSEK VOLTAJ', 'DEPO', 'ÇIKIŞ', 'PRES'],
     vwords: ['DİKKAT', 'HAT', 'GAZ', 'ÇIKIŞ'],

@@ -31,3 +31,4 @@
 - Islak damla efekti doku değil shader: zamana bağlı kayan damlalar ve fwidth ile uzakta söndürme (titreşim olmasın).
 
 - Menüde odak robot ile kahraman çiçek arasında (ikisi de keskin); kahraman çiçek 1.5× ölçekli ve daha sık ışık zerreciği saçıyor — referanstaki ana kompozisyon.
+- Oyuncunun arkasında, yere yakın camgöbeği dolgu ışığı (batarya parıltısı): karanlık bölümlerde robot sırtı ve çevresindeki ıslak zemin okunur; sırta yakın konunca ıslak metalde parlak leke yapıyordu, alçağa/geriye alındı.

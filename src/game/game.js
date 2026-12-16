@@ -414,6 +414,10 @@ export class Game {
       this.scene.add(this.eyeSpot, this.eyeSpot.target);
     }
     const P = this.player, h = P.rig.parts.head.getWorldPosition(_EYE), fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
+    // battery glow: soft fill behind the robot so its back and the wet ground around it read in dark levels
+    if (!this.backGlow || !this.pool.emitters.includes(this.backGlow)) this.backGlow = this.pool.add(new THREE.Vector3(), '#4fd8ff', 4, 5, { priority: 3, noFog: true });
+    this.backGlow.pos.set(P.pos.x - fx * 1.4, P.pos.y + 0.25, P.pos.z - fz * 1.4);
+    this.backGlow.on = P.rig.root.visible && P.hp > 0 && this.state !== 'menu';
     const L = this.eyeSpot;
     L.position.set(h.x + fx * 0.32, h.y + 0.12, h.z + fz * 0.32);
     L.target.position.set(h.x + fx * 4, h.y - 0.55, h.z + fz * 4); L.target.updateMatrixWorld();
