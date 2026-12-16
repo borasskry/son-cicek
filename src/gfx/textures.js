@@ -76,7 +76,7 @@ export function asphaltTextures(size = 1024, seed = 7) {
         const u = x / S, v = y / S, i = y * S + x;
         const base = fbm(u, v, { seed: seed, freq: 12, octaves: 4 });
         const low = fbm(u, v, { seed: seed + 3, freq: 3, octaves: 3 });
-        const pud = smoothstep(0.575, 0.62, fbm(u, v, { seed: seed + 9, freq: 2, octaves: 4, gain: 0.55 }));
+        const pud = smoothstep(0.6, 0.64, fbm(u, v, { seed: seed + 9, freq: 2, octaves: 4, gain: 0.55 })); // fewer baked pools: the rest reads as wet sheen
         const stain = smoothstep(0.55, 0.75, fbm(u, v, { seed: seed + 21, freq: 5, octaves: 3 }));
         const g = valueNoise(x * 0.9, y * 0.9, seed + 5, Math.round(S * 0.9));
         const agg = g > 0.86 ? (g - 0.86) / 0.14 : 0;
@@ -88,8 +88,8 @@ export function asphaltTextures(size = 1024, seed = 7) {
         c *= 1 - crack * 0.75;
         c *= 1 - pud * 0.45;
         cd[i * 4] = clamp(c * 0.92, 0, 1) * 255; cd[i * 4 + 1] = clamp(c * 0.96, 0, 1) * 255; cd[i * 4 + 2] = clamp(c * 1.08, 0, 1) * 255; cd[i * 4 + 3] = 255;
-        let r = 0.42 + base * 0.25 + agg * 0.2 - stain * 0.18 + crack * 0.4 - low * 0.12;
-        r = r * (1 - pud) + 0.03 * pud;
+        let r = 0.36 + base * 0.25 + agg * 0.2 - stain * 0.18 + crack * 0.4 - low * 0.12;
+        r = r * (1 - pud) + 0.05 * pud;
         rd[i * 4] = 255; rd[i * 4 + 1] = clamp(r, 0.02, 1) * 255; rd[i * 4 + 2] = 0; rd[i * 4 + 3] = 255;
       }
     }

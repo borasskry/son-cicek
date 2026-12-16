@@ -56,3 +56,5 @@
 - Göz lensi derinlik yazmıyor (hale spritının önüne taşıp göz parıltısında koyu disk açıyordu); oyuncu halesi küçültüldü (3.8×, opaklık 0.6) — yakın planda yüzü maviye boğuyordu.
 - Islak robot metali: yukarı bakan yüzeylerde pürüzlülük tabanı 0.3 (ayna gibi kafatası şehri yansıtıp cam gibi görünüyordu); damlalar parlak kalıyor.
 - Kafa dikişi göz hizasından alına taşındı; çiçek yaprakları yanlara açılıp sarkıyor (gövdeyi soğan gibi sarıyordu); çatlak kenarları koyu (tebeşir çizgisi gibiydi); yağmur halkaları küçük ve sönük.
+- Islak asfalt: dokuya gömülü birikintiler seyreltildi (eşik 0.6–0.64, pürüzlülük 0.05) ve asfalt biraz daha parlak; pürüzlü asfaltta yansıma daha uzun dikey çizgi + daha güçlü tane bozulması alıyor, birikintiler net kalıyor — ön plan tek parça ayna yerine referanstaki gibi taneli ıslak parlama.
+- Dünya-uzayı birikinti maskesine ince bir oktav eklendi: kenarlar yırtık, tek düze göl görüntüsü yok.

@@ -106,8 +106,9 @@ vec2 wRipples(vec2 p, float t) {
 }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
   // world-space puddles break the texture tiling: dark, mirror-smooth pools
-  float wPn = wNoise(vWPos.xz * 0.13) * 0.62 + wNoise(vWPos.xz * 0.41 + 13.1) * 0.38;
-  float wPud = smoothstep(uPuddle, uPuddle + 0.05, wPn);
+  // + a fine octave so pool edges break up into ragged patches instead of one smooth mirror lake
+  float wPn = wNoise(vWPos.xz * 0.13) * 0.55 + wNoise(vWPos.xz * 0.41 + 13.1) * 0.3 + wNoise(vWPos.xz * 1.9 + 5.3) * 0.15;
+  float wPud = smoothstep(uPuddle, uPuddle + 0.04, wPn);
   roughnessFactor = mix(roughnessFactor * 0.85, 0.035, wPud);
   diffuseColor.rgb *= mix(1.0, 0.5, wPud);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -116,7 +117,7 @@ vec2 wRipples(vec2 p, float t) {
     if (wMask > 0.01) {
       vec2 rg = wRipples(vWPos.xz, uReflTime);
       normal = normalize(normal + (viewMatrix * vec4(rg.x, 0.0, rg.y, 0.0)).xyz * 0.35 * wMask);
-      normal = mix(normal, nonPerturbedNormal, wPud * 0.6); // pools are flatter than the asphalt grain
+      normal = mix(normal, nonPerturbedNormal, wPud * 0.4); // pools are flatter than the asphalt grain (some grain shows through)
       normal = normalize(normal + (viewMatrix * vec4(rg.x, 0.0, rg.y, 0.0)).xyz * 0.25 * wPud);
     }
   }`)
@@ -128,11 +129,14 @@ vec2 wRipples(vec2 p, float t) {
   vec3 pert = normal - nonPerturbedNormal;
   // rain ripples distortion
   float rip = sin(vWPos.x * 9.0 + uReflTime * 3.0) * sin(vWPos.z * 8.0 - uReflTime * 2.3);
-  vec2 uv = vReflCoord.xy / vReflCoord.w + pert.xy * 0.06 + rip * 0.0015 * wet;
+  // asphalt grain breaks the image up (puddles stay crisp: their roughness is ~0.035)
+  float wGrain = smoothstep(0.06, 0.3, roughnessFactor);
+  vec2 uv = vReflCoord.xy / vReflCoord.w + pert.xy * mix(0.06, 0.11, wGrain) + rip * 0.0015 * wet;
   vec3 rc = vec3(0.0);
   if (uReflOn > 0.5) {
-    float spread = mix(0.004, 0.06, roughnessFactor) * uStreak;
-    float bias = roughnessFactor * 4.0;
+    // long vertical streaks on wet asphalt (reference look) instead of a sharp mirror image
+    float spread = mix(0.004, 0.1, roughnessFactor) * uStreak;
+    float bias = roughnessFactor * 5.5;
     rc += texture2D(tReflect, uv, bias).rgb * 0.24;
     rc += texture2D(tReflect, uv + vec2(0.0, spread * 0.33), bias).rgb * 0.19;
     rc += texture2D(tReflect, uv - vec2(0.0, spread * 0.33), bias).rgb * 0.19;
