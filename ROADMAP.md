@@ -10,44 +10,44 @@ Durum: `[ ]` yapılacak · `[~]` sürüyor · `[x]` bitti
 - [x] Bloom + vignette + grain + ACES
 
 ## M2 — Atmosfer (görsel hedef)
-- [ ] Islak asfalt: prosedürel doku, çatlaklar, su birikintileri, düzlemsel yansıma
-- [ ] Binalar, pencereler, neon tabelalar (mavi/pembe), turuncu sokak lambaları
-- [ ] Havada asılı kablolar, ışık konileri, sis, yağmur + damla halkaları
-- [ ] Işık havuzu (en yakın N ışık gerçek, gerisi emissive + bloom)
+- [x] Islak asfalt: prosedürel doku, çatlaklar, su birikintileri, düzlemsel yansıma
+- [x] Binalar, pencereler, neon tabelalar (mavi/pembe), turuncu sokak lambaları
+- [x] Havada asılı kablolar, ışık konileri, sis, yağmur + damla halkaları
+- [x] Işık havuzu (en yakın N ışık gerçek, gerisi emissive + bloom)
 
 ## M3 — Karakterler
-- [ ] Paslı robot: PBR pas dokusu, kocaman parlayan gözler, prosedürel animasyon
-- [ ] Çiçek modelleri + ışık zerrecikleri, 4 çiçek türü
-- [ ] 3 zombi robot modeli (Hantal, Çakal, Gözcü)
+- [x] Paslı robot: PBR pas dokusu, kocaman parlayan gözler, prosedürel animasyon
+- [x] Çiçek modelleri + ışık zerrecikleri, 4 çiçek türü
+- [x] 3 zombi robot modeli (Hantal, Çakal, Gözcü)
 
 ## M4 — Dövüş ve yapay zekâ
-- [ ] Yumruk/elektrik kombosu, enerji atışı, kalkan
-- [ ] Hit-stop, ekran sarsıntısı, kıvılcımlar
-- [ ] AI: devriye, fark etme, kovalama, saldırı; uzaktan ateş
+- [x] Yumruk/elektrik kombosu, enerji atışı, kalkan
+- [x] Hit-stop, ekran sarsıntısı, kıvılcımlar
+- [x] AI: devriye, fark etme, kovalama, saldırı; uzaktan ateş
 
 ## M5 — Oyun sistemleri ve arayüz
-- [ ] HUD: can, enerji, puan, kombo, çiçek sayacı, hedef
-- [ ] Ölüm, checkpoint, ana menü, duraklatma, ayarlar (kalite, ses, hassasiyet)
-- [ ] Bölüm sonu skor ekranı, localStorage en yüksek skor
+- [x] HUD: can, enerji, puan, kombo, çiçek sayacı, hedef
+- [x] Ölüm, checkpoint, ana menü, duraklatma, ayarlar (kalite, ses, hassasiyet)
+- [x] Bölüm sonu skor ekranı, localStorage en yüksek skor
 
 ## M6 — Ses
-- [ ] Web Audio: yağmur, adımlar, vuruşlar, çiçek, UI, synth müzik (keşif/dövüş katmanı)
+- [x] Web Audio: yağmur, adımlar, vuruşlar, çiçek, UI, synth müzik (keşif/dövüş katmanı)
 
 ## M7 — Bölümler
-- [ ] Bölüm sistemi + 4 bölüm (Neon Çarşı, Kanal Mahallesi, Pas Fabrikası, Gökdelen Çatıları) + Final (Kalp Ağacı)
+- [x] Bölüm sistemi + 4 bölüm (Neon Çarşı, Kanal Mahallesi, Pas Fabrikası, Gökdelen Çatıları) + Final (Kalp Ağacı)
 
 ## M8 — Hikâye
-- [ ] Sinematik ara sahneler (kamera + altyazı, sinema bantları, atlanabilir)
-- [ ] Notlar ve hologram kayıtları
+- [x] Sinematik ara sahneler (kamera + altyazı, sinema bantları, atlanabilir)
+- [x] Notlar ve hologram kayıtları
 
 ## M9 — Boss
-- [ ] KOLOS: 3 fazlı boss, final sahnesi, jenerik
+- [x] KOLOS: 3 fazlı boss, final sahnesi, jenerik
 
 ## M10 — Girdi
-- [ ] Gamepad, mobil dokunmatik kontroller
+- [x] Gamepad (standart eşleme), mobil dokunmatik kontroller (sanal çubuk + butonlar)
 
 ## M11 — Yayın
-- [ ] GitHub Actions ile Pages dağıtımı, README
+- [x] GitHub Actions ile Pages dağıtımı (gh-pages dalı), README
 
 ## M12+ — Cila turları
-- [ ] Referans görsele yakınlık turları, performans, denge, efektler
+- [~] Referans görsele yakınlık turları, performans, denge, efektler
