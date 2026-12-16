@@ -29,7 +29,8 @@ const { chromium } = require('playwright');
   await page.waitForTimeout(1000);
   await page.screenshot({ path: prefix + '-after.png' });
   // fall test: drop player below killY
-  await page.evaluate(() => { const P = game.player; P.setPosition(new P.pos.constructor(P.pos.x, game.level.col.killY - 1, P.pos.z)); });
+  // move (not setPosition: that also resets safePos, so the respawn would land below the kill plane too)
+  await page.evaluate(() => { const P = game.player; P.pos.y = game.level.col.killY - 1; });
   await page.waitForTimeout(2500);
   console.log('fall', JSON.stringify(await stat()), await page.evaluate(() => game.deaths));
   for (let i = 0; i < 20 && (await page.evaluate(() => game.state)) !== 'play'; i++) await page.waitForTimeout(1000);
