@@ -1,6 +1,7 @@
 // PAS-7: the player robot — movement, combat, health.
 import * as THREE from 'three';
 import { buildRobot, RobotAnimator, robotMaterials } from './robotModel.js';
+export const PLAYER_LOOK = { seed: 3, rust: 0.44, base: [0.56, 0.57, 0.58], rustCol: [0.46, 0.21, 0.08], damage: 0.25, eyeBoost: 4.2, haloOpacity: 0.8 };
 import { blobShadowTexture } from '../gfx/textures.js';
 import { dampAngle, clamp } from '../core/math.js';
 
@@ -13,7 +14,7 @@ const ATTACKS = [
 export class Player {
   constructor(game) {
     this.game = game;
-    this.mats = robotMaterials({ seed: 3, rust: 0.36, base: [0.6, 0.6, 0.6], rustCol: [0.42, 0.22, 0.1] });
+    this.mats = robotMaterials(PLAYER_LOOK);
     this.rig = buildRobot({ mats: this.mats, scale: 1 });
     this.anim = new RobotAnimator(this.rig);
     this.root = this.rig.root;

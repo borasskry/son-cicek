@@ -25,3 +25,8 @@
 - Sis kompozitlemesi DOF'tan önce ayrı EffectPass'te yapılıyor; yoksa bulanıklık sis katmanını atlıyordu.
 - Ultra'da MSAA yerine SMAA: derinlik dokusu kullanan geçişler (AO, hacimsel sis, DOF) multisample hedefle uyumsuz/ pahalı.
 - CC0 model kaynakları (kenney.nl, quaternius.com) ağ proxy'si tarafından engelli; tüm modeller prosedürel kalmaya devam ediyor.
+- Yağmur sıçramaları GPU yerine CPU'da üretiliyor: çarpışma dünyasından gerçek yüzey yüksekliği (çatı, araba tavanı, kaldırım) alınabiliyor; saniyede ~30–160 sıçrama ucuz.
+- Kıvılcımlar 1px çizgi yerine kameraya dönük, incelen şerit (instanced quad): yüksek DPR'de görünür kalıyor, HDR baş kısmı bloom alıyor.
+- Göz ışığı nokta ışık değil spot: nokta ışık robotun kendi ıslak sırtında parlak bir sıyırma lekesi yapıyordu.
+- Islak damla efekti doku değil shader: zamana bağlı kayan damlalar ve fwidth ile uzakta söndürme (titreşim olmasın).
+

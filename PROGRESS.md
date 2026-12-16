@@ -13,3 +13,12 @@
 - **Performans turu**: `tools/perf.cjs` ile ölçüm. Statik mesh birleştirme (`src/gfx/merge.js`) + mesafe ayıklama: Bölüm 1 kare başına çizim çağrısı 2413 → 600, üçgen 415k → 129k (yansıma geçişi dahil).
 - Bölüm 2 düzeltmesi: kanal artık arenadan önce havuz duvarıyla bitiyor (hedef çiçek ve arena suyun üstündeydi). Düşmanlar kendiliğinden kenardan/suya düşmüyor (geri itilince düşebilir).
 - Tüm bölümler otomatik testte uçtan uca geçiyor (`node tools/playtest.cjs <bölüm>`; 5. bölüm için `node tools/bosstest.cjs`).
+- **Grafik turu (kullanıcı önceliği: referansa yaklaşma)**:
+  - G1: ekran-uzayı hacimsel sis + lamba huzmeleri (`src/gfx/volumetric.js`), tema başına yoğunluk ayarı.
+  - G2: dünya-uzayı su birikintileri, damla halkası normalleri, aşınmış şerit boyası.
+  - G3: SSAO (N8AO, Orta'dan itibaren) + alan derinliği (Yüksek/Ultra; menüde sığ odak, oyunda geniş). Ultra'da MSAA yerine SMAA.
+  - G4: yağmur sıçramaları (yüzey yüksekliği çarpışma dünyasından, renk en yakın neondan, robot kafalarında da), kıvılcımlar HDR şerit olarak yeniden yazıldı (soğuma rengi, zemin sekmesi), arızalı lamba/neonlardan kıvılcım + çıtırtı sesi.
+  - G5: pas dokusuna panel çizgisi/perçin/göçük/yanık; geometrik cıvatalar; `src/gfx/wetrobot.js` ile kayan damlalar ve ıslak parlaklık; oyuncu gözleri daha parlak, gözlerden ileri mavi spot ışık (düşman yüzlerini aydınlatır). Göz halesi arkadan bakınca küçülüyor (çenenin altından sızıyordu).
+  - Karşılaştırma: menü görüntüsü referansla (paslı-ıslak robot, mavi gözler, çiçek, ıslak asfalt yansıması, lamba huzmesi) büyük ölçüde örtüşüyor; referans daha soğuk/griye çekik, bizimki daha doygun neon.
+  - Test: tüm bölümler `playtest`, boss `bosstest` (headless'ta oyun zamanı ~0.4× aktığı için outro birkaç saniye sonra geliyor) konsol hatasız.
+

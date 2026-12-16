@@ -139,8 +139,9 @@ export function pavementTextures(size = 512, seed = 11, { tone = 0.11, slabs = 4
 
 // ---------- Rusty metal (robot / props) ----------
 // G = roughness, B = metalness (three's packing)
-export function rustTextures(size = 512, seed = 3, { rust = 0.5, base = [0.55, 0.56, 0.58], rustCol = [0.45, 0.2, 0.08] } = {}) {
-  return cached('rust' + size + seed + rust + base + rustCol, () => {
+// panels: plate grid count (seams + rivets), damage: dents / scorch marks (robots)
+export function rustTextures(size = 512, seed = 3, { rust = 0.5, base = [0.55, 0.56, 0.58], rustCol = [0.45, 0.2, 0.08], panels = 0, damage = 0 } = {}) {
+  return cached('rust' + size + seed + rust + base + rustCol + panels + damage, () => {
     const S = size, rng = new RNG(seed);
     const H = new Float32Array(S * S);
     const col = makeCanvas(S, S), cctx = col.getContext('2d'), cImg = cctx.createImageData(S, S), cd = cImg.data;
@@ -161,19 +162,41 @@ export function rustTextures(size = 512, seed = 3, { rust = 0.5, base = [0.55, 0
       const r0 = fbm(u, v, { seed: seed + 7, freq: 4, octaves: 5, gain: 0.6 });
       // vertical drip streaks
       const drip = fbm(u * 1, v * 0.12, { seed: seed + 13, freq: 18, octaves: 2 });
-      const rr = clamp(smoothstep(thr - 0.08, thr + 0.12, r0 + (drip - 0.5) * 0.25), 0, 1);
+      // plates: staggered grid of seams with rivets just inside each edge
+      let seam = 0, rivet = 0, bleed = 0;
+      if (panels) {
+        const W = S / panels, gy = v * panels, row = Math.floor(gy), gx = u * panels + (row & 1) * 0.5;
+        const px = (gx - Math.floor(gx)) * W, py = (gy - row) * W;
+        const e = Math.min(px, W - px, py, W - py);
+        seam = 1 - smoothstep(0.7, 2.0, e);
+        bleed = 1 - smoothstep(2, 14, e);
+        const ins = 6, rs = (W - 2 * ins) / 4;
+        const ax = Math.min(Math.abs(px - ins), Math.abs(px - (W - ins))), ay = Math.min(Math.abs(py - ins), Math.abs(py - (W - ins)));
+        const along = (q) => { if (q < ins - 3 || q > W - ins + 3) return 99; const m = (((q - ins) % rs) + rs) % rs; return Math.min(m, rs - m); };
+        const rd = Math.min(Math.hypot(ax, along(py)), Math.hypot(ay, along(px)));
+        rivet = rd < 2.6 ? Math.sqrt(1 - (rd / 2.6) ** 2) : 0;
+      }
+      // damage: dents and scorch marks
+      let dent = 0, burn = 0, heat = 0;
+      if (damage) {
+        const dn = fbm(u, v, { seed: seed + 50, freq: 5, octaves: 3 });
+        dent = smoothstep(0.6, 0.74, dn) * damage;
+        const bn = fbm(u, v, { seed: seed + 61, freq: 3, octaves: 4 });
+        burn = smoothstep(0.62, 0.78, bn) * damage; heat = smoothstep(0.52, 0.6, bn) * (1 - smoothstep(0.6, 0.68, bn)) * damage;
+      }
+      const rr = clamp(smoothstep(thr - 0.08, thr + 0.12, r0 + (drip - 0.5) * 0.25 + bleed * 0.22) * (1 - rivet * 0.7), 0, 1);
       const pit = valueNoise(x * 0.5, y * 0.5, seed + 2, S / 2);
-      const s = sd[i * 4] / 255 * (1 - rr);
+      const s = sd[i * 4] / 255 * (1 - rr) * (1 + dent * 2);
       const dirt = fbm(u, v, { seed: seed + 31, freq: 3, octaves: 3 });
-      H[i] = n * 0.2 + rr * (0.35 + pit * 0.3) - s * 0.15;
-      const shade = 0.75 + n * 0.4 - dirt * 0.25;
+      H[i] = n * 0.2 + rr * (0.35 + pit * 0.3) - s * 0.15 - seam * 0.55 + rivet * 0.5 - dent * 0.6;
+      const shade = (0.75 + n * 0.4 - dirt * 0.25) * (1 - seam * 0.65) * (1 - burn * 0.7) + rivet * 0.25;
       let R = base[0] * shade, G = base[1] * shade, B = base[2] * shade;
       const rk = 0.6 + pit * 0.6;
       R = R * (1 - rr) + rustCol[0] * rk * rr; G = G * (1 - rr) + rustCol[1] * rk * rr; B = B * (1 - rr) + rustCol[2] * rk * rr;
-      R += s * 0.3; G += s * 0.3; B += s * 0.3;
+      R += s * 0.3 + heat * 0.05; G += s * 0.3 - heat * 0.02; B += s * 0.3 + heat * 0.18;
       cd[i * 4] = clamp(R, 0, 1) * 255; cd[i * 4 + 1] = clamp(G, 0, 1) * 255; cd[i * 4 + 2] = clamp(B, 0, 1) * 255; cd[i * 4 + 3] = 255;
-      const rough = clamp(0.32 + n * 0.15 + rr * 0.55 - s * 0.2 + dirt * 0.1, 0.12, 1);
-      const metal = clamp(0.95 - rr * 0.85, 0, 1);
+      const rough = clamp(0.32 + n * 0.15 + rr * 0.55 - s * 0.2 + dirt * 0.1 + seam * 0.4 - rivet * 0.25 + burn * 0.3, 0.12, 1);
+      const metal = clamp(0.95 - rr * 0.85 + rivet * 0.3 - burn * 0.4, 0, 1);
       rd[i * 4] = 255; rd[i * 4 + 1] = rough * 255; rd[i * 4 + 2] = metal * 255; rd[i * 4 + 3] = 255;
     }
     cctx.putImageData(cImg, 0, 0); rctx.putImageData(rImg, 0, 0);

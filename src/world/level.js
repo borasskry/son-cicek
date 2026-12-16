@@ -139,7 +139,7 @@ export class Level {
     this.theme = THEMES[def.theme] || THEMES.market;
     this.group = new THREE.Group(); this.group.name = 'level';
     this.col = new CollisionWorld();
-    this.signs = []; this.lamps = []; this.steam = []; this.updaters = []; this.hazards = []; this.beacons = [];
+    this.signs = []; this.lamps = []; this.steam = []; this.updaters = []; this.hazards = []; this.beacons = []; this.sparkers = [];
     this.spawns = { player: { pos: new THREE.Vector3(0, 0, 4), yaw: Math.PI }, flowers: [], enemies: [], notes: [], holos: [], checkpoints: [], goal: null };
   }
 
@@ -162,7 +162,7 @@ export class Level {
     pool.clear();
     const B = this.B = {
       batch: new Batcher(), cones: new Batcher(), col: this.col, mats: this.mats, pool, group: this.group,
-      rng: new RNG(this.def.seed || 1), theme: th, signs: this.signs, lamps: this.lamps, steam: this.steam,
+      rng: new RNG(this.def.seed || 1), theme: th, signs: this.signs, lamps: this.lamps, sparkers: this.sparkers, steam: this.steam,
     };
     if (this.def.layout === 'street') this.buildStreet(B);
     else if (this.def.layout === 'roofs') buildRoofs(this, B);
@@ -412,6 +412,12 @@ export class Level {
       const off = Math.sin(t) * Math.sin(t * 2.3) * Math.sin(t * 0.7) > 0.55 * (1 - s.flicker);
       const k = off ? 0.2 : s.base;
       s.mat.color.setScalar(k); s.em.mult = off ? 0.1 : 1;
+    }
+    // shorting neon / lamps: occasional spark showers (game hooks onSpark)
+    if (this.onSpark) for (const sp of this.sparkers) {
+      sp.t -= dt;
+      if (sp.t <= 0) { sp.t = sp.every * (0.5 + Math.random()); this.onSpark(sp.pos, sp.k); if (sp.em) sp.em.mult = 0.1; }
+      else if (sp.em && sp.t < sp.every * 0.5 - 0.12 && sp.em.mult < 1 && !sp.sign) sp.em.mult = 1;
     }
     for (const u of this.updaters) u(dt, time);
   }

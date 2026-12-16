@@ -125,6 +125,7 @@ export class AudioEngine {
         this.osc('sawtooth', 800, 1600, 0.12, 0.06, t, out, { filter: this.bp(2000, 4) }); this.osc('sine', 980, 960, 0.4, 0.05, t, wet);
         break;
       case 'zap': for (let i = 0; i < 5; i++) this.osc('square', 300 + R() * 1500, 80 + R() * 600, 0.06, 0.06, t + i * 0.035, out, { filter: this.bp(2500, 2) }); this.noise(0.3, 0.12, t, out, 'highpass', 2500, 6000, 1); break;
+      case 'crackle': for (let i = 0; i < 6; i++) { const d = R() * 0.22; this.noise(0.012 + R() * 0.02, 0.07 + R() * 0.06, t + d, out, 'highpass', 3000 + R() * 3000, 5000, 0.8, 0.001); } this.osc('square', 120, 60, 0.09, 0.025, t, out, { filter: this.lp(700) }); break;
       case 'shoot': this.osc('sine', 1100, 180, 0.18, 0.2, t, out); this.osc('square', 520, 90, 0.12, 0.05, t, out, { filter: this.lp(1800) }); this.noise(0.06, 0.08, t, out, 'highpass', 3000, 3000, 1); break;
       case 'enemyShoot': this.osc('square', 340, 120, 0.3, 0.12, t, out, { filter: this.lp(900) }); this.osc('sine', 90, 50, 0.3, 0.2, t, out); break;
       case 'alert': this.osc('square', 880, 880, 0.07, 0.06, t, out, { filter: this.lp(2200) }); this.osc('square', 620, 620, 0.1, 0.06, t + 0.09, out, { filter: this.lp(2200) }); break;

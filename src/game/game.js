@@ -7,11 +7,13 @@ import { UI } from '../ui/ui.js';
 import { LightPool } from '../world/lightpool.js';
 import { Rain } from '../world/rain.js';
 import { Level } from '../world/level.js';
-import { GlowParticles, Sparks } from '../gfx/fx.js';
+import { GlowParticles, Sparks, RainSplashes } from '../gfx/fx.js';
 import { Combat } from './combat.js';
 import { FollowCamera } from './camera.js';
 import { Cutscene } from './cutscene.js';
-import { Player } from '../entities/player.js';
+import { Player, PLAYER_LOOK } from '../entities/player.js';
+import { robotRustParams } from '../entities/robotModel.js';
+import { WET } from '../gfx/wetrobot.js';
 import { Enemy } from '../entities/enemy.js';
 import { Boss } from '../entities/boss.js';
 import { Flower, FLOWER_TYPES } from '../entities/flower.js';
@@ -21,6 +23,7 @@ import { asphaltTextures, pavementTextures, rustTextures, facadeTextures } from 
 import { damp } from '../core/math.js';
 
 const SETTINGS_KEY = 'soncicek.settings.v1', SAVE_KEY = 'soncicek.save.v1';
+const _EYE = new THREE.Vector3(), _SPARK = new THREE.Color(), _SPARK2 = new THREE.Color(), _DOWN = new THREE.Vector3(0, -0.6, 0);
 const DEFAULT_SETTINGS = { quality: 'high', master: 0.8, music: 0.55, sfx: 0.8, sens: 1, invertY: false, shake: true, fps: false };
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 
@@ -56,7 +59,7 @@ export class Game {
     const steps = [
       ['Asfalt dökülüyor…', () => asphaltTextures(this.q.texSize)],
       ['Kaldırımlar ıslanıyor…', () => pavementTextures(512, 11)],
-      ['Pas tutuyor…', () => { rustTextures(512, 3, { rust: 0.36, base: [0.6, 0.6, 0.6], rustCol: [0.42, 0.22, 0.1] }); rustTextures(256, 8, { rust: 0.35, base: [0.18, 0.19, 0.21], rustCol: [0.3, 0.14, 0.06] }); }],
+      ['Pas tutuyor…', () => { rustTextures(512, 3, robotRustParams(PLAYER_LOOK)); rustTextures(512, 3, { rust: 0.45 }); rustTextures(256, 8, { rust: 0.35, base: [0.18, 0.19, 0.21], rustCol: [0.3, 0.14, 0.06] }); }],
       ['Pencereler yanıyor…', () => { for (let v = 0; v < 4; v++) facadeTextures(v, 1); }],
       ['Neonlar titriyor…', () => { facadeTextures(0, 7); facadeTextures(2, 7); }],
     ];
@@ -64,7 +67,8 @@ export class Game {
     this.pool = new LightPool(this.scene, this.q.lights);
     this.rain = new Rain(this.scene, this.q.rain, this.q.ripples);
     this.glow = new GlowParticles(this.scene, 3000);
-    this.sparks = new Sparks(this.scene, 900);
+    this.sparks = new Sparks(this.scene, 1200);
+    this.splashes = new RainSplashes(this.scene); this.splashes.setRate(this.q.splash || 0);
     this.combat = new Combat(this);
     this.player = new Player(this);
     this.ui.setLoading(0.9, 'Yağmur başlıyor…'); await nextFrame();
@@ -90,6 +94,7 @@ export class Game {
       this.renderer.setQuality(s.quality);
       this.pool?.setCount(this.q.lights);
       this.rain?.build(this.q.rain, this.q.ripples);
+      this.splashes?.setRate(this.q.splash || 0);
     }
   }
   writeSave() { localStorage.setItem(SAVE_KEY, JSON.stringify(this.save)); }
@@ -101,7 +106,7 @@ export class Game {
     this.boss?.dispose?.(); this.boss = null;
     for (const f of this.decor || []) f.dispose(); this.decor = [];
     this.enemies = []; this.flowers = []; this.interactables = []; this.checkpoints = [];
-    this.combat?.clear(); this.glow?.clear(); this.sparks?.clear();
+    this.combat?.clear(); this.glow?.clear(); this.sparks?.clear(); this.splashes?.clear();
     this.arenaWalls?.forEach((w) => this.scene.remove(w.mesh)); this.arenaWalls = [];
     this.kokCage && this.scene.remove(this.kokCage); this.kokCage = null;
     if (this.level) this.level.dispose();
@@ -116,6 +121,7 @@ export class Game {
     this.envCache = this.envCache || {};
     this.level = new Level(def, { scene: this.scene, refl: this.renderer.reflection, pool: this.pool, quality: this.q, renderer: this.renderer.renderer, envCache: this.envCache }).build();
     this.renderer.setVolume(this.pool, this.level.theme.vol || {});
+    this.level.onSpark = (p, k) => this.ambientSpark(p, k);
     this.rain.uniforms.uIntensity.value = def.rain ?? 1;
     this.rain.uniforms.uGround.value = def.groundY ?? 0;
     this.renderer.reflection.height = def.groundY ?? 0;
@@ -377,9 +383,12 @@ export class Game {
     this.distanceCull();
     const camPos = this.camera.cam.position;
     this.rain.update(dt, camPos, this.time);
+    this.updateSplashes(sim, camPos);
+    this.updateEyeLight();
     this.pool.update(dt, this.player.pos, this.time);
     this.glow.update(sim); this.sparks.update(sim, this.level.def.groundY ?? 0);
     Object.assign(this.audio.listener, { x: this.player.pos.x, z: this.player.pos.z, yaw: this.camera.yaw + Math.PI });
+    WET.time.value = this.time;
     this.updateFocus();
     this.renderer.render(dt, this.time);
     if (this.settings.fps) {
@@ -387,6 +396,39 @@ export class Game {
       if (this._fpsA > 0.5) { this.ui.fps(Math.round(this._fpsN / this._fpsA)); this._fpsA = 0; this._fpsN = 0; }
     }
     inp.endFrame();
+  }
+  // shorting lamp/neon: shower of sparks + flash + crackle (only near the camera)
+  ambientSpark(p, k = 1) {
+    const c = this.camera.cam.position, dx = p.x - c.x, dz = p.z - c.z;
+    if (dx * dx + dz * dz > 1600 || this.state === 'paused') return;
+    const col = _SPARK.setRGB(2.4, 1.5, 0.55);
+    this.sparks.burst(p, _DOWN, col, Math.round(22 * k), 3.2, 1.3, { width: 0.011, life: 1.5, drag: 0.4, grav: 11 });
+    this.glow.spawn(p.x, p.y, p.z, 0, 0, 0, _SPARK2.setRGB(2.2, 1.8, 1.2), 0.12, 1.4 * k, 1, 0);
+    if (dx * dx + dz * dz < 400) this.audio.play('crackle', p);
+  }
+  // the robot's eyes cast a soft blue cone ahead: lights enemies' faces and the wet ground.
+  // A spot (not a point) so the robot's own wet back never catches it.
+  updateEyeLight() {
+    if (!this.eyeSpot) {
+      this.eyeSpot = new THREE.SpotLight('#5cc8ff', 0, 11, 0.62, 0.7, 1.6);
+      this.scene.add(this.eyeSpot, this.eyeSpot.target);
+    }
+    const P = this.player, h = P.rig.parts.head.getWorldPosition(_EYE), fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
+    const L = this.eyeSpot;
+    L.position.set(h.x + fx * 0.32, h.y + 0.12, h.z + fz * 0.32);
+    L.target.position.set(h.x + fx * 4, h.y - 0.55, h.z + fz * 4); L.target.updateMatrixWorld();
+    L.intensity = P.rig.root.visible && P.hp > 0 ? 60 : 0;
+  }
+  updateSplashes(dt, camPos) {
+    const bodies = this._bodies || (this._bodies = []); bodies.length = 0;
+    const pl = this.player;
+    if (pl.rig.root.visible) bodies.push({ pos: pl.pos, h: 1.6, r: 0.24, k: 1 });
+    for (const e of this.enemies) {
+      if (!e.alive || !e.root.visible) continue;
+      const dx = e.pos.x - camPos.x, dz = e.pos.z - camPos.z;
+      if (dx * dx + dz * dz < 200) bodies.push({ pos: e.pos, h: e.T?.height ?? 1.4, r: e.radius * 0.6, k: 0.7 });
+    }
+    this.splashes.update(dt, { intensity: this.rain.uniforms.uIntensity.value, cam: camPos, focus: pl.pos, col: this.level.col, pool: this.pool, bodies });
   }
   // depth of field: keep the robot sharp; shallow focus in menu/results, wide in play
   updateFocus() {

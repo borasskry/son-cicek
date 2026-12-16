@@ -8,10 +8,10 @@ import { PlanarReflection } from './reflection.js';
 import { VolumetricPass, VolumeEffect } from './volumetric.js';
 
 export const QUALITY = {
-  low: { label: 'Düşük', pr: 0.75, refl: 0.2, rain: 2500, lights: 4, smaa: false, msaa: 0, bloomRes: 0.5, ripples: 120, chroma: false, texSize: 512, vol: null, ao: null, dof: false },
-  medium: { label: 'Orta', pr: 1.0, refl: 0.35, rain: 5000, lights: 6, smaa: true, msaa: 0, bloomRes: 0.5, ripples: 250, chroma: true, texSize: 1024, vol: { scale: 0.25, steps: 10, lights: 8 }, ao: { half: true, samples: 8 }, dof: false },
-  high: { label: 'Yüksek', pr: 1.5, refl: 0.5, rain: 8000, lights: 8, smaa: true, msaa: 0, bloomRes: 0.5, ripples: 400, chroma: true, texSize: 1024, vol: { scale: 0.33, steps: 14, lights: 10 }, ao: { half: true, samples: 12 }, dof: true },
-  ultra: { label: 'Ultra', pr: 2.0, refl: 0.75, rain: 12000, lights: 10, smaa: true, msaa: 0, bloomRes: 0.75, ripples: 600, chroma: true, texSize: 1024, vol: { scale: 0.5, steps: 20, lights: 12 }, ao: { half: false, samples: 16 }, dof: true },
+  low: { label: 'Düşük', pr: 0.75, refl: 0.2, rain: 2500, lights: 4, smaa: false, msaa: 0, bloomRes: 0.5, ripples: 120, splash: 30, chroma: false, texSize: 512, vol: null, ao: null, dof: false },
+  medium: { label: 'Orta', pr: 1.0, refl: 0.35, rain: 5000, lights: 6, smaa: true, msaa: 0, bloomRes: 0.5, ripples: 250, splash: 60, chroma: true, texSize: 1024, vol: { scale: 0.25, steps: 10, lights: 8 }, ao: { half: true, samples: 8 }, dof: false },
+  high: { label: 'Yüksek', pr: 1.5, refl: 0.5, rain: 8000, lights: 8, smaa: true, msaa: 0, bloomRes: 0.5, ripples: 400, splash: 100, chroma: true, texSize: 1024, vol: { scale: 0.33, steps: 14, lights: 10 }, ao: { half: true, samples: 12 }, dof: true },
+  ultra: { label: 'Ultra', pr: 2.0, refl: 0.75, rain: 12000, lights: 10, smaa: true, msaa: 0, bloomRes: 0.75, ripples: 600, splash: 160, chroma: true, texSize: 1024, vol: { scale: 0.5, steps: 20, lights: 12 }, ao: { half: false, samples: 16 }, dof: true },
 };
 
 export class Renderer {

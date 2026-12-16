@@ -32,7 +32,7 @@ export class Enemy {
   constructor(game, type, pos, opts = {}) {
     this.game = game; this.type = type; this.T = ENEMY_TYPES[type];
     const T = this.T;
-    this.mats = robotMaterials(T.model);
+    this.mats = robotMaterials({ damage: 0.75, ...T.model });
     this.rig = buildRobot({ ...T.model, mats: this.mats, scale: T.scale });
     this.anim = new RobotAnimator(this.rig);
     this.root = this.rig.root;

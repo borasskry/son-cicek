@@ -35,7 +35,8 @@ export function lampPost(B, x, z, side, color) {
   B.col.addCentered(x, 0, z, 0.3, h, 0.3, { walk: false });
   // light cone
   B.cones.add(G.cone, m.cone, mat4(hx, h - 0.3, z, 0, 3.2, h - 0.3, 3.2), { color });
-  B.pool.add(new THREE.Vector3(hx, h - 0.75, z), color, 28, 16, { flicker: B.rng.chance(0.15) ? 0.3 : 0, spot: 0.62, fog: 2.4 });
+  const lem = B.pool.add(new THREE.Vector3(hx, h - 0.75, z), color, 28, 16, { flicker: B.rng.chance(0.15) ? 0.3 : 0, spot: 0.62, fog: 2.4 });
+  if (lem.flicker && B.sparkers) B.sparkers.push({ pos: new THREE.Vector3(hx, h - 0.32, z), em: lem, every: 5, t: B.rng.range(1, 6), k: 1 });
   B.lamps.push(new THREE.Vector3(hx, h - 0.3, z));
 }
 
@@ -57,6 +58,7 @@ export function verticalSign(B, x, y, z, side, word, color) {
   B.batch.add(G.box, B.mats.darkMetal, mat4(x + side * 0.6, y + h * 0.15, z, 0, 1.2, 0.08, 0.08));
   const em = B.pool.add(new THREE.Vector3(bx - side * 0.8, y + h / 2, z), color, 18, 11, { flicker: B.rng.chance(0.2) ? 0.5 : 0 });
   B.signs.push({ mat, em, base: 2.4, flicker: em.flicker });
+  if (em.flicker && B.sparkers) B.sparkers.push({ pos: new THREE.Vector3(bx, y, z), sign: true, every: 7, t: B.rng.range(2, 8), k: 0.7 });
   return h;
 }
 

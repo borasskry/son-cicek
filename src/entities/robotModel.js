@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeStatic } from '../gfx/merge.js';
+import { makeRobotWet } from '../gfx/wetrobot.js';
 import { rustTextures, makeCanvas, toTexture, glowTexture } from '../gfx/textures.js';
 
 let eyeTexCache = null;
@@ -23,16 +24,24 @@ const RB = (w, h, d, r = 0.03) => new RoundedBoxGeometry(w, h, d, 3, Math.min(r,
 const cyl = (r1, r2, h, s = 14) => new THREE.CylinderGeometry(r1, r2, h, s);
 const sph = (r, w = 20, h = 14) => new THREE.SphereGeometry(r, w, h);
 
+// shared with the loading screen so the player's texture is generated once
+export function robotRustParams(opts = {}) {
+  return { rust: opts.rust ?? 0.5, base: opts.base ?? [0.62, 0.6, 0.56], rustCol: opts.rustCol ?? [0.5, 0.22, 0.08], panels: opts.panels ?? 4, damage: opts.damage ?? 0.3 };
+}
+const _hp = new THREE.Vector3(), _hd = new THREE.Vector3(), _hc = new THREE.Vector3();
+const BOLT_Z = new THREE.CylinderGeometry(0.011, 0.012, 0.012, 6).rotateX(Math.PI / 2);
+const BOLT_Y = new THREE.CylinderGeometry(0.01, 0.011, 0.012, 6);
+
 export function robotMaterials(opts = {}) {
-  const rust = rustTextures(512, opts.seed ?? 3, { rust: opts.rust ?? 0.5, base: opts.base ?? [0.62, 0.6, 0.56], rustCol: opts.rustCol ?? [0.5, 0.22, 0.08] });
-  const body = new THREE.MeshStandardMaterial({ map: rust.map, roughnessMap: rust.rmMap, metalnessMap: rust.rmMap, normalMap: rust.normalMap, metalness: 1, roughness: 0.85, color: opts.tint ?? 0xffffff });
-  const joint = new THREE.MeshStandardMaterial({ color: 0x2b2e33, roughness: 0.4, metalness: 0.9, normalMap: rust.normalMap });
+  const rust = rustTextures(512, opts.seed ?? 3, robotRustParams(opts));
+  const body = makeRobotWet(new THREE.MeshStandardMaterial({ map: rust.map, roughnessMap: rust.rmMap, metalnessMap: rust.rmMap, normalMap: rust.normalMap, metalness: 1, roughness: 0.85, color: opts.tint ?? 0xffffff }), opts.wet ?? 1);
+  const joint = makeRobotWet(new THREE.MeshStandardMaterial({ color: 0x2b2e33, roughness: 0.4, metalness: 0.9, normalMap: rust.normalMap }), opts.wet ?? 1);
   const eyeCol = new THREE.Color(opts.eyeColor ?? '#4fd8ff');
   const eye = new THREE.MeshBasicMaterial({ map: eyeTexture(), color: eyeCol.clone().multiplyScalar(opts.eyeBoost ?? 3.2) });
   const glass = new THREE.MeshStandardMaterial({ color: 0x0b1620, roughness: 0.02, metalness: 0.2, transparent: true, opacity: 0.35 });
   const glowCol = new THREE.Color(opts.glowColor ?? opts.eyeColor ?? '#4fd8ff');
   const glow = new THREE.MeshBasicMaterial({ color: glowCol.clone().multiplyScalar(3) });
-  const halo = new THREE.SpriteMaterial({ map: glowTexture(), color: eyeCol, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.55 });
+  const halo = new THREE.SpriteMaterial({ map: glowTexture(), color: eyeCol, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: opts.haloOpacity ?? 0.6 });
   return { body, joint, eye, glass, glow, halo, eyeCol };
 }
 
@@ -69,6 +78,7 @@ export function buildRobot(o = {}) {
     ankle.add(M(sph(0.04), mats.joint));
     const foot = M(RB(0.15, 0.085, 0.27, 0.035), mats.body); foot.position.set(0, -0.035, 0.05); ankle.add(foot);
     const sole = M(RB(0.155, 0.025, 0.275, 0.01), mats.joint); sole.position.set(0, -0.075, 0.05); ankle.add(sole);
+    for (const bx of [-0.045, 0.045]) { const b = M(BOLT_Y, mats.joint); b.position.set(bx, 0.009, 0.12); ankle.add(b); }
     return { hip, knee, ankle };
   };
   parts.legL = mkLeg(1); parts.legR = mkLeg(-1);
@@ -80,9 +90,11 @@ export function buildRobot(o = {}) {
   chest.add(M(RB(opt.chestW, opt.chestH, opt.chestD, 0.07), mats.body));
   const panel = M(RB(opt.chestW * 0.55, opt.chestH * 0.45, 0.04, 0.015), mats.joint); panel.position.set(0, -0.02, opt.chestD / 2); chest.add(panel);
   for (let i = 0; i < 3; i++) { const led = M(sph(0.011, 8, 6), mats.glow); led.position.set(-0.05 + i * 0.05, 0.02, opt.chestD / 2 + 0.022); chest.add(led); }
+  for (const bx of [-1, 1]) for (const by of [-1, 1]) { const b = M(BOLT_Z, mats.joint); b.position.set(bx * (opt.chestW / 2 - 0.045), by * (opt.chestH / 2 - 0.05), opt.chestD / 2 + 0.002); b.rotation.z = (bx + by) * 0.4; chest.add(b); }
   const grill = M(RB(opt.chestW * 0.4, 0.05, 0.02, 0.01), mats.joint); grill.position.set(0, -opt.chestH * 0.32, opt.chestD / 2 + 0.005); chest.add(grill);
   if (opt.backpack) {
     const bp = M(RB(opt.chestW * 0.8, opt.chestH * 0.8, 0.14, 0.04), mats.body); bp.position.set(0, 0, -opt.chestD / 2 - 0.06); chest.add(bp);
+    for (const bx of [-1, 1]) for (const by of [-1, 1]) { const b = M(BOLT_Z, mats.joint); b.position.set(bx * (opt.chestW * 0.4 - 0.035), by * (opt.chestH * 0.4 - 0.035), -opt.chestD / 2 - 0.132); chest.add(b); }
     for (const s of [-1, 1]) { const p = M(cyl(0.025, 0.025, 0.22, 8), mats.joint); p.position.set(s * 0.09, 0.12, -opt.chestD / 2 - 0.14); chest.add(p); }
     if (opt.batteryLight !== false) {
       // glowing battery cell on the back: readable from the follow camera, doubles as a health gauge
@@ -118,6 +130,7 @@ export function buildRobot(o = {}) {
     const seam2 = M(new THREE.TorusGeometry(R * 0.95, 0.007, 6, 40, Math.PI), mats.joint); seam2.rotation.y = Math.PI / 2; seam2.position.y = R * 0.85; seam2.scale.set(1, 0.95, 1); head.add(seam2);
     // jaw / chin plate
     const jaw = M(RB(R * 1.2, R * 0.35, R * 1.2, 0.05), mats.body); jaw.position.set(0, R * 0.18, 0.02); head.add(jaw);
+    for (const bx of [-0.42, 0, 0.42]) { const b = M(BOLT_Z, mats.joint); b.scale.setScalar(0.8); b.position.set(bx * R, R * 0.2, 0.02 + R * 0.6 + 0.002); head.add(b); }
   }
   parts.eyes = []; parts.eyeGroups = [];
   const eyeY = opt.cannonHead ? R * 0.6 : R * 0.78;
@@ -132,6 +145,13 @@ export function buildRobot(o = {}) {
     const iris = M(new THREE.CircleGeometry(er * 0.95, 28), mats.eye); iris.position.z = 0.004; eg.add(iris); parts.eyes.push(iris);
     const lens = M(sph(er * 0.98, 20, 12, ), mats.glass); lens.scale.z = 0.45; lens.position.z = 0.006; eg.add(lens);
     const halo = new THREE.Sprite(mats.halo); halo.scale.setScalar(er * 5); halo.position.z = 0.03; eg.add(halo);
+    // halo is a camera-facing quad: shrink it when the eye faces away so it can't peek out under the chin
+    const hs = er * 5;
+    halo.onBeforeRender = (r, sc, cam) => {
+      eg.getWorldPosition(_hp); eg.getWorldDirection(_hd); _hc.copy(cam.position).sub(_hp).normalize();
+      const k = THREE.MathUtils.smoothstep(_hd.dot(_hc), -0.05, 0.45);
+      halo.scale.setScalar(hs * Math.max(k, 1e-4)); halo.updateMatrixWorld();
+    };
   }
   if (opt.ears && !opt.cannonHead) for (const s of [-1, 1]) {
     const ear = M(cyl(R * 0.36, R * 0.36, 0.06, 20), mats.joint); ear.rotation.z = Math.PI / 2; ear.position.set(s * R * 1.02, R * 0.85, 0); head.add(ear);
