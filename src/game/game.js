@@ -9,6 +9,7 @@ import { Rain } from '../world/rain.js';
 import { Level } from '../world/level.js';
 import { GlowParticles, Sparks, RainSplashes } from '../gfx/fx.js';
 import { SteamPlumes } from '../gfx/steam.js';
+import { disposeTree } from '../core/dispose.js';
 import { Combat } from './combat.js';
 import { FollowCamera } from './camera.js';
 import { Cutscene } from './cutscene.js';
@@ -140,8 +141,8 @@ export class Game {
     for (const f of this.decor || []) f.dispose(); this.decor = [];
     this.enemies = []; this.flowers = []; this.interactables = []; this.checkpoints = [];
     this.combat?.clear(); this.glow?.clear(); this.sparks?.clear(); this.splashes?.clear();
-    this.arenaWalls?.forEach((w) => this.scene.remove(w.mesh)); this.arenaWalls = [];
-    this.kokCage && this.scene.remove(this.kokCage); this.kokCage = null;
+    this.arenaWalls?.forEach((w) => { this.scene.remove(w.mesh); disposeTree(w.mesh); }); this.arenaWalls = [];
+    if (this.kokCage) { this.scene.remove(this.kokCage); disposeTree(this.kokCage); } this.kokCage = null;
     if (this.level) this.level.dispose();
     this.ui.holoSub(null);
   }
@@ -210,11 +211,11 @@ export class Game {
     this.audio.play('gate'); this.audio.setIntensity(1);
   }
   unlockArena(cleared) {
-    for (const w of this.arenaWalls || []) { this.scene.remove(w.mesh); w.box.active = false; }
+    for (const w of this.arenaWalls || []) { this.scene.remove(w.mesh); disposeTree(w.mesh); w.box.active = false; }
     this.arenaWalls = []; this.arena.locked = false;
     if (cleared) {
       this.arena.cleared = true;
-      if (this.kokCage) { this.scene.remove(this.kokCage); this.kokCage = null; }
+      if (this.kokCage) { this.scene.remove(this.kokCage); disposeTree(this.kokCage); this.kokCage = null; }
       this.ui.toast('Bariyer çöktü — Kök Çiçeği serbest!'); this.audio.play('checkpoint');
     }
   }

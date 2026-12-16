@@ -31,3 +31,4 @@
   - Pazar ve meydan temalarında daha açık sis + güçlü ufuk parlaması: sokak sonunda puslu derinlik.
   - Giriş sinematiği 2. çekim: PAS-7'nin yüzü, ön planda çiçek. Düşman göz halesi küçültüldü.
   - Test: L1–L4 `playtest` (Çatılar testi düzeltildi: test düşme adımı safePos'u bozuyordu, oyun hatası değil), boss `bosstest` geçti. L1 çizim çağrısı ~695.
+- Bellek sızıntısı düzeltildi: bölümler arası geçişte varlık geometri/materyalleri serbest bırakılıyor; tekrar yüklemede GPU geometri/doku sayıları sabit (sızıntı testi: 1→5 iki tur).

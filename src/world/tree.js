@@ -4,7 +4,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RNG } from '../core/math.js';
 import { makeCanvas, toTexture, rustTextures, glowTexture } from '../gfx/textures.js';
 
+let veinTex = null; // cached: rebuilt per level load it leaked one GPU texture each time
 function veinTexture() {
+  if (veinTex) return veinTex;
   const c = makeCanvas(256, 64), x = c.getContext('2d');
   x.fillStyle = '#000'; x.fillRect(0, 0, 256, 64);
   for (let i = 0; i < 9; i++) {
@@ -13,7 +15,7 @@ function veinTexture() {
     for (let px = 0; px <= 256; px += 16) { y += (Math.random() - 0.5) * 10; x.lineTo(px, y); }
     x.stroke();
   }
-  return toTexture(c, { srgb: false });
+  return (veinTex = toTexture(c, { srgb: false }));
 }
 
 export class HeartTree {

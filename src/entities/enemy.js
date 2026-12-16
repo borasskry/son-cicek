@@ -1,5 +1,6 @@
 // Infected zombie robots with a small state machine AI.
 import * as THREE from 'three';
+import { disposeTree } from '../core/dispose.js';
 import { buildRobot, RobotAnimator, robotMaterials } from './robotModel.js';
 import { blobShadowTexture, makeCanvas, toTexture } from '../gfx/textures.js';
 import { dampAngle, angleDiff } from '../core/math.js';
@@ -220,5 +221,5 @@ export class Enemy {
     g.audio.play('explode', this.pos); g.camera.addShake(0.25);
     this.dispose();
   }
-  dispose() { this.game.scene.remove(this.root); this.game.scene.remove(this.shadow); }
+  dispose() { this.game.scene.remove(this.root); this.game.scene.remove(this.shadow); if (!this._freed) { this._freed = true; disposeTree(this.root); disposeTree(this.shadow); } }
 }

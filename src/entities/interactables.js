@@ -1,5 +1,6 @@
 // Notes (datapads), hologram projectors and checkpoint beacons.
 import * as THREE from 'three';
+import { disposeTree } from '../core/dispose.js';
 import { glowTexture } from '../gfx/textures.js';
 
 const holoMat = () => new THREE.ShaderMaterial({
@@ -62,7 +63,7 @@ export class NotePickup {
   prompt() { return this.found ? '<kbd>E</kbd> Notu tekrar oku' : '<kbd>E</kbd> Notu oku'; }
   update(dt) { this.t += dt; this.pad.position.y = 0.9 + Math.sin(this.t * 2) * 0.05; this.pad.rotation.y += dt * 0.8; this.beamMat.uniforms.uT.value = this.t; this.beam.visible = !this.found && this.game.state !== 'menu'; }
   interact() { const first = !this.found; this.found = true; this.game.openNote(this.def, first); }
-  dispose() { this.game.scene.remove(this.root); this.game.pool.remove(this.em); }
+  dispose() { this.game.scene.remove(this.root); this.game.pool.remove(this.em); disposeTree(this.root); }
 }
 
 export class HoloProjector {
@@ -100,7 +101,7 @@ export class HoloProjector {
     this.game.audio.play('holo');
     if (first) { this.game.addScore(250, 'Hologram kaydı', this.pos.clone().setY(1.6)); this.game.foundLore(this.def.id); }
   }
-  dispose() { this.game.scene.remove(this.root); this.game.pool.remove(this.em); if (this.playing) this.game.ui.holoSub(null); }
+  dispose() { this.game.scene.remove(this.root); this.game.pool.remove(this.em); if (this.playing) this.game.ui.holoSub(null); disposeTree(this.root); }
 }
 
 export class Checkpoint {
@@ -122,5 +123,5 @@ export class Checkpoint {
     return true;
   }
   update(dt) { this.ring.rotation.z += dt * 2; this.ring.position.y = 1.6 + Math.sin(performance.now() * 0.002) * 0.1; }
-  dispose() { this.game.scene.remove(this.root); this.game.pool.remove(this.em); }
+  dispose() { this.game.scene.remove(this.root); this.game.pool.remove(this.em); disposeTree(this.root); }
 }

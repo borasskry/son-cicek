@@ -1,5 +1,6 @@
 // Magical glowing flowers that shed motes of light.
 import * as THREE from 'three';
+import { disposeTree } from '../core/dispose.js';
 import { glowTexture } from '../gfx/textures.js';
 import { mergeStatic } from '../gfx/merge.js';
 
@@ -134,5 +135,5 @@ export class Flower {
     this.game.glow.burst(p, this.moteColor, 60, 3.5, 1.1, 0.12, -1);
     this.game.scene.remove(this.root);
   }
-  dispose() { if (this.alive) { this.game.pool.remove(this.emitter); this.game.scene.remove(this.root); } this.alive = false; }
+  dispose() { if (this.alive) { this.game.pool.remove(this.emitter); this.game.scene.remove(this.root); } this.alive = false; if (!this._freed) { this._freed = true; disposeTree(this.root); } }
 }

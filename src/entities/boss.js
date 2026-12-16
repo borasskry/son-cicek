@@ -1,5 +1,6 @@
 // KOLOS — MERKEZ's body. Three-phase boss wrapped around the Heart Tree.
 import * as THREE from 'three';
+import { disposeTree } from '../core/dispose.js';
 import { buildRobot, RobotAnimator, robotMaterials } from './robotModel.js';
 import { blobShadowTexture } from '../gfx/textures.js';
 import { dampAngle, angleDiff } from '../core/math.js';
@@ -198,6 +199,7 @@ export class Boss {
   dispose() {
     const s = this.game.scene;
     s.remove(this.root); s.remove(this.shadow); s.remove(this.beam); this.cables.forEach((c) => s.remove(c));
+    for (const o of [this.root, this.shadow, this.beam, ...this.cables]) disposeTree(o);
     this.game.pool.remove(this.emitter);
   }
 }
