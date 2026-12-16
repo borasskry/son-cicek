@@ -5,7 +5,7 @@ import { glowTexture } from '../gfx/textures.js';
 import { mergeStatic } from '../gfx/merge.js';
 
 export const FLOWER_TYPES = {
-  isik: { name: 'Işık Çiçeği', petal: '#ffb43a', edge: '#6fe0ff', core: '#ffe9a8', glow: '#ffc46b', points: 100, petals: 6, size: 1, light: '#ffb85a' },
+  isik: { name: 'Işık Çiçeği', petal: '#cfe4ff', edge: '#7ff0ff', core: '#ffcf6a', glow: '#ffc46b', points: 100, petals: 6, size: 1, light: '#ffb85a' },
   yildiz: { name: 'Yıldız Çiçeği', petal: '#ff6fd8', edge: '#ffe0ff', core: '#ffffff', glow: '#ff5fd0', points: 500, petals: 8, size: 1.15, light: '#ff5fd0' },
   sifa: { name: 'Şifa Çiçeği', petal: '#7dff9a', edge: '#e0ffe8', core: '#f0fff0', glow: '#5dff8a', points: 50, heal: 35, petals: 5, size: 1, light: '#5dff8a' },
   volt: { name: 'Volt Çiçeği', petal: '#4fc8ff', edge: '#ffffff', core: '#e0f8ff', glow: '#3fb8ff', points: 50, power: 'overcharge', petals: 5, size: 1.05, light: '#3fb8ff' },
@@ -48,9 +48,10 @@ function petalMaterial(t) {
       void main(){
         // warm glowing heart at the base -> pale translucent blade -> bright luminous rim
         // (rim is a thin band: a wide cyan mix washed the whole blade out to pale blue-white)
-        vec3 c = mix(uBase * 1.45, uPetal * 0.9, smoothstep(0.0, 0.55, vP.x));
+        // body kept dimmer than heart and rim so bloom doesn't melt the petals into one blob
+        vec3 c = mix(uBase * 1.3, uPetal * 0.62, smoothstep(0.0, 0.5, vP.x));
         float rim = smoothstep(0.72, 1.0, vP.z) * 0.85 + smoothstep(0.82, 1.0, vP.x) * 0.55;
-        c = mix(c, uEdge * 1.15, clamp(rim, 0.0, 0.9));
+        c = mix(c, uEdge * 1.35, clamp(rim, 0.0, 0.9));
         float vein = (1.0 - smoothstep(0.0, 0.12, vP.z)) * smoothstep(0.1, 0.5, vP.x) * 0.35;
         float a = mix(0.5, 0.95, max(rim, 1.0 - smoothstep(0.0, 0.35, vP.x)));
         gl_FragColor = vec4(c * (uInt + vein) * (0.88 + 0.12*sin(uTime*3.0)), a); }`,
@@ -65,7 +66,7 @@ export class Flower {
     root.position.copy(pos); root.scale.setScalar(0.001);
     const S = T.size * (opts.scale || 1); this.size = S;
     const stemCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.03, 0.12, 0.01), new THREE.Vector3(-0.02, 0.26, -0.01), new THREE.Vector3(0.01, 0.4, 0)]);
-    const stemMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#4f9a3c').lerp(new THREE.Color(T.edge), 0.15) });
+    const stemMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#2b6a4c').lerp(new THREE.Color(T.edge), 0.2) }); // dark teal, as in the reference
     const stem = new THREE.Mesh(new THREE.TubeGeometry(stemCurve, 12, 0.008, 5), stemMat);
     const flower = (this.flower = new THREE.Group()); flower.add(stem); flower.scale.setScalar(S); root.add(flower);
     this.mat = petalMaterial(T);
@@ -76,14 +77,14 @@ export class Flower {
     }
     const head = (this.head = new THREE.Group()); head.position.y = 0.4; flower.add(head);
     for (let i = 0; i < T.petals; i++) {
-      const p = new THREE.Mesh(PETAL, this.mat); p.rotation.order = 'YXZ'; p.rotation.y = (i / T.petals) * Math.PI * 2; p.rotation.x = 0.38; head.add(p);
+      const p = new THREE.Mesh(PETAL, this.mat); p.rotation.order = 'YXZ'; p.rotation.y = (i / T.petals) * Math.PI * 2; p.rotation.x = 0.52; head.add(p);
     }
     const inner = new THREE.Group(); head.add(inner); inner.rotation.y = 0.4; inner.scale.setScalar(0.6);
     for (let i = 0; i < Math.ceil(T.petals / 2); i++) { const p = new THREE.Mesh(PETAL, this.mat); p.rotation.order = 'YXZ'; p.rotation.y = (i / Math.ceil(T.petals / 2)) * Math.PI * 2; p.rotation.x = 0.1; inner.add(p); }
-    const core = new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(T.core).multiplyScalar(5) }));
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(T.core).multiplyScalar(2.4) })); // ×5 bloomed into a white ball hiding the petals
     core.position.y = 0.03; head.add(core);
     // stamens with glowing anthers
-    const stamMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(T.core).lerp(new THREE.Color('#ffc86b'), 0.5).multiplyScalar(2.2) });
+    const stamMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(T.core).lerp(new THREE.Color('#ffc86b'), 0.5).multiplyScalar(1.7) });
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2, r = 0.03, h = 0.11 + (i % 2) * 0.025;
       const st = new THREE.Mesh(STAMEN[i % 2], stamMat);
@@ -116,7 +117,7 @@ export class Flower {
     this.flower.rotation.z = Math.sin(this.time * 1.3) * 0.06;
     this.flower.rotation.x = Math.sin(this.time * 0.9) * 0.05;
     const pulse = 0.85 + Math.sin(this.time * 3) * 0.15;
-    this.halo.material.opacity = 0.32 * pulse; this.emitter.mult = pulse;
+    this.halo.material.opacity = 0.22 * pulse; this.emitter.mult = pulse;
     // motes
     this.moteT -= dt;
     const fx = this.game.glow;

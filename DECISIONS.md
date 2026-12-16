@@ -58,3 +58,4 @@
 - Kafa dikişi göz hizasından alına taşındı; çiçek yaprakları yanlara açılıp sarkıyor (gövdeyi soğan gibi sarıyordu); çatlak kenarları koyu (tebeşir çizgisi gibiydi); yağmur halkaları küçük ve sönük.
 - Islak asfalt: dokuya gömülü birikintiler seyreltildi (eşik 0.6–0.64, pürüzlülük 0.05) ve asfalt biraz daha parlak; pürüzlü asfaltta yansıma daha uzun dikey çizgi + daha güçlü tane bozulması alıyor, birikintiler net kalıyor — ön plan tek parça ayna yerine referanstaki gibi taneli ıslak parlama.
 - Dünya-uzayı birikinti maskesine ince bir oktav eklendi: kenarlar yırtık, tek düze göl görüntüsü yok.
+- Işık Çiçeği referans paletine geçti: altın kalp + buz-beyazı yapraklar + camgöbeği kenar, koyu teal gövde; parıltı/ışık/zerreler altın kaldı (toplanabilir olarak okunur). Yaprak gövdesi kalp ve kenardan sönük, öz küresi ×5→×2.4: bloom yaprakları tek beyaz topa eritiyordu. Dış yapraklar daha açık (0.52).
