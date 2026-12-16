@@ -6,6 +6,7 @@ import {
 import { N8AOPostPass } from 'n8ao';
 import { PlanarReflection } from './reflection.js';
 import { VolumetricPass, VolumeEffect } from './volumetric.js';
+import { GradeEffect } from './grade.js';
 
 export const QUALITY = {
   low: { label: 'Düşük', pr: 1.0, refl: 0.2, rain: 2500, lights: 4, smaa: false, msaa: 0, bloomRes: 0.5, ripples: 120, splash: 30, chroma: false, texSize: 512, vol: null, ao: null, dof: false },
@@ -70,9 +71,10 @@ export class Renderer {
     this.bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 0.6, luminanceSmoothing: 0.25, intensity: 1.35, radius: 0.72, levels: 8, resolutionScale: q.bloomRes });
     this.tone = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
     this.vignette = new VignetteEffect({ offset: 0.28, darkness: 0.72 });
+    this.grade = new GradeEffect();
     this.noise = new NoiseEffect({ blendFunction: BlendFunction.OVERLAY, premultiply: false });
     this.noise.blendMode.opacity.value = 0.14;
-    comp.addPass(new EffectPass(this.camera, ...pre, this.bloom, this.tone, this.vignette));
+    comp.addPass(new EffectPass(this.camera, ...pre, this.bloom, this.tone, this.grade, this.vignette));
     if (q.smaa) comp.addPass(new EffectPass(this.camera, new SMAAEffect({ preset: SMAAPreset.MEDIUM })));
     const last = [];
     if (q.chroma) { this.chroma = new ChromaticAberrationEffect({ offset: new THREE.Vector2(0.0007, 0.0005), radialModulation: true, modulationOffset: 0.25 }); last.push(this.chroma); }

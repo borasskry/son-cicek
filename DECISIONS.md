@@ -34,3 +34,4 @@
 - Oyuncunun arkasında, yere yakın camgöbeği dolgu ışığı (batarya parıltısı): karanlık bölümlerde robot sırtı ve çevresindeki ıslak zemin okunur; sırta yakın konunca ıslak metalde parlak leke yapıyordu, alçağa/geriye alındı.
 - Düşük kalitede piksel oranı 0.75 → 1.0: modern telefonlarda 0.75 belirgin pikselleşme yapıyordu; asıl yük (hacimsel sis, AO, DOF) zaten kapalı.
 - Cephe detayları (korniş, oluk, balkon) ayrı bir RNG akışıyla üretiliyor: ana RNG'ye çağrı eklemek tüm bölüm yerleşimini (ve menü kadrajını) kaydırıyordu.
+- Renk derecelendirmesi ACES'ten sonra, doğrusal uzayda çarpımsal split-tone (gölge soğuk, parlak sıcak, doyum 0.86): toplamsal renk kaydırma siyahları kaldırıp oyunu "sütlü camgöbeği" yapıyordu.
