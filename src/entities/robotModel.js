@@ -1,6 +1,7 @@
 // Procedural humanoid robot builder (player + zombie variants)
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeStatic } from '../gfx/merge.js';
 import { rustTextures, makeCanvas, toTexture, glowTexture } from '../gfx/textures.js';
 
 let eyeTexCache = null;
@@ -172,6 +173,7 @@ export function buildRobot(o = {}) {
 
   root.traverse((m) => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; } });
   const height = (hipY + 0.06 + 0.1 + opt.chestH + 0.07 + R * 1.8) * opt.scale;
+  mergeStatic(root, parts);
   return { root, parts, mats, height, opt };
 }
 

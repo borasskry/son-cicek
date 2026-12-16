@@ -17,3 +17,4 @@
 - Düşük kalite: yansıma kapalıyken oyun kimliğini kaybediyordu → 0.2 ölçekli yansıma açık (maliyet çoğunlukla çizim çağrısı, piksel değil).
 - Menü kadrajı referansa göre: alçak kamera, robot 3/4 önden çiçeğe uzanıyor, sahne sağ yarıda (menü solda).
 - Pus: tema sis renkleri açıldı + ufukta parlayan gökyüzü kubbesi (skybox xyww hilesi) → uzak kuleler siluet.
+- Performans: aynı ebeveyn+malzemeyi paylaşan statik mesh'ler birleştiriliyor (robot/çiçek), sisin yuttuğu uzak düşman/çiçek detayları gizleniyor → Bölüm 1'de kare başına çizim çağrısı 2413→600.

@@ -332,6 +332,12 @@ export class Game {
     this.audio.setMusic('menu', { root: (d.music?.root ?? 57) });
   }
 
+  // hide detail that the fog already swallows (draw calls are counted twice: main + reflection pass)
+  distanceCull() {
+    const c = this.camera.cam.position;
+    for (const e of this.enemies) { const dx = e.pos.x - c.x, dz = e.pos.z - c.z, v = dx * dx + dz * dz < 3000; e.root.visible = v; e.shadow.visible = v; }
+    for (const f of this.flowers) if (f.alive) { const dx = f.pos.x - c.x, dz = f.pos.z - c.z; f.flower.visible = dx * dx + dz * dz < 2000; }
+  }
   // game-time timers (frame-rate independent of wall clock; cleared on level load)
   after(sec, fn) { (this.timers || (this.timers = [])).push({ t: sec, fn }); }
   tickTimers(dt) {
@@ -367,6 +373,7 @@ export class Game {
     else if (this.state === 'results' || this.state === 'roll') { this.updateMenuCam(dt, true); this.updateAmbient(dt); }
     // world
     this.level.update(dt, this.time);
+    this.distanceCull();
     const camPos = this.camera.cam.position;
     this.rain.update(dt, camPos, this.time);
     this.pool.update(dt, this.player.pos, this.time);

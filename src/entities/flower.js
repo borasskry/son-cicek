@@ -1,6 +1,7 @@
 // Magical glowing flowers that shed motes of light.
 import * as THREE from 'three';
 import { glowTexture } from '../gfx/textures.js';
+import { mergeStatic } from '../gfx/merge.js';
 
 export const FLOWER_TYPES = {
   isik: { name: 'Işık Çiçeği', petal: '#ffd27a', edge: '#7fe8ff', core: '#fff4d0', glow: '#ffc46b', points: 100, petals: 6, size: 1, light: '#ffb85a' },
@@ -94,6 +95,7 @@ export class Flower {
     this.moteColor = new THREE.Color(T.glow).multiplyScalar(1.6);
     this.emitter = game.pool.add(new THREE.Vector3(pos.x, pos.y + 0.5 * S, pos.z), T.light, 9 * S, 6 * S, { priority: 2 });
     this.moteT = 0;
+    mergeStatic(root, { head: this.head, flower: this.flower, halo: this.halo, groundGlow: this.groundGlow });
     game.scene.add(root);
   }
   update(dt) {
