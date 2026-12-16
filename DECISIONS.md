@@ -44,3 +44,4 @@
 - Çiçek kenar rengi ince bir şerit (çok geniş camgöbeği karışımı yaprağı soluk mavi-beyaza boğuyordu); Işık Çiçeği altın, gövde/yapraklar doğal yeşil + camgöbeği kenar — referanstaki gibi.
 - Kahraman çatlak decal'i ışıktan etkilenen RGBA doku (koyu yarık + soluk, kırık kenar) ve çevresinde küçük asfalt kırıntıları: siyah-üstüne-siyah decal ıslak zeminde görünmüyordu.
 - Diz çökme pozu: çiçek robotun sağında olduğu için sağ el çiçeğe uzanıyor (referansın hikâye anı), sol el kalkık dizde, gövde çiçeğe hafif dönük.
+- Final meydanı (plaza) sisi/ortam ışığı biraz açıldı: robot ve sokak sonundaki Kalp Ağacı silueti okunmuyordu. Yerdeki parlak dikdörtgenler, su birikintilerinde lambayla aydınlanan duvarın yansıması (fiziksel olarak doğru, bırakıldı).

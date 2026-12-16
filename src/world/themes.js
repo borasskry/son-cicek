@@ -28,7 +28,7 @@ export const THEMES = {
     rain: 1.4, mist: '#5a2a8a', moon: '#9a7aff', cableDensity: 0.6, signDensity: 0.5, propDensity: 1,
   },
   plaza: {
-    fog: '#14241b', fogDensity: 0.026, bg: '#050a08', hemiSky: '#1f3a2c', hemiGround: '#080a06', hemiInt: 0.55,
+    fog: '#1b3325', skyGain: 2.3, fogDensity: 0.026, bg: '#050a08', hemiSky: '#29503b', hemiGround: '#080a06', hemiInt: 0.7,
     neon: ['#ffd36b', '#8cff7a', '#2ee8ff', '#ff3fb4'], lamp: '#ffc46b',
     words: ['MERKEZ', 'KALP', 'VERDANT', 'PARK'], vwords: ['KALP', 'PARK'],
     rain: 1, mist: '#3a6a4a', moon: '#a0d0a0', cableDensity: 0.5, signDensity: 0.4, propDensity: 0.6,
