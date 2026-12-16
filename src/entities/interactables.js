@@ -40,7 +40,19 @@ export class NotePickup {
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 1.6, 2.2) }));
     scr.rotation.x = -Math.PI / 2; scr.position.y = 0.014; pad.add(scr); this.scr = scr;
     pad.rotation.x = 0.6;
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.35, 2.4, 16, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.15, 0.4, 0.6), transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    // soft marker column: bright at the silhouette and near the ground, fading upward (a flat
+    // additive cone read as a solid pale triangle on screen)
+    this.beamMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      uniforms: { uColor: { value: new THREE.Color(0.25, 0.75, 1.1) }, uT: { value: 0 } },
+      vertexShader: `varying float vH; varying vec3 vN; varying vec3 vV;
+        void main(){ vH = uv.y; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform vec3 uColor; uniform float uT; varying float vH; varying vec3 vN; varying vec3 vV;
+        void main(){ float fall = pow(1.0 - vH, 1.7); float edge = 1.0 - abs(dot(normalize(vN), vV));
+          float scan = 0.75 + 0.25 * sin(vH * 46.0 - uT * 3.0);
+          float a = fall * (0.14 + edge * edge * 0.9) * scan; gl_FragColor = vec4(uColor * a, a); }`,
+    });
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.35, 2.4, 20, 1, true), this.beamMat);
     beam.position.y = 1.2; root.add(beam); this.beam = beam;
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0x4fd8ff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.5 }));
     halo.scale.setScalar(0.9); halo.position.y = 0.9; root.add(halo);
@@ -48,7 +60,7 @@ export class NotePickup {
     game.scene.add(root); this.t = Math.random() * 6;
   }
   prompt() { return this.found ? '<kbd>E</kbd> Notu tekrar oku' : '<kbd>E</kbd> Notu oku'; }
-  update(dt) { this.t += dt; this.pad.position.y = 0.9 + Math.sin(this.t * 2) * 0.05; this.pad.rotation.y += dt * 0.8; this.beam.visible = !this.found; }
+  update(dt) { this.t += dt; this.pad.position.y = 0.9 + Math.sin(this.t * 2) * 0.05; this.pad.rotation.y += dt * 0.8; this.beamMat.uniforms.uT.value = this.t; this.beam.visible = !this.found && this.game.state !== 'menu'; }
   interact() { const first = !this.found; this.found = true; this.game.openNote(this.def, first); }
   dispose() { this.game.scene.remove(this.root); this.game.pool.remove(this.em); }
 }
