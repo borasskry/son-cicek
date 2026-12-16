@@ -90,7 +90,7 @@ PAS-7'nin sırtındaki batarya aynı zamanda can göstergesidir.
 
 | | Düşük | Orta | Yüksek | Ultra |
 |---|---|---|---|---|
-| Piksel oranı (üst sınır) | 0.75 | 1.0 | 1.5 | 2.0 |
+| Piksel oranı (üst sınır) | 1.0 | 1.0 | 1.5 | 2.0 |
 | Yansıma çözünürlüğü | 0.2 | 0.35 | 0.5 | 0.75 |
 | Hacimsel sis | – | ¼ çöz., 10 adım | ⅓ çöz., 14 adım | ½ çöz., 20 adım |
 | SSAO | – | yarım çöz. | yarım çöz. | tam çöz. |

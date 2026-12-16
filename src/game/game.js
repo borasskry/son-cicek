@@ -403,7 +403,7 @@ export class Game {
     if (dx * dx + dz * dz > 1600 || this.state === 'paused') return;
     const col = _SPARK.setRGB(2.4, 1.5, 0.55);
     this.sparks.burst(p, _DOWN, col, Math.round(22 * k), 3.2, 1.3, { width: 0.011, life: 1.5, drag: 0.4, grav: 11 });
-    this.glow.spawn(p.x, p.y, p.z, 0, 0, 0, _SPARK2.setRGB(2.2, 1.8, 1.2), 0.12, 1.4 * k, 1, 0);
+    this.glow.spawn(p.x, p.y, p.z, 0, 0, 0, _SPARK2.setRGB(2.2, 1.8, 1.2), 0.1, 0.6 * k, 1, 0);
     if (dx * dx + dz * dz < 400) this.audio.play('crackle', p);
   }
   // the robot's eyes cast a soft blue cone ahead: lights enemies' faces and the wet ground.

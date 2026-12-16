@@ -32,3 +32,4 @@
 
 - Menüde odak robot ile kahraman çiçek arasında (ikisi de keskin); kahraman çiçek 1.5× ölçekli ve daha sık ışık zerreciği saçıyor — referanstaki ana kompozisyon.
 - Oyuncunun arkasında, yere yakın camgöbeği dolgu ışığı (batarya parıltısı): karanlık bölümlerde robot sırtı ve çevresindeki ıslak zemin okunur; sırta yakın konunca ıslak metalde parlak leke yapıyordu, alçağa/geriye alındı.
+- Düşük kalitede piksel oranı 0.75 → 1.0: modern telefonlarda 0.75 belirgin pikselleşme yapıyordu; asıl yük (hacimsel sis, AO, DOF) zaten kapalı.

@@ -88,12 +88,13 @@ export class Flower {
       const an = new THREE.Mesh(ANTHER, stamMat); an.position.set(Math.cos(a) * (r * 0.5 + h * 0.34), 0.03 + h * 0.95, Math.sin(a) * (r * 0.5 + h * 0.34)); head.add(an);
     }
     const halo = (this.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: new THREE.Color(T.glow), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.6 })));
-    halo.scale.setScalar(0.75 * S); halo.position.y = 0.44 * S; root.add(halo);
+    const Sg = T.size * Math.sqrt(opts.scale || 1); // glow grows slower than the flower itself
+    halo.scale.setScalar(0.75 * Sg); halo.position.y = 0.44 * S; root.add(halo);
     const groundGlow = (this.groundGlow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glowTexture(), color: new THREE.Color(T.glow).multiplyScalar(0.6), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })));
-    groundGlow.rotation.x = -Math.PI / 2; groundGlow.position.y = 0.02; groundGlow.scale.setScalar(1.8 * S); root.add(groundGlow);
+    groundGlow.rotation.x = -Math.PI / 2; groundGlow.position.y = 0.02; groundGlow.scale.setScalar(1.8 * Sg); root.add(groundGlow);
     this.color = new THREE.Color(T.glow);
     this.moteColor = new THREE.Color(T.glow).multiplyScalar(1.6);
-    this.emitter = game.pool.add(new THREE.Vector3(pos.x, pos.y + 0.5 * S, pos.z), T.light, 9 * S, 6 * S, { priority: 2 });
+    this.emitter = game.pool.add(new THREE.Vector3(pos.x, pos.y + 0.5 * S, pos.z), T.light, 9 * Sg, 6 * Sg, { priority: 2 });
     this.moteT = 0;
     mergeStatic(root, { head: this.head, flower: this.flower, halo: this.halo, groundGlow: this.groundGlow });
     game.scene.add(root);
