@@ -258,8 +258,11 @@ export class RobotAnimator {
       P.hips.position.y = 0.3;
       P.legL.hip.rotation.x = -1.6; P.legL.knee.rotation.x = 1.6; P.legL.ankle.rotation.x = 0;
       P.legR.hip.rotation.x = 0.2; P.legR.knee.rotation.x = 1.9; P.legR.ankle.rotation.x = -0.9;
-      P.torso.rotation.x = 0.45; P.armL.sh.rotation.x = -1.05 - Math.sin(this.t * 1.2) * 0.06; P.armL.elbow.rotation.x = -0.2; P.armL.sh.rotation.z = -0.1;
-      P.armR.sh.rotation.x = 0.25; P.armR.elbow.rotation.x = -0.5; P.armR.sh.rotation.z = -0.25;
+      // the flower sits to the robot's right: the right hand reaches for it (almost touching, as in
+      // the reference), the left rests on the raised left knee, torso turned a little toward it
+      P.torso.rotation.x = 0.4; P.torso.rotation.y = -0.22;
+      P.armR.sh.rotation.x = -1.0 - Math.sin(this.t * 1.2) * 0.05; P.armR.sh.rotation.z = -0.3; P.armR.elbow.rotation.x = -0.38 - Math.sin(this.t * 1.2 + 0.6) * 0.04;
+      P.armL.sh.rotation.x = -0.55; P.armL.sh.rotation.z = 0.14; P.armL.elbow.rotation.x = -0.75;
     }
     if (s.dead) {
       P.hips.position.y = 0.18; P.torso.rotation.x = -1.2; P.legL.hip.rotation.x = -1.4; P.legR.hip.rotation.x = -1.3;

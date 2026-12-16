@@ -229,7 +229,7 @@ export class Game {
       p.kneel = true; p.frozen = true;
       const f = new THREE.Vector3(d.heroCrack.x, 0, d.heroCrack.z);
       // kneel behind-right of the flower, facing it (3/4 to a camera in front, as in the reference art)
-      const rp = new THREE.Vector3(f.x + 0.78, 0, f.z - 0.5);
+      const rp = new THREE.Vector3(f.x + 0.7, 0, f.z - 0.46);
       p.setPosition(rp, Math.atan2(f.x - rp.x, f.z - rp.z) + 0.4);
     }
     if (kind === 'stand') { p.kneel = false; }

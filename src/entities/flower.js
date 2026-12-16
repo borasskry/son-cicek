@@ -4,7 +4,7 @@ import { glowTexture } from '../gfx/textures.js';
 import { mergeStatic } from '../gfx/merge.js';
 
 export const FLOWER_TYPES = {
-  isik: { name: 'Işık Çiçeği', petal: '#ffd27a', edge: '#7fe8ff', core: '#fff4d0', glow: '#ffc46b', points: 100, petals: 6, size: 1, light: '#ffb85a' },
+  isik: { name: 'Işık Çiçeği', petal: '#ffb43a', edge: '#6fe0ff', core: '#ffe9a8', glow: '#ffc46b', points: 100, petals: 6, size: 1, light: '#ffb85a' },
   yildiz: { name: 'Yıldız Çiçeği', petal: '#ff6fd8', edge: '#ffe0ff', core: '#ffffff', glow: '#ff5fd0', points: 500, petals: 8, size: 1.15, light: '#ff5fd0' },
   sifa: { name: 'Şifa Çiçeği', petal: '#7dff9a', edge: '#e0ffe8', core: '#f0fff0', glow: '#5dff8a', points: 50, heal: 35, petals: 5, size: 1, light: '#5dff8a' },
   volt: { name: 'Volt Çiçeği', petal: '#4fc8ff', edge: '#ffffff', core: '#e0f8ff', glow: '#3fb8ff', points: 50, power: 'overcharge', petals: 5, size: 1.05, light: '#3fb8ff' },
@@ -46,10 +46,12 @@ function petalMaterial(t) {
     fragmentShader: `uniform vec3 uBase; uniform vec3 uPetal; uniform vec3 uEdge; uniform float uInt; uniform float uTime; varying vec3 vP;
       void main(){
         // warm glowing heart at the base -> pale translucent blade -> bright luminous rim
-        vec3 c = mix(uBase * 1.25, uPetal * 0.85, smoothstep(0.0, 0.45, vP.x));
-        c = mix(c, uEdge * 1.05, vP.y * 0.9 + smoothstep(0.8, 1.0, vP.x) * 0.5);
+        // (rim is a thin band: a wide cyan mix washed the whole blade out to pale blue-white)
+        vec3 c = mix(uBase * 1.45, uPetal * 0.9, smoothstep(0.0, 0.55, vP.x));
+        float rim = smoothstep(0.72, 1.0, vP.z) * 0.85 + smoothstep(0.82, 1.0, vP.x) * 0.55;
+        c = mix(c, uEdge * 1.15, clamp(rim, 0.0, 0.9));
         float vein = (1.0 - smoothstep(0.0, 0.12, vP.z)) * smoothstep(0.1, 0.5, vP.x) * 0.35;
-        float a = mix(0.55, 0.95, max(vP.y, 1.0 - smoothstep(0.0, 0.35, vP.x)));
+        float a = mix(0.5, 0.95, max(rim, 1.0 - smoothstep(0.0, 0.35, vP.x)));
         gl_FragColor = vec4(c * (uInt + vein) * (0.88 + 0.12*sin(uTime*3.0)), a); }`,
   });
 }
@@ -62,11 +64,11 @@ export class Flower {
     root.position.copy(pos); root.scale.setScalar(0.001);
     const S = T.size * (opts.scale || 1); this.size = S;
     const stemCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.03, 0.12, 0.01), new THREE.Vector3(-0.02, 0.26, -0.01), new THREE.Vector3(0.01, 0.4, 0)]);
-    const stemMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(T.edge).multiplyScalar(0.5).lerp(new THREE.Color('#3aff9a'), 0.4).multiplyScalar(0.9) });
+    const stemMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#4f9a3c').lerp(new THREE.Color(T.edge), 0.15) });
     const stem = new THREE.Mesh(new THREE.TubeGeometry(stemCurve, 12, 0.008, 5), stemMat);
     const flower = (this.flower = new THREE.Group()); flower.add(stem); flower.scale.setScalar(S); root.add(flower);
     this.mat = petalMaterial(T);
-    const leafMat = petalMaterial({ core: '#1a6a5a', petal: '#2aa88a', edge: '#7fffe0' }); leafMat.uniforms.uInt.value = 0.9;
+    const leafMat = petalMaterial({ core: '#1d4a22', petal: '#3f8f3a', edge: T.edge }); leafMat.uniforms.uInt.value = 0.9;
     this.leafMat = leafMat;
     for (const [y, a] of [[0.1, 0.3], [0.17, 3.5]]) {
       const lf = new THREE.Mesh(LEAF, leafMat); lf.position.y = y; lf.rotation.set(-1.0, a, 0); flower.add(lf);

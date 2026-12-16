@@ -187,7 +187,7 @@ export class Player {
     this.anim.update(dt, {
       speed: this.dashT > 0 ? 6 : hs, onGround: this.onGround, dash: this.dashT > 0,
       attack: this.atk ? this.atkT / this.atk.dur : (this.shootAnim > 0 ? 0.3 : 0), attackType: this.atk ? this.atk.type : 'shoot', attackSide: this.atk ? this.atk.side : -1,
-      hurt: this.hurtT > 0, dead: this.dead, kneel: this.kneel, lookYaw: this.kneel ? 0.12 : lookYaw, lookPitch: this.kneel ? 0.16 : cam.pitch * -0.3, tilt: this.kneel ? 0.14 : 0,
+      hurt: this.hurtT > 0, dead: this.dead, kneel: this.kneel, lookYaw: this.kneel ? 0.32 : lookYaw, lookPitch: this.kneel ? 0.16 : cam.pitch * -0.3, tilt: this.kneel ? 0.14 : 0,
     });
   }
   startAttack(step) {

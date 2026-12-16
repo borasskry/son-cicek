@@ -353,9 +353,19 @@ export class Level {
     }
     // hero crack decal
     if (d.heroCrack) {
-      const g = new THREE.PlaneGeometry(3.5, 3.5); g.rotateX(-Math.PI / 2);
-      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x000000, alphaMap: crackDecalTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
+      const g = new THREE.PlaneGeometry(2.8, 2.8); g.rotateX(-Math.PI / 2);
+      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: crackDecalTexture(), roughness: 0.9, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
       m.position.set(d.heroCrack.x, 0.01, d.heroCrack.z); m.rotation.y = 0.4; this.group.add(m);
+      // a few loose asphalt chips along the fissure
+      const crng = new RNG(77), chipMat = new THREE.MeshStandardMaterial({ color: 0x24221f, roughness: 0.75 });
+      const chipGeo = new THREE.IcosahedronGeometry(1, 0), ca = Math.cos(0.4), sa = Math.sin(0.4);
+      for (let i = 0; i < 14; i++) {
+        const t = crng.range(-1.1, 1.1), off = crng.range(-0.06, 0.06), r = crng.range(0.012, 0.035);
+        if (Math.abs(t) < 0.12) continue;
+        const ch = new THREE.Mesh(chipGeo, chipMat);
+        ch.scale.set(r * crng.range(1, 1.6), r * 0.6, r); ch.rotation.set(crng.range(0, 3), crng.range(0, 3), crng.range(0, 3));
+        ch.position.set(d.heroCrack.x + t * ca + off * sa, r * 0.3, d.heroCrack.z - t * sa + off * ca); this.group.add(ch);
+      }
     }
     // fog cards & ground mist
     const fc = M.fogCard;

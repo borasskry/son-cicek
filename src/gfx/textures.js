@@ -412,22 +412,34 @@ export function fogNoiseTexture() {
 
 // Crack decal with alpha (hero crack where the first flower grows)
 export function crackDecalTexture(seed = 5) {
-  return cached('crackdecal' + seed, () => {
+  // RGBA (lit by scene lights): pale chipped asphalt rim around a black fissure, so the crack reads
+  // on the flower-lit wet ground instead of vanishing as black-on-black
+  return cached('crackdecal2-' + seed, () => {
     const S = 512, rng = new RNG(seed), c = makeCanvas(S, S), x = c.getContext('2d');
-    x.clearRect(0, 0, S, S); x.strokeStyle = 'rgba(0,0,0,0.95)'; x.lineCap = 'round'; x.lineJoin = 'round';
+    x.clearRect(0, 0, S, S); x.lineCap = 'round'; x.lineJoin = 'round';
+    const lines = [];
     const walk = (px, py, a, n, w) => {
-      x.lineWidth = w; x.beginPath(); x.moveTo(px, py);
+      let pts = [[px, py, w]];
       for (let i = 0; i < n; i++) {
-        a += rng.range(-0.45, 0.45); px += Math.cos(a) * 9; py += Math.sin(a) * 9; x.lineTo(px, py);
-        if (rng.chance(0.12) && w > 1.2) { x.stroke(); walk(px, py, a + rng.sign() * rng.range(0.5, 1.2), Math.floor(n * 0.5), w * 0.55); x.lineWidth = w; x.beginPath(); x.moveTo(px, py); }
-        w *= 0.985;
+        a += rng.range(-0.45, 0.45); px += Math.cos(a) * 9; py += Math.sin(a) * 9; pts.push([px, py, w]);
+        if (rng.chance(0.12) && w > 1.2) { lines.push(pts); pts = [[px, py, w]]; walk(px, py, a + rng.sign() * rng.range(0.5, 1.2), Math.floor(n * 0.5), w * 0.55); }
+        w *= 0.975;
       }
-      x.stroke();
+      lines.push(pts);
     };
-    walk(S / 2, S / 2, 0, 26, 7); walk(S / 2, S / 2, Math.PI, 26, 7); walk(S / 2, S / 2, Math.PI / 2 + 0.3, 14, 4);
-    // radial darkening around center
-    const g = x.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, 40);
-    g.addColorStop(0, 'rgba(0,0,0,0.9)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, S, S);
-    return toTexture(c, { srgb: false, repeat: false });
+    walk(S / 2, S / 2, 0, 26, 9); walk(S / 2, S / 2, Math.PI, 26, 9); walk(S / 2, S / 2, Math.PI / 2 + 0.3, 14, 5);
+    const stroke = (style, extra, jitter) => {
+      x.strokeStyle = style;
+      for (const pts of lines) for (let i = 1; i < pts.length; i++) {
+        x.lineWidth = pts[i][2] + extra + (jitter ? rng.range(-1, 2) : 0); x.beginPath(); x.moveTo(pts[i - 1][0], pts[i - 1][1]); x.lineTo(pts[i][0], pts[i][1]); x.stroke();
+      }
+    };
+    stroke('rgba(58,55,50,0.55)', 8, true);    // chipped, dusty edge
+    stroke('rgba(96,90,82,0.5)', 3.5, true);   // broken lip catching light
+    stroke('rgba(4,3,3,0.97)', 0, false);       // the fissure
+    // dark soil pocket where the flower grows
+    const g = x.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, 30);
+    g.addColorStop(0, 'rgba(6,4,3,0.95)'); g.addColorStop(1, 'rgba(6,4,3,0)'); x.fillStyle = g; x.fillRect(0, 0, S, S);
+    return toTexture(c, { srgb: true, repeat: false });
   });
 }

@@ -41,3 +41,6 @@
 - Göz kenarı halkaları kuru/saten ayrı bir materyal: ıslak parlak halka yakındaki her ışığı leke gibi yakalıyordu. Lens daha ince (opaklık 0.2), iris dokusu daha parlak.
 - Diz çökme pozunda baş daha az eğik ve kameraya biraz dönük: iki büyük mavi göz referanstaki gibi okunuyor.
 - Pazar teması sisi daha açık mavi-gri (#26395c) ve ufuk parlaması daha güçlü: sokak sonunda referanstaki puslu derinlik.
+- Çiçek kenar rengi ince bir şerit (çok geniş camgöbeği karışımı yaprağı soluk mavi-beyaza boğuyordu); Işık Çiçeği altın, gövde/yapraklar doğal yeşil + camgöbeği kenar — referanstaki gibi.
+- Kahraman çatlak decal'i ışıktan etkilenen RGBA doku (koyu yarık + soluk, kırık kenar) ve çevresinde küçük asfalt kırıntıları: siyah-üstüne-siyah decal ıslak zeminde görünmüyordu.
+- Diz çökme pozu: çiçek robotun sağında olduğu için sağ el çiçeğe uzanıyor (referansın hikâye anı), sol el kalkık dizde, gövde çiçeğe hafif dönük.
