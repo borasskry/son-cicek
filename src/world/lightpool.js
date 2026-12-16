@@ -18,7 +18,7 @@ export class LightPool {
   }
   clear() { this.emitters = []; for (const s of this.slots) { s.em = null; s.k = 0; s.light.intensity = 0; } }
   add(pos, color, intensity = 20, distance = 12, opts = {}) {
-    const e = { pos: pos.clone ? pos.clone() : new THREE.Vector3(...pos), color: new THREE.Color(color), intensity, distance, flicker: opts.flicker || 0, phase: Math.random() * 100, priority: opts.priority || 0, on: true, mult: 1 };
+    const e = { pos: pos.clone ? pos.clone() : new THREE.Vector3(...pos), color: new THREE.Color(color), intensity, distance, flicker: opts.flicker || 0, phase: Math.random() * 100, priority: opts.priority || 0, on: true, mult: 1, spot: opts.spot, fog: opts.fog, noFog: opts.noFog };
     this.emitters.push(e); return e;
   }
   remove(e) { const i = this.emitters.indexOf(e); if (i >= 0) this.emitters.splice(i, 1); }

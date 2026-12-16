@@ -18,3 +18,4 @@
 - Menü kadrajı referansa göre: alçak kamera, robot 3/4 önden çiçeğe uzanıyor, sahne sağ yarıda (menü solda).
 - Pus: tema sis renkleri açıldı + ufukta parlayan gökyüzü kubbesi (skybox xyww hilesi) → uzak kuleler siluet.
 - Performans: aynı ebeveyn+malzemeyi paylaşan statik mesh'ler birleştiriliyor (robot/çiçek), sisin yuttuğu uzak düşman/çiçek detayları gizleniyor → Bölüm 1'de kare başına çizim çağrısı 2413→600.
+- Hacimsel sis: ekran-uzayı düşük çözünürlüklü raymarch (derinlik tamponu + kameraya en yakın 8–12 yayıcı; sokak lambaları aşağı bakan koni → ışık huzmesi), düşük çözünürlükte 13 dokunuşlu bulanıklık + yumuşak doygunluk sınırı; Düşük'te kapalı, Orta/Yüksek/Ultra'da 0.25/0.33/0.5 çözünürlük ve 10/14/20 adım.

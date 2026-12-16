@@ -11,7 +11,7 @@ export const THEMES = {
     neon: ['#2bffc6', '#2ee8ff', '#ff5fa8', '#c6ff4d', '#2bffc6'], lamp: '#ffb060',
     words: ['İSKELE', 'BALIK', 'FERİBOT', 'MEYHANE', 'TERSANE', 'LİMAN', 'KAYIK', 'MİDYE', 'SU'],
     vwords: ['LİMAN', 'BALIK', 'BAR', 'OTEL', 'SU'],
-    rain: 1.2, mist: '#1f6a6a', moon: '#5ec2c8', cableDensity: 0.8, signDensity: 0.6, propDensity: 0.8,
+    rain: 1.2, mist: '#1f6a6a', moon: '#5ec2c8', vol: { strength: 0.16, densityMul: 0.8 }, cableDensity: 0.8, signDensity: 0.6, propDensity: 0.8,
   },
   factory: {
     fog: '#2a1a10', fogDensity: 0.026, bg: '#0d0805', hemiSky: '#4a2d1a', hemiGround: '#0a0604', hemiInt: 0.85,

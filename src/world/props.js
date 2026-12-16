@@ -35,7 +35,7 @@ export function lampPost(B, x, z, side, color) {
   B.col.addCentered(x, 0, z, 0.3, h, 0.3, { walk: false });
   // light cone
   B.cones.add(G.cone, m.cone, mat4(hx, h - 0.3, z, 0, 3.2, h - 0.3, 3.2), { color });
-  B.pool.add(new THREE.Vector3(hx, h - 0.9, z), color, 28, 16, { flicker: B.rng.chance(0.15) ? 0.3 : 0 });
+  B.pool.add(new THREE.Vector3(hx, h - 0.75, z), color, 28, 16, { flicker: B.rng.chance(0.15) ? 0.3 : 0, spot: 0.62, fog: 2.4 });
   B.lamps.push(new THREE.Vector3(hx, h - 0.3, z));
 }
 

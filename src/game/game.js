@@ -115,6 +115,7 @@ export class Game {
     this.def = def;
     this.envCache = this.envCache || {};
     this.level = new Level(def, { scene: this.scene, refl: this.renderer.reflection, pool: this.pool, quality: this.q, renderer: this.renderer.renderer, envCache: this.envCache }).build();
+    this.renderer.setVolume(this.pool, this.level.theme.vol || {});
     this.rain.uniforms.uIntensity.value = def.rain ?? 1;
     this.rain.uniforms.uGround.value = def.groundY ?? 0;
     this.renderer.reflection.height = def.groundY ?? 0;
