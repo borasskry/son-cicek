@@ -100,6 +100,26 @@ export function makeMaterials(refl, q) {
   return MATS;
 }
 
+// Hazy night sky: lit city glow at the horizon, dark zenith; tracks scene.background/fog so weather tweens apply.
+function makeSkyDome(th) {
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, depthTest: true, fog: false,
+    uniforms: { uTop: { value: new THREE.Color(th.bg) }, uHorizon: { value: new THREE.Color(th.fog) }, uGlow: { value: new THREE.Color(th.sky || th.mist) }, uGain: { value: th.skyGain ?? 1.9 } },
+    vertexShader: `varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = p.xyww; }`,
+    fragmentShader: `uniform vec3 uTop; uniform vec3 uHorizon; uniform vec3 uGlow; uniform float uGain; varying vec3 vDir;
+      void main(){ vec3 d = normalize(vDir); float h = d.y;
+        vec3 hz = uHorizon * uGain + uGlow * 0.16;
+        vec3 c = mix(hz, uTop, smoothstep(0.0, 0.55, h));
+        c = mix(c, uHorizon * 0.8, smoothstep(0.0, -0.25, h));
+        c += uGlow * 0.08 * exp(-abs(h) * 9.0);
+        gl_FragColor = vec4(c, 1.0); }`,
+  });
+  const m = new THREE.Mesh(new THREE.SphereGeometry(10, 24, 12), mat);
+  m.frustumCulled = false; m.renderOrder = -10;
+  m.onBeforeRender = (r, scene) => { if (scene.background?.isColor) mat.uniforms.uTop.value.copy(scene.background); if (scene.fog) mat.uniforms.uHorizon.value.copy(scene.fog.color); };
+  return m;
+}
+
 export class Level {
   constructor(def, ctx) {
     this.def = def; this.ctx = ctx;
@@ -117,6 +137,7 @@ export class Level {
     this.mats.fogCard.uniforms.uColor.value.set(th.mist);
     scene.fog = new THREE.FogExp2(th.fog, th.fogDensity);
     scene.background = new THREE.Color(th.bg);
+    this.sky = makeSkyDome(th); this.group.add(this.sky);
     if (this.ctx.envCache[this.def.theme] === undefined) this.ctx.envCache[this.def.theme] = makeNeonEnv(this.ctx.renderer, th);
     scene.environment = this.ctx.envCache[this.def.theme];
     scene.environmentIntensity = this.def.envIntensity ?? 0.55;

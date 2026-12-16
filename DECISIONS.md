@@ -15,3 +15,5 @@
 - Pages: GitHub Actions (configure-pages enablement + deploy-pages); depo ayarı gerekirse workflow yine de derler.
 - Pages: Actions'ın deploy-pages adımı Pages kapalı olduğu için 404 verdi, API proxy'den kapalı → workflow dist'i gh-pages dalına itiyor (Pages'i açmak tek tık: Settings → Pages → gh-pages).
 - Düşük kalite: yansıma kapalıyken oyun kimliğini kaybediyordu → 0.2 ölçekli yansıma açık (maliyet çoğunlukla çizim çağrısı, piksel değil).
+- Menü kadrajı referansa göre: alçak kamera, robot 3/4 önden çiçeğe uzanıyor, sahne sağ yarıda (menü solda).
+- Pus: tema sis renkleri açıldı + ufukta parlayan gökyüzü kubbesi (skybox xyww hilesi) → uzak kuleler siluet.

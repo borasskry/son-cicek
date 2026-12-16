@@ -11,39 +11,45 @@ export const FLOWER_TYPES = {
   kok: { name: 'Kök Çiçeği', petal: '#fff0c0', edge: '#7fe8ff', core: '#ffffff', glow: '#ffe08a', points: 1000, petals: 9, size: 2.3, light: '#ffd27a', goal: true },
 };
 
-function petalGeometry(L = 0.22, W = 0.09, bend = 1.3, cup = 2.2) {
-  const g = new THREE.PlaneGeometry(1, 1, 4, 10);
+// Lily-like petal: narrow pointed blade that opens outward and recurves at the tip.
+function petalGeometry(L = 0.24, W = 0.075, bend = 1.5, cup = 2.4) {
+  const g = new THREE.PlaneGeometry(1, 1, 4, 12);
   const p = g.attributes.position, col = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) {
     const u = p.getX(i), v = p.getY(i) + 0.5;
-    const w = Math.sin(Math.PI * Math.pow(v, 0.75)) * W * (1 - v * 0.25);
+    const w = Math.pow(Math.sin(Math.PI * Math.pow(v, 0.7)), 0.85) * W * (1 - v * 0.3);
     const x = u * 2 * w;
-    const a = v * bend;
-    let y = (L / bend) * Math.sin(a), z = (L / bend) * (1 - Math.cos(a));
-    z -= (x * x) * cup * 4;
+    const a = Math.pow(v, 1.6) * bend; // straight at the base, curling near the tip
+    let y = (L / bend) * Math.sin(a) + v * L * 0.35, z = (L / bend) * (1 - Math.cos(a));
+    z -= (x * x) * cup * 4 * (1 - v * 0.6);
     p.setXYZ(i, x, y, z);
-    const e = Math.min(1, Math.abs(u) * 2) * 0.6 + v * 0.5;
-    col[i * 3] = v; col[i * 3 + 1] = e; col[i * 3 + 2] = 0; // packed: v, edge
+    const e = Math.pow(Math.min(1, Math.abs(u) * 2), 3);
+    col[i * 3] = v; col[i * 3 + 1] = e; col[i * 3 + 2] = Math.abs(u) * 2; // packed: along, edge, across
   }
   g.setAttribute('aPack', new THREE.BufferAttribute(col, 3));
   g.computeVertexNormals();
   return g;
 }
 const PETAL = petalGeometry();
-const LEAF = petalGeometry(0.2, 0.06, 1.0, 1.0);
+const LEAF = petalGeometry(0.2, 0.05, 1.2, 1.2);
+const STAMEN = [0.11, 0.135].map((h) => new THREE.CylinderGeometry(0.0025, 0.0025, h, 4));
+const ANTHER = new THREE.SphereGeometry(0.008, 6, 4);
 
 function petalMaterial(t) {
   return new THREE.ShaderMaterial({
-    side: THREE.DoubleSide, transparent: true, depthWrite: true,
-    uniforms: { uBase: { value: new THREE.Color(t.core) }, uPetal: { value: new THREE.Color(t.petal) }, uEdge: { value: new THREE.Color(t.edge) }, uInt: { value: 1.35 }, uTime: { value: 0 } },
+    side: THREE.DoubleSide, transparent: true, depthWrite: false,
+    uniforms: { uBase: { value: new THREE.Color(t.core) }, uPetal: { value: new THREE.Color(t.petal) }, uEdge: { value: new THREE.Color(t.edge) }, uInt: { value: 1.0 }, uTime: { value: 0 } },
     vertexShader: `attribute vec3 aPack; varying vec3 vP; uniform float uTime;
       void main(){ vP = aPack; vec3 p = position; p.x += sin(uTime*2.0 + position.y*20.0) * 0.004 * aPack.x;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.0); }`,
     fragmentShader: `uniform vec3 uBase; uniform vec3 uPetal; uniform vec3 uEdge; uniform float uInt; uniform float uTime; varying vec3 vP;
-      void main(){ vec3 c = mix(uBase, uPetal, smoothstep(0.0, 0.6, vP.x));
-        c = mix(c, uEdge, smoothstep(0.55, 1.0, vP.y) * 0.8);
-        float vein = smoothstep(0.92, 1.0, 1.0 - abs(fract(vP.y*3.0) - 0.5)*2.0) * 0.15;
-        gl_FragColor = vec4(c * (uInt + vein) * (0.85 + 0.15*sin(uTime*3.0)), 0.95); }`,
+      void main(){
+        // warm glowing heart at the base -> pale translucent blade -> bright luminous rim
+        vec3 c = mix(uBase * 1.6, uPetal, smoothstep(0.0, 0.45, vP.x));
+        c = mix(c, uEdge * 1.5, vP.y * 0.9 + smoothstep(0.8, 1.0, vP.x) * 0.5);
+        float vein = (1.0 - smoothstep(0.0, 0.12, vP.z)) * smoothstep(0.1, 0.5, vP.x) * 0.35;
+        float a = mix(0.55, 0.95, max(vP.y, 1.0 - smoothstep(0.0, 0.35, vP.x)));
+        gl_FragColor = vec4(c * (uInt + vein) * (0.88 + 0.12*sin(uTime*3.0)), a); }`,
   });
 }
 
@@ -66,14 +72,22 @@ export class Flower {
     }
     const head = (this.head = new THREE.Group()); head.position.y = 0.4; flower.add(head);
     for (let i = 0; i < T.petals; i++) {
-      const p = new THREE.Mesh(PETAL, this.mat); p.rotation.order = 'YXZ'; p.rotation.y = (i / T.petals) * Math.PI * 2; p.rotation.x = -0.55; head.add(p);
+      const p = new THREE.Mesh(PETAL, this.mat); p.rotation.order = 'YXZ'; p.rotation.y = (i / T.petals) * Math.PI * 2; p.rotation.x = 0.38; head.add(p);
     }
     const inner = new THREE.Group(); head.add(inner); inner.rotation.y = 0.4; inner.scale.setScalar(0.6);
-    for (let i = 0; i < Math.ceil(T.petals / 2); i++) { const p = new THREE.Mesh(PETAL, this.mat); p.rotation.order = 'YXZ'; p.rotation.y = (i / Math.ceil(T.petals / 2)) * Math.PI * 2; p.rotation.x = -0.2; inner.add(p); }
+    for (let i = 0; i < Math.ceil(T.petals / 2); i++) { const p = new THREE.Mesh(PETAL, this.mat); p.rotation.order = 'YXZ'; p.rotation.y = (i / Math.ceil(T.petals / 2)) * Math.PI * 2; p.rotation.x = 0.1; inner.add(p); }
     const core = new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(T.core).multiplyScalar(5) }));
     core.position.y = 0.03; head.add(core);
+    // stamens with glowing anthers
+    const stamMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(T.core).lerp(new THREE.Color('#ffc86b'), 0.5).multiplyScalar(2.2) });
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2, r = 0.03, h = 0.11 + (i % 2) * 0.025;
+      const st = new THREE.Mesh(STAMEN[i % 2], stamMat);
+      st.position.set(Math.cos(a) * r * 0.5, 0.03 + h / 2, Math.sin(a) * r * 0.5); st.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35); head.add(st);
+      const an = new THREE.Mesh(ANTHER, stamMat); an.position.set(Math.cos(a) * (r * 0.5 + h * 0.34), 0.03 + h * 0.95, Math.sin(a) * (r * 0.5 + h * 0.34)); head.add(an);
+    }
     const halo = (this.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: new THREE.Color(T.glow), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.6 })));
-    halo.scale.setScalar(1.1 * S); halo.position.y = 0.42 * S; root.add(halo);
+    halo.scale.setScalar(0.75 * S); halo.position.y = 0.44 * S; root.add(halo);
     const groundGlow = (this.groundGlow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glowTexture(), color: new THREE.Color(T.glow).multiplyScalar(0.6), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })));
     groundGlow.rotation.x = -Math.PI / 2; groundGlow.position.y = 0.02; groundGlow.scale.setScalar(1.8 * S); root.add(groundGlow);
     this.color = new THREE.Color(T.glow);
@@ -93,7 +107,7 @@ export class Flower {
     this.flower.rotation.z = Math.sin(this.time * 1.3) * 0.06;
     this.flower.rotation.x = Math.sin(this.time * 0.9) * 0.05;
     const pulse = 0.85 + Math.sin(this.time * 3) * 0.15;
-    this.halo.material.opacity = 0.5 * pulse; this.emitter.mult = pulse;
+    this.halo.material.opacity = 0.32 * pulse; this.emitter.mult = pulse;
     // motes
     this.moteT -= dt;
     const fx = this.game.glow;

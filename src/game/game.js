@@ -221,7 +221,9 @@ export class Game {
     if (kind === 'kneel' && d.heroCrack) {
       p.kneel = true; p.frozen = true;
       const f = new THREE.Vector3(d.heroCrack.x, 0, d.heroCrack.z);
-      p.setPosition(new THREE.Vector3(f.x + 0.72, 0, f.z - 0.28), -Math.PI / 2 + 0.42);
+      // kneel behind-right of the flower, facing it (3/4 to a camera in front, as in the reference art)
+      const rp = new THREE.Vector3(f.x + 0.78, 0, f.z - 0.5);
+      p.setPosition(rp, Math.atan2(f.x - rp.x, f.z - rp.z) + 0.4);
     }
     if (kind === 'stand') { p.kneel = false; }
   }
@@ -388,10 +390,13 @@ export class Game {
   updateMenuCam(dt, slow) {
     this.menuT = (this.menuT || 0) + dt * (slow ? 0.5 : 1);
     const d = this.def, f = d.heroCrack ? new THREE.Vector3(d.heroCrack.x, 0, d.heroCrack.z) : this.player.pos;
-    const a = 0.12 + Math.sin(this.menuT * 0.08) * 0.22;
-    const cam = this.camera.cam, R = 2.35 + Math.sin(this.menuT * 0.05) * 0.2;
-    cam.position.set(f.x + 0.2 + Math.sin(a) * R, 0.62 + Math.sin(this.menuT * 0.11) * 0.08, f.z + Math.cos(a) * R);
-    cam.lookAt(f.x + 0.05, 0.62, f.z - 0.4);
+    // low camera in front; scene framed in the right half (menu UI lives on the left)
+    const a = 0.05 + Math.sin(this.menuT * 0.07) * 0.09;
+    const cam = this.camera.cam, R = 2.5 + Math.sin(this.menuT * 0.05) * 0.12;
+    cam.position.set(f.x + 0.15 + Math.sin(a) * R, 0.4 + Math.sin(this.menuT * 0.11) * 0.04, f.z + Math.cos(a) * R);
+    const side = this.state === 'menu' ? -0.75 : -0.2;
+    this._menuSide = damp(this._menuSide ?? side, side, 2, dt);
+    cam.lookAt(f.x + this._menuSide + Math.sin(a) * 0.4, 0.52, f.z - 0.35);
   }
   updatePlay(dt, rawDt) {
     const p = this.player, inp = this.input;
