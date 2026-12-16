@@ -345,6 +345,8 @@ export class Game {
   }
   levelComplete() {
     this.state = 'cine';
+    // power-ups end with the level: the shield bubble otherwise framed the outro and the results screen
+    const P = this.player; P.shield = 0; P.overcharge = 0; P.shieldMesh.visible = false;
     if (this.boss && this.boss.dead) this.boss.vanish();
     const outro = STORY[this.def.outro];
     const finish = () => this.showResults();
