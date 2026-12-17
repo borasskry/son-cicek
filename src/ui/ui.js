@@ -54,6 +54,7 @@ export class UI {
       case 'settings': this.fillSettings(); this.open('settings'); break;
       case 'controls': this.open('controls'); break;
       case 'credits': this.open('credits'); break;
+      case 'difficulty': this.setDiffLabel(g.cycleDifficulty()); this.g.ui.setMenuInfo(g.save, g.levels); break;
       case 'back': this.back(); break;
       case 'resume': g.resume(); break;
       case 'restartCp': g.resume(); g.respawn(); break;
@@ -177,8 +178,14 @@ export class UI {
     cont.classList.toggle('hidden', !(save.unlocked > 0 || save.lastLevel > 0 || save.run));
     const r = save.run, L = levels[Math.min(save.lastLevel ?? 0, levels.length - 1)];
     cont.innerHTML = 'Devam Et' + (L ? `<small class="cont-sub">${L.name} · ${L.title}${r && r.level === levels.indexOf(L) ? ` — kontrol noktası ${r.cp + 1}` : ''}</small>` : '');
+    this.setDiffLabel(this.g.diffChoice);
     const total = Object.values(save.best).reduce((a, b) => a + b, 0);
     $('.hiscore').textContent = total ? `EN YÜKSEK TOPLAM SKOR · ${total.toLocaleString('tr-TR')}` : '';
+  }
+  setDiffLabel(d) {
+    const b = $('#menu [data-act=difficulty]'); if (!b || !d) return;
+    b.dataset.diff = d.id;
+    b.innerHTML = `Zorluk: <b>${d.label}</b><small class="cont-sub">${d.desc}</small>`;
   }
   roll(on, total) {
     const el = document.getElementById('roll');

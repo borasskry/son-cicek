@@ -232,6 +232,7 @@ export class Player {
     if (this.dead || this.invuln > 0) return false;
     const g = this.game;
     if (this.shield > 0) { g.audio.play('shieldHit'); g.glow.burst(this.pos.clone().setY(this.pos.y + 0.7), new THREE.Color(0.7, 0.5, 1.6), 20, 3, 0.4, 0.1); this.invuln = 0.3; return false; }
+    n = Math.max(1, Math.round(n * (g.diff?.dmg ?? 1)));
     this.hp -= n; this.invuln = 0.75; this.hurtT = 0.35;
     if (from) { const d = this.pos.clone().sub(from).setY(0).normalize(); this.vel.x += d.x * 6; this.vel.z += d.z * 6; this.vel.y = Math.max(this.vel.y, 2.5); }
     g.camera.addShake(0.45); g.hitStop(0.07); g.ui.flashDamage(); g.audio.play('hurt');

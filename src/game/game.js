@@ -24,6 +24,7 @@ import { buildRobot, robotMaterials } from '../entities/robotModel.js';
 import { LEVELS, STORY } from './levels.js';
 import { asphaltTextures, pavementTextures, rustTextures, facadeTextures } from '../gfx/textures.js';
 import { damp } from '../core/math.js';
+import { getDiff, checkpointLayout, DIFF_ORDER } from './difficulty.js';
 
 const SETTINGS_KEY = 'soncicek.settings.v1', SAVE_KEY = 'soncicek.save.v1';
 const _EYE = new THREE.Vector3(), _EYE2 = new THREE.Vector3(), _EYED = new THREE.Vector3(), _SPARK = new THREE.Color(), _SPARK2 = new THREE.Color(), _DOWN = new THREE.Vector3(0, -0.6, 0);
@@ -57,6 +58,14 @@ export class Game {
   }
 
   get q() { return QUALITY[this.settings.quality] || QUALITY.high; }
+  // difficulty in effect for the loaded level (a resumed run keeps its own); menu choice lives in the save
+  get diff() { return getDiff(this.levelDiff || this.save.difficulty); }
+  get diffChoice() { return getDiff(this.save.difficulty); }
+  cycleDifficulty() {
+    const i = DIFF_ORDER.indexOf(this.save.difficulty || 'normal');
+    this.save.difficulty = DIFF_ORDER[(i + 1) % DIFF_ORDER.length]; this.writeSave();
+    return getDiff(this.save.difficulty);
+  }
 
   async init() {
     const steps = [
@@ -165,6 +174,8 @@ export class Game {
     this.audio.setRain(def.rain ?? 1);
     // player
     if (!this.player.root.parent) this.player.addTo(this.scene);
+    this.levelDiff = this._runDiff || this.save.difficulty || 'normal'; this._runDiff = null;
+    this.player.maxHp = this.diff.playerHp;
     this.player.reset();
     const sp = this.level.spawns;
     this.player.setPosition(sp.player.pos, sp.player.yaw ?? Math.PI);
@@ -190,7 +201,8 @@ export class Game {
     sp.enemies.forEach((e, i) => { const en = new Enemy(this, e.type, new THREE.Vector3(e.x, e.y || 0, e.z), { patrol: e.patrol, yaw: e.yaw ?? 0, dormant: e.dormant }); en.spawnIdx = i; this.enemies.push(en); });
     for (const n of sp.notes) this.interactables.push(new NotePickup(this, n));
     for (const h of sp.holos) this.interactables.push(new HoloProjector(this, h));
-    for (const c of sp.checkpoints) this.checkpoints.push(new Checkpoint(this, c));
+    const cps = checkpointLayout(sp.checkpoints, this.diff.cp, { startZ: sp.player.pos.z, col: this.level.col, hazards: this.level.hazards, arena: this.def.arena });
+    for (const c of cps) this.checkpoints.push(new Checkpoint(this, c));
     if (this.def.wreck) {
       const mats = robotMaterials({ seed: 92, rust: 0.95, base: [0.3, 0.31, 0.3], eyeColor: '#7dff3a', glowColor: '#7dff3a', panels: 6, damage: 1 });
       this.decor.push(new Wreck(this, this.def.wreck, () => buildRobot({ mats, scale: 2.6, chestW: 0.7, chestH: 0.5, chestD: 0.45, headR: 0.2, eyes: 1, eyeR: 0.11, shoulderPads: true, spikes: true, virus: true, armLen: 0.3, foreR: 0.11, armR: 0.065, legLen: 0.26, ears: false, antenna: false })));
@@ -246,7 +258,9 @@ export class Game {
   }
   startLevel(idx, { skipIntro = false, fromMenu = false, resume = null } = {}) {
     this.ui.setRoot(null);
-    if (resume || !(fromMenu && idx === this.levelIdx)) this.loadLevel(idx);
+    this._runDiff = resume ? (resume.diff || 'normal') : null;
+    // a menu-preloaded level was built for whatever difficulty was set then: rebuild if it changed
+    if (resume || !(fromMenu && idx === this.levelIdx) || this.levelDiff !== (this.save.difficulty || 'normal')) this.loadLevel(idx);
     if (resume) this.applyRun(resume); else delete this.save.run;
     this.save.lastLevel = idx; this.writeSave();
     this.audio.setMusic('explore', this.def.music || {});
@@ -260,7 +274,7 @@ export class Game {
     this.save.run = {
       level: this.levelIdx, cp: cpIdx, score: this.score, kills: this.kills, deaths: this.deaths, time: Math.round(this.levelTime), lore: this.loreFound,
       flowers: this.flowers.filter((f) => !f.alive && f.spawnIdx != null).map((f) => f.spawnIdx), dead: [...this.deadSpawns],
-      cine: [...this.cineDone], maxCombo: this.maxCombo, maxChain: this.maxChain, hp: Math.max(40, Math.round(p.hp)),
+      cine: [...this.cineDone], maxCombo: this.maxCombo, maxChain: this.maxChain, hp: Math.max(40, Math.round(p.hp)), diff: this.levelDiff,
     };
     this.writeSave();
   }
@@ -397,7 +411,8 @@ export class Game {
     const noDeath = this.deaths === 0 ? 1000 : 0;
     const comboBonus = this.maxCombo * 20;
     const chainBonus = this.maxChain >= 3 ? this.maxChain * 60 : 0;
-    const total = this.score + timeBonus + flowerBonus + noDeath + comboBonus + chainBonus;
+    const base = this.score + timeBonus + flowerBonus + noDeath + comboBonus + chainBonus;
+    const D = this.diff, total = Math.round(base * D.score);
     const prev = this.save.best[d.id] || 0;
     const rec = total > prev;
     if (rec) this.save.best[d.id] = total;
@@ -409,7 +424,8 @@ export class Game {
     this.ui.showResults({
       kicker: d.boss ? 'NEONKENT YENİDEN NEFES ALIYOR' : d.name.toUpperCase() + ' TAMAMLANDI', title: d.title,
       rows: [['Puan', this.score.toLocaleString('tr-TR')], ['Çiçekler', `${this.flowersGot}/${this.flowersTotal}` + (flowerBonus ? ' (+1.500)' : '')], ['Etkisiz robotlar', this.kills], ['En uzun kombo', `${this.maxCombo} (+${comboBonus})`], ['En uzun çiçek zinciri', `${this.maxChain}` + (chainBonus ? ` (+${chainBonus})` : '')],
-        ['Süre', `${mm}:${String(ss).padStart(2, '0')} (+${timeBonus})`], ['Devre dışı kalma', this.deaths + (noDeath ? ' (+1.000)' : '')], ['Bulunan kayıtlar', this.loreFound]],
+        ['Süre', `${mm}:${String(ss).padStart(2, '0')} (+${timeBonus})`], ['Devre dışı kalma', this.deaths + (noDeath ? ' (+1.000)' : '')], ['Bulunan kayıtlar', this.loreFound],
+        ['Zorluk', D.label + (D.score !== 1 ? ` (puan ×${String(D.score).replace('.', ',')})` : '')]],
       total, best: rec ? '★ Yeni rekor!' : `En iyi: ${prev.toLocaleString('tr-TR')}`, hasNext: this.levelIdx + 1 < this.levels.length, final: !!d.boss,
     });
     this.audio.setMusic('menu', { root: (d.music?.root ?? 57) });
@@ -594,7 +610,7 @@ export class Game {
     // checkpoints
     for (const c of this.checkpoints) if (!c.active && p.pos.z < c.z && !p.dead) {
       if (c.activate()) {
-        this.cp = this.cpSpawn(c); this.ui.toast('Kontrol noktası — ilerleme kaydedildi'); this.audio.play('checkpoint'); p.hp = Math.min(p.maxHp, p.hp + 25);
+        this.cp = this.cpSpawn(c); this.ui.toast('Kontrol noktası — ilerleme kaydedildi'); this.audio.play('checkpoint'); p.hp = Math.min(p.maxHp, p.hp + this.diff.cpHeal);
         this.glow.burst(c.root.position.clone().setY(1.6), new THREE.Color(0.4, 1.2, 2), 40, 3.5, 0.9, 0.12, -1);
         this.saveRun(this.checkpoints.indexOf(c));
       }

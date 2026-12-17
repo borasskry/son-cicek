@@ -55,7 +55,7 @@ export class Enemy {
     this.root = this.rig.root;
     this.pos = pos.clone(); this.home = pos.clone(); this.vel = new THREE.Vector3();
     this.yaw = opts.yaw ?? Math.random() * Math.PI * 2;
-    this.hp = T.hp * (opts.hpMul || 1); this.maxHp = this.hp;
+    this.hp = T.hp * (opts.hpMul || 1) * (game.diff?.enemyHp ?? 1); this.maxHp = this.hp;
     this.state = opts.dormant ? 'dormant' : 'patrol'; this.t = 0; this.cd = 0.5 + Math.random();
     this.patrolR = opts.patrol ?? 4; this.target = this.pos.clone(); this.wait = Math.random() * 2;
     this.alive = true; this.dead = false; this.deadT = 0; this.flash = 0; this.lostT = 0; this.group = opts.group || null;

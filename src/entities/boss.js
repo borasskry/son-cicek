@@ -15,7 +15,7 @@ export class Boss {
     this.anim = new RobotAnimator(this.rig);
     this.root = this.rig.root;
     this.home = pos.clone(); this.pos = pos.clone(); this.vel = new THREE.Vector3(); this.yaw = 0;
-    this.radius = 1.5; this.maxHp = 1500; this.hp = this.maxHp;
+    this.radius = 1.5; this.maxHp = Math.round(1500 * (game.diff?.bossHp ?? 1)); this.hp = this.maxHp;
     this.state = 'dormant'; this.t = 0; this.cd = 2; this.active = false; this.lastPhase = 1; this.dead = false; this.alive = true; this.flash = 0; this.deadT = 0;
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: blobShadowTexture(), transparent: true, depthWrite: false }));
     this.shadow.rotation.x = -Math.PI / 2; this.shadow.scale.setScalar(5);

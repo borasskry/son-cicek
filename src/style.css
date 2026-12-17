@@ -227,3 +227,7 @@ body.touch-ui #cine .skip .tc { display: inline-block; padding: 12px 18px; borde
 .cont-sub { display: block; font-size: 11px; letter-spacing: 0.18em; color: rgba(127,232,255,0.75); margin-top: 2px; text-transform: none; }
 #menu .menu-nav button { text-align: left; }
 body.touch-ui .hud-tr { right: 76px; }
+#menu .diff-btn b { font-weight: 700; color: #7fe8ff; }
+#menu .diff-btn[data-diff=kolay] b { color: #9dffb0; }
+#menu .diff-btn[data-diff=zor] b { color: #ff8a6a; }
+#menu .diff-btn .cont-sub { max-width: 340px; white-space: normal; letter-spacing: 0.08em; }

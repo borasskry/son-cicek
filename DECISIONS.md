@@ -81,3 +81,7 @@
 - Kalıcı kontrol noktası: işaret yakılınca save.run'a bölüm, kontrol noktası, puan, süre, toplanan çiçek ve etkisiz robot dizinleri (tanım listesindeki sıra) yazılır; "Devam Et" bölümü yükleyip bu durumu uygular, girişi atlar. Bölüm bitince, yeni oyun/başka bölüm/yeniden başlatmada silinir. Can en az 40 ile döner (düşük canla kayıt kilitlenmesin). Boss durumu kaydedilmez — final kontrol noktası boss arenasından önce.
 - Duraklatma menüsüne "Bölümü yeniden başlat"; ana menüde Devam Et altında bölüm ve kontrol noktası gösterilir.
 - Dokunmatik arayüz 'Otomatik' modda ilk gerçek touchstart'ta da açılır: pointer:coarse bildirmeyen hibrit cihazlar kapsanır, fare kullanıcısı hiç görmez.
+- Zorluk menüde ayrı ekran yerine tek "Zorluk: X" düğmesi (döngü): klavye/gamepad/dokunmatikte aynı çalışır, açıklama altında görünür.
+- Kolay'da ek kontrol noktaları elle yerleştirilmedi; mevcut işaretlerin ortasında, aynı yükseklikte yürünebilir zemin + buhar/arena uzaklığı kontrolüyle otomatik bulunuyor (5 bölümün hepsinde yer buldu).
+- Zor'da yalnız son kontrol noktası kalır (boss/arena öncesi korunur); kayıtlı koşu zorluğu run.diff'te saklanır, çünkü kontrol noktası dizinleri düzene bağlı.
+- Zorluk puanı çarpar (Kolay ×0.8, Zor ×1.3): rekor tablosu tek, zorluk riski ödüllendirilsin.
