@@ -65,6 +65,9 @@
           <label class="check"><input type="checkbox" data-set="invertY" /> Y eksenini ters çevir</label>
           <label class="check"><input type="checkbox" data-set="shake" /> Ekran sarsıntısı</label>
           <label class="check"><input type="checkbox" data-set="fps" /> FPS göster</label>
+          <label>Dokunmatik kontroller
+            <select data-set="touch"><option value="auto">Otomatik</option><option value="on">Açık</option><option value="off">Kapalı</option></select>
+          </label>
         </div>
         <button data-act="back">Geri</button>
       </div>
@@ -133,7 +136,7 @@
       <div id="cine">
         <div class="lb top"></div><div class="lb bot"></div>
         <div class="sub"></div>
-        <div class="skip">Atla: <kbd>Boşluk</kbd> / <kbd>Enter</kbd></div>
+        <div class="skip"><span class="kb">Atla: <kbd>Boşluk</kbd> / <kbd>Enter</kbd></span><span class="tc">Atla ›</span></div>
       </div>
       <div id="chapterCard"><div class="cc-num"></div><div class="cc-title"></div><div class="cc-place"></div></div>
 
@@ -181,14 +184,15 @@
 
     <div id="touch">
       <div class="stick"><div class="knob"></div></div>
+      <div class="look-hint">kamerayı çevirmek için sürükle</div>
       <div class="tbtns">
-        <button data-action="jump" class="tb big">⤒</button>
-        <button data-action="attack" class="tb big">✊</button>
-        <button data-action="shoot" class="tb">✦</button>
-        <button data-action="dash" class="tb">»</button>
-        <button data-action="interact" class="tb small">E</button>
-        <button data-action="pause" class="tb small">II</button>
+        <button data-action="jump" class="tb big" aria-label="Zıpla">⤒<i>ZIPLA</i></button>
+        <button data-action="attack" class="tb big" aria-label="Saldır">✊<i>VUR</i></button>
+        <button data-action="shoot" class="tb" aria-label="Atış">✦<i>ATIŞ</i></button>
+        <button data-action="dash" class="tb" aria-label="Atıl">»<i>ATIL</i></button>
+        <button data-action="interact" class="tb small" aria-label="Etkileşim">E</button>
       </div>
+      <button data-action="pause" class="tb small" aria-label="Duraklat">II</button>
     </div>
   </div>
   <script type="module" src="./src/main.js"></script>

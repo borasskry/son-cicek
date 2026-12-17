@@ -59,17 +59,23 @@ export class Input {
   _setupTouch() {
     const root = document.getElementById('touch');
     if (!root) return;
-    if (this.isTouch) root.classList.add('on');
+    this.touchRoot = root; this.touchMode = 'auto';
+    this._applyTouch();
+    // auto mode: a hybrid laptop / tablet that did not report a coarse pointer turns the overlay on
+    // at its first real touch, and a mouse/keyboard player is never bothered by it
+    addEventListener('touchstart', () => { if (!this.isTouch) { this.isTouch = true; this._applyTouch(); } }, { passive: true, capture: true });
     const stick = root.querySelector('.stick'), knob = root.querySelector('.knob');
+    const home = () => { stick.style.left = ''; stick.style.top = ''; };
     let stickId = null, sx = 0, sy = 0, lookId = null, lx = 0, ly = 0;
     const R = 55;
     root.addEventListener('touchstart', (e) => {
       for (const t of e.changedTouches) {
         const btn = t.target.closest?.('[data-action]');
-        if (btn) { this.touchBtn[btn.dataset.action] = true; btn.classList.add('down'); btn._tid = t.identifier; continue; }
+        if (btn) { this.touchBtn[btn.dataset.action] = true; btn.classList.add('down'); btn._tid = t.identifier; if (navigator.vibrate) try { navigator.vibrate(8); } catch (err) { /* not allowed */ } continue; }
         if (t.clientX < innerWidth * 0.45 && stickId === null) {
           stickId = t.identifier; sx = t.clientX; sy = t.clientY;
           stick.style.left = sx + 'px'; stick.style.top = sy + 'px'; stick.classList.add('show');
+          if (navigator.vibrate) try { navigator.vibrate(6); } catch (err) { /* not allowed */ }
         } else if (lookId === null) { lookId = t.identifier; lx = t.clientX; ly = t.clientY; }
       }
       this.lastDevice = 'touch'; e.preventDefault();
@@ -90,12 +96,22 @@ export class Input {
     }, { passive: false });
     const end = (e) => {
       for (const t of e.changedTouches) {
-        if (t.identifier === stickId) { stickId = null; this.touchMove.x = this.touchMove.y = 0; knob.style.transform = ''; stick.classList.remove('show'); }
+        if (t.identifier === stickId) { stickId = null; this.touchMove.x = this.touchMove.y = 0; knob.style.transform = ''; stick.classList.remove('show'); home(); }
         if (t.identifier === lookId) lookId = null;
         root.querySelectorAll('[data-action]').forEach((b) => { if (b._tid === t.identifier) { this.touchBtn[b.dataset.action] = false; b.classList.remove('down'); b._tid = null; } });
       }
     };
     root.addEventListener('touchend', end); root.addEventListener('touchcancel', end);
+  }
+
+  // 'auto' follows the device (coarse pointer or a first touch), 'on'/'off' are the player's choice
+  setTouchMode(m) { this.touchMode = m || 'auto'; this._applyTouch(); }
+  get touchOn() { return this.touchMode === 'on' || (this.touchMode === 'auto' && this.isTouch); }
+  _applyTouch() {
+    if (!this.touchRoot) return;
+    this.touchRoot.classList.toggle('on', this.touchOn);
+    document.body.classList.toggle('touch-ui', this.touchOn);
+    if (!this.touchOn) { this.touchBtn = {}; this.touchMove.x = this.touchMove.y = 0; }
   }
 
   update() {

@@ -27,7 +27,7 @@ import { damp } from '../core/math.js';
 
 const SETTINGS_KEY = 'soncicek.settings.v1', SAVE_KEY = 'soncicek.save.v1';
 const _EYE = new THREE.Vector3(), _EYE2 = new THREE.Vector3(), _EYED = new THREE.Vector3(), _SPARK = new THREE.Color(), _SPARK2 = new THREE.Color(), _DOWN = new THREE.Vector3(0, -0.6, 0);
-const DEFAULT_SETTINGS = { quality: 'high', master: 0.8, music: 0.55, sfx: 0.8, sens: 1, invertY: false, shake: true, fps: false };
+const DEFAULT_SETTINGS = { quality: 'high', master: 0.8, music: 0.55, sfx: 0.8, sens: 1, invertY: false, shake: true, fps: false, touch: 'auto' };
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 
 export class Game {
@@ -123,6 +123,7 @@ export class Game {
     const s = this.settings;
     this.audio.setVolumes({ master: s.master, music: s.music, sfx: s.sfx });
     this.input.sensitivity = s.sens; this.input.invertY = s.invertY;
+    this.input.setTouchMode?.(s.touch);
     this.camera.shakeEnabled = s.shake;
     if (!s.fps) this.ui.fps('');
     if (changed === 'quality') {
@@ -588,6 +589,7 @@ export class Game {
     let near = null, nd = 1.7;
     for (const it of this.interactables) { const d = it.pos.distanceTo(p.pos); if (d < nd) { nd = d; near = it; } }
     this.ui.prompt(near && this.state === 'play' ? near.prompt() : '');
+    this.ui.touchReady(!!(near && this.state === 'play'));
     if (near && this.state === 'play' && inp.pressed('interact')) near.interact();
     // checkpoints
     for (const c of this.checkpoints) if (!c.active && p.pos.z < c.z && !p.dead) {

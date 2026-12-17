@@ -16,6 +16,9 @@ export class UI {
     document.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); this.g.audio.play('uiOk'); this.action(b.dataset.act, b); }));
     document.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('mouseenter', () => this.g.audio.play('ui')));
     document.querySelectorAll('[data-set]').forEach((inp) => inp.addEventListener('input', () => this.applySetting(inp)));
+    // touch players have no Space/Enter: the skip label itself is a tap target
+    const skip = $('#cine .skip');
+    skip?.addEventListener('click', (e) => { e.stopPropagation(); if (this.g.state === 'cine') this.g.cutscene?.skip(); });
     this._scoreShown = 0;
   }
   show(name, on = true) { this.el[name].classList.toggle('show', on); }
@@ -139,6 +142,7 @@ export class UI {
     if (g.boss && !g.boss.dead && g.boss.active) { h.boss.classList.add('on'); h.bossFill.style.transform = `scaleX(${Math.max(0, g.boss.hp / g.boss.maxHp)})`; } else h.boss.classList.remove('on');
   }
   objective(t) { this.hud.objective.innerHTML = t; this.hud.objective.style.display = t ? '' : 'none'; }
+  touchReady(on) { if (on !== this._tr) { this._tr = on; document.querySelector('#touch [data-action=interact]')?.classList.toggle('ready', on); } }
   prompt(t) { if (t) this.hud.prompt.innerHTML = t; this.hud.prompt.classList.toggle('on', !!t); }
   toast(t, dur = 2.2) {
     const el = this.hud.toast; el.innerHTML = t; el.classList.add('on');
