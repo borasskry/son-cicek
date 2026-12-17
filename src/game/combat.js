@@ -63,6 +63,71 @@ export class Combat {
     }
     if (hits) { g.hitStop(atk.stop * (pl.overcharge > 0 ? 1.3 : 1)); g.camera.addShake(atk.zap ? 0.35 : 0.18); g.audio.play(atk.zap ? 'hitHeavy' : 'hit'); g.addCombo(hits); }
   }
+  // PAS-7 lands an air slam: blue shock ring that hurts robots only
+  playerSlam(pl, atk) {
+    const g = this.game, c = pl.pos.clone();
+    let hits = 0;
+    for (const e of this.targets()) {
+      const d = e.pos.clone().sub(c); d.y = 0; const l = d.length() - (e.radius || 0.5);
+      if (l > atk.range || Math.abs(e.pos.y - c.y) > 1.6) continue;
+      const dir = l > 0.01 ? d.normalize() : new THREE.Vector3(0, 0, 1);
+      e.damage(atk.dmg * (pl.overcharge > 0 ? 1.5 : 1), dir, atk.knock, { breaker: true, kind: 'slam' });
+      if (e.vel && !e.dead && e.T?.mass < 2.5) e.vel.y = 4;
+      hits++;
+    }
+    const col = new THREE.Color(0.25, 0.7, 1.8);
+    const mesh = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(0.9), transparent: true, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+    mesh.rotation.x = -Math.PI / 2; mesh.position.copy(c).setY(c.y + 0.08); g.scene.add(mesh);
+    this.waves.push({ mesh, t: 0, radius: atk.range + 0.6, dmg: 0, src: pl, pos: c.clone(), hit: true, friendly: true });
+    g.sparks.burst(c.clone().setY(c.y + 0.1), new THREE.Vector3(0, 1, 0), new THREE.Color(0.8, 1.3, 2.4), 30, 7, 2);
+    g.glow.burst(c.clone().setY(c.y + 0.2), col, 30, 4, 0.5, 0.15, -2);
+    g.audio.play('slam'); g.camera.addShake(0.45);
+    if (hits) { g.hitStop(atk.stop); g.audio.play('hitHeavy'); g.addCombo(hits); g.addScore(40 * hits, 'Ezme!', c.clone().setY(c.y + 1.4), '#9ad8ff'); }
+  }
+  // Volt + Rüzgâr: the dash leaves a lightning trail through robots
+  lightningStep(pl) {
+    const g = this.game;
+    for (const e of this.targets()) {
+      if (pl.dashHits?.has(e)) continue;
+      if (Math.hypot(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z) > 1.4 + (e.radius || 0.5) || Math.abs(e.pos.y - pl.pos.y) > 1.6) continue;
+      pl.dashHits?.add(e);
+      e.damage(20, pl.dashDir.clone(), 4, { breaker: true, kind: 'zap' });
+      this.arc(pl.pos.clone().setY(pl.pos.y + 0.7), e.chestPos(), new THREE.Color(0.6, 1.4, 3));
+      g.audio.play('zap'); g.addCombo(1);
+    }
+  }
+  // two flower powers at once combine into a synergy
+  synergy(pl) {
+    if (pl.overcharge > 0 && pl.shield > 0) return 'storm';
+    if (pl.overcharge > 0 && pl.wind > 0) return 'bolt';
+    if (pl.shield > 0 && pl.wind > 0) return 'gale';
+    return null;
+  }
+  synergyTick(pl, dt) {
+    const g = this.game, s = this.synergy(pl);
+    if (s !== this._syn) {
+      this._syn = s;
+      const msg = { storm: 'SİNERJİ: <b>FIRTINA KALKANI</b> — kalkan yakındaki robotları çarpar', bolt: 'SİNERJİ: <b>YILDIRIM ADIMI</b> — atılırken geçtiğin robotlar çarpılır', gale: 'SİNERJİ: <b>KASIRGA</b> — dokunduğun robotlar savrulur' }[s];
+      if (msg) { g.ui.toast(msg, 3.2); g.audio.play('synergy'); g.foundSynergy?.(s); }
+    }
+    if (s === 'storm') {
+      pl.synT -= dt;
+      if (pl.synT <= 0) {
+        pl.synT = 0.55;
+        const e = this.nearestEnemy(pl.pos, 4.2);
+        if (e) { e.damage(10, e.pos.clone().sub(pl.pos).setY(0).normalize(), 2, { kind: 'zap', breaker: false, orb: false }); this.arc(pl.pos.clone().setY(pl.pos.y + 0.8), e.chestPos(), new THREE.Color(0.8, 0.6, 3)); g.audio.play('zap'); }
+      }
+    } else if (s === 'gale') {
+      for (const e of this.targets()) {
+        if (!e.vel || e === g.boss) continue;
+        const dx = e.pos.x - pl.pos.x, dz = e.pos.z - pl.pos.z, d = Math.hypot(dx, dz);
+        if (d < 1.2 + (e.radius || 0.5) && d > 0.01 && !(e._galeT > g.time)) {
+          e._galeT = g.time + 0.8; e.damage(6, new THREE.Vector3(dx / d, 0, dz / d), 14, { kind: 'gale' }); e.vel.y = 5;
+          g.glow.burst(e.chestPos(), new THREE.Color(0.5, 1.5, 1.3), 14, 3, 0.4, 0.15, 0); g.audio.play('whooshBig', e.pos);
+        }
+      }
+    }
+  }
   makeOrb(pos, vel, owner, dmg, color, size = 1) {
     const mesh = new THREE.Mesh(orbGeo, new THREE.MeshBasicMaterial({ color: color.clone().multiplyScalar(3) }));
     mesh.scale.setScalar(size);
@@ -157,7 +222,7 @@ export class Combat {
       const w = this.waves[i]; w.t += dt;
       const k = w.t / 0.45; const r = w.radius * Math.min(1, k * 1.2);
       w.mesh.scale.setScalar(Math.max(0.01, r)); w.mesh.material.opacity = 1 - k;
-      if (!w.hit && !P.dead) {
+      if (!w.hit && !w.friendly && !P.dead) {
         const d = Math.hypot(P.pos.x - w.pos.x, P.pos.z - w.pos.z);
         if (d < r + 0.3 && d > r - 1.2 && P.pos.y - w.pos.y < 0.6) { w.hit = true; P.damage(w.dmg, w.pos); }
       }

@@ -69,3 +69,7 @@
 - Aynı anda en fazla 2 yakın dövüşçü saldırı hazırlığına girebilir; sırası gelmeyenler oyuncunun 3.8 m çevresinde döner — kalabalık dövüşler okunur kalıyor, haksız üçlü vuruşlar yok.
 - Çakallar yandan sarar ve gelen enerji küresinden %60 olasılıkla yana kaçar (2.2 sn bekleme); Hantal'ın ezmesinden önce yerde dolan kırmızı uyarı diski, Gözcü atıştan önce oyuncuya titreyen kırmızı nişan çizgisi çiziyor.
 - Yeni düşman Siper (Bölüm 3–4): önden gelen yumruk ve küreleri bloklar; elektrikli aparkat (ve havadan ezme) kalkanı 3.2 sn kırar, arkadan vuruş her zaman işler. Kalkan kola değil göğse bağlı (kol animasyonu kalkanı başın üstüne taşıyordu). İlk blokta bir kez ipucu gösterilir.
+- Rüzgâr Çiçeği (yeni tür): 12 sn hız ×1.35, yüksek zıplama ve havada bir ek zıplama — çatılar bölümünde isteğe bağlı yükseklere erişim; Volt ve Kalkan'ın yakınına konuldu ki sinerjiler doğal olarak denensin.
+- Güç sinerjileri ayrı bir durum değil, iki aktif güçten türetiliyor (Volt+Kalkan=Fırtına Kalkanı otomatik çarpma, Volt+Rüzgâr=Yıldırım Adımı atılma hasarı, Kalkan+Rüzgâr=Kasırga savurma): ek zamanlayıcı/kayıt yok, güçlerden biri bitince sinerji de biter.
+- Çiçek zinciri: 4.5 sn içinde art arda toplanan her çiçek +50×(n-1); sonuç ekranında en uzun zincir ≥3 ise ×60 bonus. Kök Çiçeği zinciri saymaz.
+- Havada saldırı = yere ezme (Siper kalkanını kırar, çevreye hasar), atılma sırasında/hemen sonrası saldırı = uzun atılma yumruğu; yeni tuş eklemeden mevcut iki tuşa bağlam kazandırıldı.

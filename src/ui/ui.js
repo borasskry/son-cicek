@@ -102,6 +102,9 @@ export class UI {
     let pw = '';
     if (p.overcharge > 0) pw += `<span style="color:#7fd8ff">VOLT ${Math.ceil(p.overcharge)}</span>`;
     if (p.shield > 0) pw += `<span style="color:#b9a0ff">KALKAN ${Math.ceil(p.shield)}</span>`;
+    if (p.wind > 0) pw += `<span style="color:#8affdf">RÜZGÂR ${Math.ceil(p.wind)}</span>`;
+    const syn = g.combat.synergy(p);
+    if (syn) pw += `<span class="syn">${{ storm: 'FIRTINA KALKANI', bolt: 'YILDIRIM ADIMI', gale: 'KASIRGA' }[syn]}</span>`;
     if (pw !== this._pw) { h.powers.innerHTML = pw; this._pw = pw; }
     if (g.boss && !g.boss.dead && g.boss.active) { h.boss.classList.add('on'); h.bossFill.style.transform = `scaleX(${Math.max(0, g.boss.hp / g.boss.maxHp)})`; } else h.boss.classList.remove('on');
   }

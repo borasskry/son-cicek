@@ -10,6 +10,10 @@ const ATTACKS = [
   { type: 'jab', side: -1, dur: 0.3, hitAt: 0.35, dmg: 14, range: 1.45, knock: 3.5, stop: 0.05 },
   { type: 'uppercut', side: 1, dur: 0.52, hitAt: 0.38, dmg: 26, range: 2.3, knock: 7, stop: 0.11, zap: true },
 ];
+// attack out of a dash: a long lunging straight punch
+const DASH_STRIKE = { type: 'jab', side: 1, dur: 0.34, hitAt: 0.3, dmg: 20, range: 1.9, knock: 7, stop: 0.08, dashStrike: true };
+// attack in the air: dive and hit the ground (breaks Siper guards, hits everything around)
+const AIR_SLAM = { type: 'slam', dmg: 28, range: 2.6, knock: 8, stop: 0.12, slam: true };
 
 export class Player {
   constructor(game) {
@@ -44,7 +48,8 @@ export class Player {
     this.onGround = true; this.coyote = 0; this.jumpBuf = 0; this.airDash = true;
     this.dashT = 0; this.dashCd = 0; this.dashDir = new THREE.Vector3();
     this.atk = null; this.atkT = 0; this.combo = 0; this.comboWindow = 0; this.queued = false;
-    this.invuln = 0; this.hurtT = 0; this.shield = 0; this.overcharge = 0; this.shootCd = 0;
+    this.invuln = 0; this.hurtT = 0; this.shield = 0; this.overcharge = 0; this.wind = 0; this.shootCd = 0;
+    this.sinceDash = 9; this.slamming = false; this.slamCd = 0; this.airJumps = 0; this.synT = 0; this.dashHits = null;
     this.dead = false; this.deadT = 0; this.kneel = false; this.safePos = this.pos.clone(); this.safeT = 0;
     this.stepT = 0; this.landT = 0; this.frozen = false;
   }
@@ -62,7 +67,8 @@ export class Player {
   update(dt, input, cam) {
     const g = this.game, col = g.level.col;
     this.invuln = Math.max(0, this.invuln - dt); this.hurtT = Math.max(0, this.hurtT - dt);
-    this.shield = Math.max(0, this.shield - dt); this.overcharge = Math.max(0, this.overcharge - dt);
+    this.shield = Math.max(0, this.shield - dt); this.overcharge = Math.max(0, this.overcharge - dt); this.wind = Math.max(0, this.wind - dt);
+    this.sinceDash += dt; this.slamCd = Math.max(0, this.slamCd - dt);
     this.shootCd = Math.max(0, this.shootCd - dt); this.dashCd = Math.max(0, this.dashCd - dt);
     this.comboWindow = Math.max(0, this.comboWindow - dt);
     if (!this.dead) this.energy = Math.min(this.maxEnergy, this.energy + dt * 9);
@@ -78,7 +84,11 @@ export class Player {
 
     // attack
     if (ctl && input.pressed('attack')) {
-      if (!this.atk) this.startAttack(this.comboWindow > 0 ? (this.combo + 1) % 3 : 0);
+      const above = this.pos.y - col.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.1, this.radius);
+      if (!this.onGround && above > 0.9 && !this.slamming && this.slamCd <= 0) this.startSlam();
+      else if (this.slamming) { /* already diving */ }
+      else if (!this.atk && (this.dashT > 0 || this.sinceDash < 0.18)) this.startAttack(-1);
+      else if (!this.atk) this.startAttack(this.comboWindow > 0 ? (this.combo + 1) % 3 : 0);
       else this.queued = true;
     }
     if (this.atk) {
@@ -105,7 +115,7 @@ export class Player {
     this.shootAnim = Math.max(0, (this.shootAnim || 0) - dt);
     // dash
     if (ctl && input.pressed('dash') && this.dashCd <= 0 && (this.onGround || this.airDash)) {
-      this.dashT = 0.2; this.dashCd = 0.65; this.invuln = Math.max(this.invuln, 0.25);
+      this.dashT = 0.2; this.dashCd = 0.65; this.invuln = Math.max(this.invuln, 0.25); this.dashHits = new Set();
       if (!this.onGround) this.airDash = false;
       this.dashDir.copy(wishLen > 0.1 ? wish : this.forward());
       this.yaw = Math.atan2(this.dashDir.x, this.dashDir.z);
@@ -113,9 +123,13 @@ export class Player {
       this.atk = null;
     }
     // horizontal velocity
-    const speed = 5.2;
-    if (this.dashT > 0) {
-      this.dashT -= dt;
+    const speed = 5.2 * (this.wind > 0 ? 1.35 : 1);
+    if (this.slamming) {
+      // diving: no steering, straight down fast
+      this.vel.x *= 0.85; this.vel.z *= 0.85; this.vel.y = Math.min(this.vel.y, -18);
+    } else if (this.dashT > 0) {
+      this.dashT -= dt; if (this.dashT <= 0) this.sinceDash = 0;
+      if (this.overcharge > 0 && this.wind > 0) g.combat.lightningStep(this);
       this.vel.x = this.dashDir.x * 17; this.vel.z = this.dashDir.z * 17; this.vel.y = Math.max(this.vel.y, 0);
       if (Math.random() < 0.9) g.glow.spawn(this.pos.x, this.pos.y + 0.6, this.pos.z, 0, 0.2, 0, new THREE.Color(0.4, 0.85, 1.6), 0.35, 0.35, 1);
     } else {
@@ -130,8 +144,14 @@ export class Player {
     // jump
     this.coyote = this.onGround ? 0.12 : this.coyote - dt;
     this.jumpBuf = ctl && input.pressed('jump') ? 0.13 : this.jumpBuf - dt;
+    const jumpV = this.wind > 0 ? 9.4 : 7.6;
     if (this.jumpBuf > 0 && this.coyote > 0) {
-      this.vel.y = 7.6; this.onGround = false; this.coyote = 0; this.jumpBuf = 0; g.audio.play('jump');
+      this.vel.y = jumpV; this.onGround = false; this.coyote = 0; this.jumpBuf = 0; g.audio.play('jump');
+      this.airJumps = this.wind > 0 ? 1 : 0;
+    } else if (ctl && this.jumpBuf > 0.12 && !this.onGround && this.airJumps > 0 && !this.slamming) {
+      // wind flower: one extra jump in the air
+      this.airJumps--; this.vel.y = jumpV * 0.9; this.jumpBuf = 0; g.audio.play('jump');
+      g.glow.burst(this.pos.clone().setY(this.pos.y + 0.2), new THREE.Color(0.6, 1.6, 1.3), 18, 2.5, 0.4, 0.12, -1);
     }
     if (!(input.held.jump) && this.vel.y > 2.5) this.vel.y -= 30 * dt; // variable jump height
     // gravity
@@ -145,6 +165,7 @@ export class Player {
     const wasGround = this.onGround;
     if (this.pos.y <= ground && this.vel.y <= 0) {
       this.pos.y = ground; this.vel.y = 0; this.onGround = true; this.airDash = true;
+      if (this.slamming) { this.slamming = false; this.slamCd = 0.5; g.combat.playerSlam(this, AIR_SLAM); }
       if (!wasGround) { g.audio.play('land'); g.glow.burst(new THREE.Vector3(this.pos.x, ground + 0.05, this.pos.z), new THREE.Color(0.3, 0.45, 0.7), 8, 1.5, 0.4, 0.08, -2); }
     } else if (wasGround && this.vel.y <= 0 && this.pos.y - ground < 0.3) { this.pos.y = ground; this.vel.y = 0; this.onGround = true; }
     else this.onGround = false;
@@ -170,6 +191,8 @@ export class Player {
       const h = this.rig.parts.armL.hand, w = new THREE.Vector3(); h.getWorldPosition(w);
       g.sparks.burst(w, new THREE.Vector3(0, 1, 0), new THREE.Color(0.4, 0.8, 2), 1, 3, 1.5);
     }
+    if (this.wind > 0 && Math.random() < 0.35 && this.onGround && hs > 1) g.glow.spawn(this.pos.x, this.pos.y + 0.15, this.pos.z, -this.vel.x * 0.1, 0.4, -this.vel.z * 0.1, new THREE.Color(0.5, 1.5, 1.2), 0.5, 0.12, 1, 0);
+    if (!this.dead) g.combat.synergyTick(this, dt);
     // flicker when invulnerable after hit
     this.rig.parts.body.visible = !(this.invuln > 0 && this.hurtT > 0 && Math.floor(g.time * 30) % 2 === 0);
     // back battery = health gauge
@@ -186,18 +209,24 @@ export class Player {
     lookYaw = clamp(lookYaw, -0.8, 0.8) * (hs < 0.5 ? 0.6 : 0.2);
     this.anim.update(dt, {
       speed: this.dashT > 0 ? 6 : hs, onGround: this.onGround, dash: this.dashT > 0,
-      attack: this.atk ? this.atkT / this.atk.dur : (this.shootAnim > 0 ? 0.3 : 0), attackType: this.atk ? this.atk.type : 'shoot', attackSide: this.atk ? this.atk.side : -1,
+      attack: this.slamming ? 0.2 : this.atk ? this.atkT / this.atk.dur : (this.shootAnim > 0 ? 0.3 : 0), attackType: this.slamming ? 'slam' : this.atk ? this.atk.type : 'shoot', attackSide: this.atk ? this.atk.side : -1,
       hurt: this.hurtT > 0, dead: this.dead, kneel: this.kneel, lookYaw: this.kneel ? 0.32 : lookYaw, lookPitch: this.kneel ? 0.16 : cam.pitch * -0.3, tilt: this.kneel ? 0.14 : 0,
     });
   }
+  startSlam() {
+    this.slamming = true; this.atk = null; this.queued = false;
+    this.vel.y = Math.min(this.vel.y, 2); // a tiny hang before the dive
+    this.game.audio.play('whooshBig');
+  }
   startAttack(step) {
-    const a = ATTACKS[step];
+    const a = step < 0 ? DASH_STRIKE : ATTACKS[step];
     this.atk = { ...a, step, t: 0, hit: false };
     this.atkT = 0; this.queued = false;
     const tgt = this.game.combat.nearestEnemy(this.pos, 3.2);
     if (tgt) { const d = tgt.pos.clone().sub(this.pos); this.yaw = Math.atan2(d.x, d.z); }
-    this.atk.lunge = this.forward().multiplyScalar(step === 2 ? 0.25 : 0.15);
-    this.game.audio.play(step === 2 ? 'whooshBig' : 'whoosh');
+    this.atk.lunge = this.forward().multiplyScalar(step < 0 ? 0.55 : step === 2 ? 0.25 : 0.15);
+    if (step < 0) { this.atk.step = 0; this.sinceDash = 9; }
+    this.game.audio.play(step === 2 || step < 0 ? 'whooshBig' : 'whoosh');
   }
   damage(n, from) {
     if (this.dead || this.invuln > 0) return false;

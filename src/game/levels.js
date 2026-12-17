@@ -41,7 +41,7 @@ export const LEVELS = [
     bridges: [-18, -47, -77, -106, -133],
     flowers: [
       F('isik', 4, -6), F('isik', -4, -12), F('isik', 3.5, -26), F('sifa', -7.6, -30, 0.15), F('isik', -4, -40),
-      F('yildiz', 0, -47, 0.05), F('isik', 4.5, -58), F('volt', -3.5, -64), F('isik', 3, -72), F('isik', -4.5, -86),
+      F('yildiz', 0, -47, 0.05), F('isik', 4.5, -58), F('volt', -3.5, -64), F('ruzgar', 3, -72), F('isik', -4.5, -86),
       F('kalkan', 4, -92), F('isik', -3, -98), F('yildiz', 7.6, -115, 0.15), F('isik', -4, -122), F('sifa', 4, -128),
       F('kok', 0, -146),
     ],
@@ -76,7 +76,7 @@ export const LEVELS = [
     ],
     flowers: [
       F('isik', 0, -8), F('isik', -3.6, -20, 2.6), F('isik', 4, -28), F('sifa', -7.6, -40, 0.15), F('yildiz', 3.6, -52, 5.2),
-      F('isik', -2, -60), F('volt', 0, -72), F('isik', 4, -82), F('isik', -3.6, -96, 5.2), F('kalkan', 3, -104),
+      F('isik', -2, -60), F('volt', 0, -72), F('ruzgar', 4, -82), F('isik', -3.6, -96, 5.2), F('kalkan', 3, -104),
       F('isik', -4, -112), F('isik', 0, -122), F('sifa', 7.6, -130, 0.15), F('yildiz', -7.6, -142, 0.15), F('isik', 3, -146),
       F('kok', 0, -156),
     ],
@@ -104,8 +104,8 @@ export const LEVELS = [
     start: { x: 0, z: 9 },
     roofs: [[0, 14, 22, 14], [1.5, -10.6, 18, 12], [-1, -31.6, 20, 13], [2, -54.4, 16, 11], [0, -73.8, 22, 14], [-2, -98.4, 18, 12], [0, -120.6, 16, 12], [0, -139.6, 28, 16]],
     flowers: [
-      F('isik', 0, 0), F('isik', 4, -14), F('isik', -1, -22), F('yildiz', 0, -9.3, 0), F('sifa', -4, -40), F('isik', 3, -46),
-      F('volt', 2, -60), F('isik', -3, -78), F('isik', 4, -88), F('kalkan', -2, -104), F('isik', -5, -112),
+      F('isik', 0, 0), F('isik', 4, -14), F('ruzgar', -1, -22), F('yildiz', 0, -9.3, 0), F('sifa', -4, -40), F('isik', 3, -46),
+      F('volt', 2, -60), F('isik', -3, -78), F('isik', 4, -88), F('kalkan', -2, -104), F('ruzgar', -5, -112),
       F('yildiz', 0, -118.5, 0), F('isik', 3, -128), F('sifa', -4, -146), F('isik', 4, -152),
       F('kok', 0, -162),
     ],
@@ -130,7 +130,7 @@ export const LEVELS = [
     start: { x: 0, z: 8 }, center: { x: 0, z: -48 }, radius: 24,
     flowers: [
       F('isik', 0, -4), F('sifa', -3, -12), F('isik', 3, -16),
-      F('sifa', -16, -48), F('volt', 16, -48), F('kalkan', 0, -68), F('yildiz', -12, -62), F('isik', 12, -34),
+      F('sifa', -16, -48), F('volt', 16, -48), F('kalkan', 0, -68), F('yildiz', -12, -62), F('isik', 12, -34), F('ruzgar', -12, -34),
     ],
     enemies: [E('cakal', -2, -10), E('cakal', 2, -14)],
     notes: [{ id: 'n5_1', x: 4.6, z: -6, title: 'Meydan tabelası', text: 'KALP AĞACI — Neonkent’in nefesi.\nBu ağaç şehrin havasını temizler, kökleriyle enerji üretir.\n\nAltına biri sprey boyayla eklemiş: “Ve bir gün, bizi affeder.”' }],

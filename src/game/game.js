@@ -169,7 +169,7 @@ export class Game {
     this.camera.yaw = 0; this.camera.pitch = 0.25; this.camera.snap(this.player.pos, 0);
     this.spawnEntities();
     this.score = 0; this.combo = 0; this.comboT = 0; this.maxCombo = 0; this.kills = 0; this.deaths = 0; this.damageTaken = 0; this.levelTime = 0;
-    this.flowersGot = 0; this.flowersTotal = this.flowers.length; this.loreFound = 0;
+    this.flowersGot = 0; this.flowersTotal = this.flowers.length; this.loreFound = 0; this.chain = 0; this.maxChain = 0; this.lastFlowerT = -99;
     this.cp = { pos: sp.player.pos.clone(), yaw: Math.PI };
     this.decor = []; this.treeTween = null; this.weather = null; this.lightT = 5; this.flashK = 0; this.weatherHemi = 1;
     if (def.boss) {
@@ -346,7 +346,7 @@ export class Game {
   levelComplete() {
     this.state = 'cine';
     // power-ups end with the level: the shield bubble otherwise framed the outro and the results screen
-    const P = this.player; P.shield = 0; P.overcharge = 0; P.shieldMesh.visible = false;
+    const P = this.player; P.shield = 0; P.overcharge = 0; P.wind = 0; P.shieldMesh.visible = false;
     if (this.boss && this.boss.dead) this.boss.vanish();
     const outro = STORY[this.def.outro];
     const finish = () => this.showResults();
@@ -360,7 +360,8 @@ export class Game {
     const flowerBonus = this.flowersGot >= this.flowersTotal ? 1500 : 0;
     const noDeath = this.deaths === 0 ? 1000 : 0;
     const comboBonus = this.maxCombo * 20;
-    const total = this.score + timeBonus + flowerBonus + noDeath + comboBonus;
+    const chainBonus = this.maxChain >= 3 ? this.maxChain * 60 : 0;
+    const total = this.score + timeBonus + flowerBonus + noDeath + comboBonus + chainBonus;
     const prev = this.save.best[d.id] || 0;
     const rec = total > prev;
     if (rec) this.save.best[d.id] = total;
@@ -370,7 +371,7 @@ export class Game {
     const mm = Math.floor(t / 60), ss = Math.floor(t % 60);
     this.ui.showResults({
       kicker: d.boss ? 'NEONKENT YENİDEN NEFES ALIYOR' : d.name.toUpperCase() + ' TAMAMLANDI', title: d.title,
-      rows: [['Puan', this.score.toLocaleString('tr-TR')], ['Çiçekler', `${this.flowersGot}/${this.flowersTotal}` + (flowerBonus ? ' (+1.500)' : '')], ['Etkisiz robotlar', this.kills], ['En uzun kombo', `${this.maxCombo} (+${comboBonus})`],
+      rows: [['Puan', this.score.toLocaleString('tr-TR')], ['Çiçekler', `${this.flowersGot}/${this.flowersTotal}` + (flowerBonus ? ' (+1.500)' : '')], ['Etkisiz robotlar', this.kills], ['En uzun kombo', `${this.maxCombo} (+${comboBonus})`], ['En uzun çiçek zinciri', `${this.maxChain}` + (chainBonus ? ` (+${chainBonus})` : '')],
         ['Süre', `${mm}:${String(ss).padStart(2, '0')} (+${timeBonus})`], ['Devre dışı kalma', this.deaths + (noDeath ? ' (+1.000)' : '')], ['Bulunan kayıtlar', this.loreFound]],
       total, best: rec ? '★ Yeni rekor!' : `En iyi: ${prev.toLocaleString('tr-TR')}`, hasNext: this.levelIdx + 1 < this.levels.length, final: !!d.boss,
     });
@@ -592,6 +593,18 @@ export class Game {
     if (T.heal) { p.hp = Math.min(p.maxHp, p.hp + T.heal); this.ui.toast('Gövde onarıldı +' + T.heal); }
     if (T.power === 'overcharge') { p.overcharge = 12; p.energy = p.maxEnergy; this.ui.toast('VOLT! 12 sn sınırsız enerji'); }
     if (T.power === 'shield') { p.shield = 10; this.ui.toast('KALKAN! 10 sn koruma'); }
+    if (T.power === 'wind') { p.wind = 12; this.ui.toast('RÜZGÂR! 12 sn hız ve havada <b>ikinci zıplama</b>'); }
+    // flower chain: pick flowers in quick succession for a growing bonus
+    if (!T.goal) {
+      this.chain = this.time - (this.lastFlowerT ?? -99) < 4.5 ? this.chain + 1 : 1; this.lastFlowerT = this.time;
+      this.maxChain = Math.max(this.maxChain, this.chain);
+      if (this.chain >= 2) {
+        const b = this.addScore(50 * (this.chain - 1), 'ZİNCİR x' + this.chain, pos.clone().setY(pos.y + 0.5), '#ffe08a');
+        this.audio.play('chain', null, Math.min(12, this.chain * 2));
+        if (this.chain === 3 || this.chain === 5 || this.chain === 8) this.ui.toast(`ÇİÇEK ZİNCİRİ x${this.chain}!`, 1.4);
+        void b;
+      }
+    }
     p.energy = Math.min(p.maxEnergy, p.energy + 15);
     if (T.goal) { this.ui.prompt(''); this.after(0.6, () => this.levelComplete()); this.state = 'cine'; this.player.frozen = true; }
   }
