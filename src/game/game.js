@@ -29,6 +29,7 @@ import { getDiff, checkpointLayout, DIFF_ORDER } from './difficulty.js';
 import { Achievements, ACHIEVEMENTS } from './achievements.js';
 import { SpeedRun, fmtTime } from '../modes/speedrun.js';
 import { ArenaMode } from '../modes/arena.js';
+import { Parkour } from '../world/parkour.js';
 
 const SETTINGS_KEY = 'soncicek.settings.v1', SAVE_KEY = 'soncicek.save.v1';
 const _EYE = new THREE.Vector3(), _EYE2 = new THREE.Vector3(), _EYED = new THREE.Vector3(), _SPARK = new THREE.Color(), _SPARK2 = new THREE.Color(), _DOWN = new THREE.Vector3(0, -0.6, 0);
@@ -160,6 +161,7 @@ export class Game {
   // ---------------- level management ----------------
   clearLevel() {
     this.secret?.dispose(); this.secret = null;
+    this.parkour?.dispose(); this.parkour = null;
     for (const e of this.enemies) e.dispose(); for (const f of this.flowers) f.dispose();
     for (const i of this.interactables) i.dispose(); for (const c of this.checkpoints) c.dispose();
     this.boss?.dispose?.(); this.boss = null;
@@ -217,6 +219,7 @@ export class Game {
     for (const h of sp.holos) this.interactables.push(new HoloProjector(this, h));
     const cps = checkpointLayout(sp.checkpoints, this.diff.cp, { startZ: sp.player.pos.z, col: this.level.col, hazards: this.level.hazards, arena: this.def.arena });
     for (const c of cps) this.checkpoints.push(new Checkpoint(this, c));
+    if (this.def.parkour) this.parkour = new Parkour(this, this.def.parkour);
     if (this.def.secret) { this.secret = new SecretArea(this, this.def.secret); this.secret.spawnFlower(); }
     if (this.def.wreck) {
       const mats = robotMaterials({ seed: 92, rust: 0.95, base: [0.3, 0.31, 0.3], eyeColor: '#7dff3a', glowColor: '#7dff3a', panels: 6, damage: 1 });
@@ -614,6 +617,7 @@ export class Game {
     for (const i of this.interactables) i.update(dt);
     for (const c of this.checkpoints) c.update(dt);
     this.secret?.update(dt);
+    this.parkour?.update(dt);
     if (this.kokCage) this.kokCage.rotation.y += dt;
     for (const f of this.decor || []) f.update(dt);
     this.updateWeather(dt);

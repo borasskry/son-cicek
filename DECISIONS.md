@@ -100,3 +100,5 @@
 - Arena için yeni harita yerine Final meydanı (boss/hikâye/toplanabilir çıkarılmış kopya) kullanıldı: geniş, düz, kapalı alan hazır ve testli; grafik turu meydanı güzelleştirdikçe arena da güzelleşir, yeni sahne kodu gerekmez.
 - Dalga arası çiçek seçimi menü paneli değil dünyada üç çiçek: oyun durmuyor, dokunmatik/gamepad/klavyede ek arayüz gerektirmiyor, mevcut çiçek etkileri aynen çalışıyor.
 - Arena tek canlı: kontrol noktası olmayan modda yeniden doğmak rekoru anlamsızlaştırırdı; zorluk seçimi can/hasar dengesini zaten ayarlıyor.
+- Bot sıkışması yol bulma (navmesh/A*) yerine "ilerleme yoksa geri çekil + yana dolan" kuralıyla çözüldü: sorun tek tip (dar cep), test aracı için yeterli ve oyun koduna dokunmuyor.
+- Parkur çiçeği bonus (extra) yapıldı: bölüm çiçek toplamı ve "Bahçıvan" başarımı değişmesin, eski kayıtların "tüm çiçekler" durumu bozulmasın.

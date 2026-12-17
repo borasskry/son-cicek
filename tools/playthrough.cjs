@@ -18,7 +18,7 @@ const diff = process.argv[4] || 'normal';
       start(lv, diff) {
         g.save.difficulty = diff; g.startLevel(lv, {});
         if (!g._pauseWrapped) { const op = g.pause.bind(g); g._pauseWrapped = true; g.pause = () => { __bot.log.push('pause() ' + new Error().stack.split('\n').slice(2, 4).map((l) => l.trim().split(' ')[1]).join('<-')); op(); }; }
-        this.t = 0; this.best = 1e9; this.bestT = 0; this.unstick = 0; this.side = 1; this.atkT = 0; this.log = []; this.lastState = ''; this.read = new Set();
+        this.t = 0; this.best = 1e9; this.bestT = 0; this.unstick = 0; this.detour = 0; this.dF = null; this.side = 1; this.atkT = 0; this.log = []; this.lastState = ''; this.read = new Set();
       },
       dirTo(x, z) { const P = g.player; const dx = x - P.pos.x, dz = z - P.pos.z, l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l, l]; },
       press(k) { g.input.keys[k] = true; },
@@ -82,6 +82,28 @@ const diff = process.argv[4] || 'normal';
             this.atkT -= dt; if (this.atkT <= 0) { this.press('attack'); this.atkT = 0.22; }
             dx *= 0.15; dz *= 0.15;
           } else if (mode === 'boss' && dist > 9 && P.energy > 30 && Math.random() < 0.05) this.press('shoot');
+          // a Gözcü keeps its distance: shoot energy orbs at it while closing in
+          else if (mode === 'fight' && foe.T?.ranged && dist < 14 && P.energy > 20 && Math.random() < 0.06) { P.yaw = Math.atan2(dx, dz); this.press('shoot'); }
+          // approaching a foe without getting closer (pocketed behind a crate/container, ranged Gözcü out of
+          // reach): back off, then go round on one side; flip sides on each retry, give up after 4 tries
+          if (mode === 'fight' && !evading && dist >= reach && this.detour <= 0) {
+            if (foe !== this.dF) { this.dF = foe; this.dBest = dist; this.dT = this.t; this.dTries = 0; }
+            if (dist < this.dBest - 0.4) { this.dBest = dist; this.dT = this.t; }
+            if (this.t - this.dT > 1.5) {
+              this.detour = 1.6; this.dTries++; this.side = -this.side; this.dT = this.t; this.dBest = dist;
+              this.log.push(`${this.t.toFixed(0)}s detour #${this.dTries} round ${foe.type} at ${P.pos.x.toFixed(1)},${P.pos.z.toFixed(1)}`);
+              if (this.dTries > 4) { foe._botIgnore = true; this.dF = null; this.detour = 0; this.log.push(`${this.t.toFixed(0)}s gave up on ${foe.type}`); }
+            }
+          }
+          if (dist < reach) this.detour = 0; // made it round: fight
+          if (this.detour > 0 && mode === 'fight' && !evading) {
+            this.detour -= dt;
+            const px = -dz * this.side, pz = dx * this.side, back = this.detour > 1.0;
+            const mx = back ? -dx * 0.8 + px * 0.4 : px + dx * 0.35, mz = back ? -dz * 0.8 + pz * 0.4 : pz + dz * 0.35, ml = Math.hypot(mx, mz) || 1;
+            dx = mx / ml; dz = mz / ml;
+            if (!back && P.onGround && Math.random() < 0.04) this.press('jump');
+            this.dT = this.t;
+          } else if (mode !== 'fight') this.detour = 0;
           // stuck detection on the route
           const prog = mode === 'route' ? P.pos.z : this.best;
           if (prog < this.best - 0.4) { this.best = prog; this.bestT = this.t; }
@@ -114,7 +136,8 @@ const diff = process.argv[4] || 'normal';
       if (st.state === 'results' || st.t > 1200) break;
     }
     const log = await p.evaluate(() => __bot.log.slice(-14));
-    console.log(`L${lv + 1} ${st.state === 'results' ? 'DONE' : 'NOT DONE'} ${JSON.stringify(st)} wall ${((Date.now() - wall) / 1000).toFixed(0)}s`);
+    const counts = await p.evaluate(() => ({ detours: __bot.log.filter((l) => / detour /.test(l)).length, gaveUp: __bot.log.filter((l) => /gave up/.test(l)).length, longFights: __bot.log.filter((l) => /LONG FIGHT/.test(l)).length }));
+    console.log(`L${lv + 1} ${st.state === 'results' ? 'DONE' : 'NOT DONE'} ${JSON.stringify(st)} wall ${((Date.now() - wall) / 1000).toFixed(0)}s ${JSON.stringify(counts)}`);
     console.log('   ' + log.join(' | '));
   }
   console.log('errors', errs.length ? [...new Set(errs)].slice(0, 10) : 'none');

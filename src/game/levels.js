@@ -7,6 +7,13 @@ export const LEVELS = [
   {
     id: 1, name: 'Bölüm 1', title: 'Çatlaktaki Işık', place: 'Neon Çarşı', theme: 'market', layout: 'street', seed: 11, length: 150,
     secret: { kind: 'alley', z: -73.8, s: 1 },
+    // optional parkour on the left sidewalk: crate steps, scaffold planks over gaps, a top platform with a bonus flower
+    parkour: { reward: ['yildiz', -7.4, 3.05, -116.8], light: [-7.4, 4.3, -116.6], boxes: [
+      [-7.4, 0.15, -106, 1.1, 0.8, 1.1, 'crate'], [-7.4, 0.15, -107.2, 1.1, 1.6, 1.1, 'crate'],
+      [-7.4, 2.25, -109.4, 1.2, 0.15, 1.6, 'metal'], [-7.4, 2.25, -111.9, 1.0, 0.15, 1.2, 'plank'], [-7.4, 2.25, -114.2, 1.0, 0.15, 1.2, 'plank'],
+      [-7.4, 2.9, -116.6, 1.6, 0.15, 2.0, 'metal'],
+      [-7.4, 0.15, -109.4, 0.12, 2.1, 0.12, 'deco'], [-7.4, 0.15, -111.9, 0.12, 2.1, 0.12, 'deco'], [-7.4, 0.15, -114.2, 0.12, 2.1, 0.12, 'deco'],
+      [-6.75, 0.15, -116.6, 0.12, 2.75, 0.12, 'deco'], [-8.05, 0.15, -116.6, 0.12, 2.75, 0.12, 'deco']] },
     music: { root: 57 }, rain: 1,
     start: { x: 0, z: 6 },
     heroCrack: { x: 0.6, z: -2.5 },
@@ -22,6 +29,8 @@ export const LEVELS = [
       E('cakal', 3, -74), E('cakal', -3, -78),
       E('gozcu', 0, -98, { patrol: 2 }),
       E('hantal', 3, -124), E('cakal', -3, -128), E('gozcu', -2, -138),
+      // added later: kept at the end so saved checkpoint runs (dead enemies by index) stay valid
+      E('cakal', -4.5, -111, { patrol: 2 }), // guards the parkour route
     ],
     notes: [
       { id: 'n1_1', x: -7.6, z: -12, title: 'Islak bir el ilanı', text: '“NEONKENT TAHLİYE DUYURUSU — Gri Çürüme salgını nedeniyle tüm sakinlerin 72 saat içinde yüksek kuleler bölgesine geçmesi zorunludur. Robot personel şehirde kalacaktır. Robotlar tahliye kapsamında DEĞİLDİR.”\n\nKöşesine biri kalemle küçük bir çiçek çizmiş.' },
@@ -53,6 +62,8 @@ export const LEVELS = [
       E('hantal', 0, -47, { patrol: 1 }), E('cakal', -4, -56), E('cakal', 4, -60),
       E('gozcu', -4.5, -84), E('gozcu', 4.5, -90), E('hantal', 4, -100),
       E('cakal', -4, -138), E('cakal', 4, -140), E('hantal', 0, -144), E('gozcu', -4.5, -142),
+      // added later: kept at the end so saved checkpoint runs (dead enemies by index) stay valid
+      E('cakal', -4, -69, { patrol: 2 }), E('cakal', 4.5, -75), // ambush around the Rüzgâr flower
     ],
     notes: [
       { id: 'n2_1', x: 7.6, z: -36, title: 'Balıkçı Rıza’nın defteri', text: 'Pompalar durunca su bir gecede dizlere çıktı. Kanaldaki ışıklar hâlâ yanıyor, ama balık yok artık.\n\nDün gece bir robot gördüm, gözleri mavi. Diğerleri gibi yeşil değil. Bana el salladı. Yemin ederim, el salladı.' },
