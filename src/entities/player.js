@@ -1,6 +1,7 @@
 // PAS-7: the player robot — movement, combat, health.
 import * as THREE from 'three';
-import { buildRobot, RobotAnimator, robotMaterials } from './robotModel.js';
+import { robotMaterials } from './robotModel.js';
+import { createRig } from './glbRig.js';
 export const PLAYER_LOOK = { seed: 3, rust: 0.44, base: [0.56, 0.57, 0.58], rustCol: [0.46, 0.21, 0.08], damage: 0.25, eyeBoost: 4.2, haloOpacity: 0.6, haloScale: 3.8 };
 import { blobShadowTexture } from '../gfx/textures.js';
 import { dampAngle, clamp } from '../core/math.js';
@@ -19,8 +20,8 @@ export class Player {
   constructor(game) {
     this.game = game;
     this.mats = robotMaterials(PLAYER_LOOK);
-    this.rig = buildRobot({ mats: this.mats, scale: 1, haloScale: PLAYER_LOOK.haloScale });
-    this.anim = new RobotAnimator(this.rig);
+    // GLB from models.js when configured and loaded, else the procedural PAS-7
+    ({ rig: this.rig, anim: this.anim, glb: this.glb } = createRig('pas7', { mats: this.mats, scale: 1, haloScale: PLAYER_LOOK.haloScale }));
     this.root = this.rig.root;
     this.radius = 0.32; this.height = 1.2;
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.yaw = Math.PI;

@@ -10,7 +10,7 @@ const diff = process.argv[4] || 'normal';
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 640, height: 360 } });
   const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-  await p.goto(url + '?q=low', { waitUntil: 'load' });
+  await p.goto(url + (url.includes('?') ? '&' : '?') + 'q=low', { waitUntil: 'load' }); // url may carry its own params (e.g. ?pas7=…)
   await p.waitForFunction(() => window.game && window.game.state === 'menu', null, { timeout: 90000 });
   await p.evaluate(() => {
     const g = game, T = g._THREE;

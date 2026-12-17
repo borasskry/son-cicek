@@ -1,7 +1,8 @@
 // KOLOS — MERKEZ's body. Three-phase boss wrapped around the Heart Tree.
 import * as THREE from 'three';
 import { disposeTree } from '../core/dispose.js';
-import { buildRobot, RobotAnimator, robotMaterials } from './robotModel.js';
+import { robotMaterials } from './robotModel.js';
+import { createRig } from './glbRig.js';
 import { blobShadowTexture } from '../gfx/textures.js';
 import { dampAngle, angleDiff } from '../core/math.js';
 import { Enemy } from './enemy.js';
@@ -11,8 +12,7 @@ export class Boss {
     this.game = game; this.center = center.clone();
     this.T = { name: 'KOLOS', points: 5000, height: 4.6 };
     this.mats = robotMaterials({ seed: 91, rust: 0.82, base: [0.35, 0.37, 0.36], eyeColor: '#7dff3a', glowColor: '#7dff3a', eyeBoost: 4, panels: 6, damage: 0.9 });
-    this.rig = buildRobot({ mats: this.mats, scale: 3.1, chestW: 0.7, chestH: 0.5, chestD: 0.45, headR: 0.2, eyes: 1, eyeR: 0.11, shoulderPads: true, spikes: true, virus: true, armLen: 0.3, foreR: 0.11, armR: 0.065, legLen: 0.26, ears: false, antenna: false, claws: true });
-    this.anim = new RobotAnimator(this.rig);
+    ({ rig: this.rig, anim: this.anim, glb: this.glb } = createRig('kolos', { mats: this.mats, scale: 3.1, chestW: 0.7, chestH: 0.5, chestD: 0.45, headR: 0.2, eyes: 1, eyeR: 0.11, shoulderPads: true, spikes: true, virus: true, armLen: 0.3, foreR: 0.11, armR: 0.065, legLen: 0.26, ears: false, antenna: false, claws: true }));
     this.root = this.rig.root;
     this.home = pos.clone(); this.pos = pos.clone(); this.vel = new THREE.Vector3(); this.yaw = 0;
     this.radius = 1.5; this.maxHp = Math.round(1500 * (game.diff?.bossHp ?? 1)); this.hp = this.maxHp;

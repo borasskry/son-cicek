@@ -1,7 +1,8 @@
 // Infected zombie robots with a small state machine AI.
 import * as THREE from 'three';
 import { disposeTree } from '../core/dispose.js';
-import { buildRobot, RobotAnimator, robotMaterials } from './robotModel.js';
+import { robotMaterials } from './robotModel.js';
+import { createRig } from './glbRig.js';
 import { blobShadowTexture, makeCanvas, toTexture } from '../gfx/textures.js';
 import { dampAngle, angleDiff } from '../core/math.js';
 
@@ -50,8 +51,8 @@ export class Enemy {
     this.game = game; this.type = type; this.T = ENEMY_TYPES[type];
     const T = this.T;
     this.mats = robotMaterials({ damage: 0.75, ...T.model });
-    this.rig = buildRobot({ haloScale: 3.2, ...T.model, mats: this.mats, scale: T.scale }); // smaller eye glow: a full-size halo hid the whole head
-    this.anim = new RobotAnimator(this.rig);
+    // smaller eye glow: a full-size halo hid the whole head
+    ({ rig: this.rig, anim: this.anim, glb: this.glb } = createRig(type, { haloScale: 3.2, ...T.model, mats: this.mats, scale: T.scale }));
     this.root = this.rig.root;
     this.pos = pos.clone(); this.home = pos.clone(); this.vel = new THREE.Vector3();
     this.yaw = opts.yaw ?? Math.random() * Math.PI * 2;

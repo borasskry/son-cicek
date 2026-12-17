@@ -56,8 +56,11 @@ Sonra ayrı bir terminalde (Playwright + headless Chromium):
 | `node tools/difftest.cjs` · `achtest` · `combotest` · `aitest` · `savetest` | Zorluk, başarımlar, çiçek güçleri/kombo, düşman YZ, kontrol noktası kaydı |
 | `node tools/touchtest.cjs` · `padnavtest` | Dokunmatik kontroller, gamepad ile menü/ayarlar |
 | `node tools/audiotest.cjs` | Tüm ses efektleri, müzik modları, boss fazları, kırpılma yok |
+| `node tools/glbtest.cjs` | GLB karakter altyapısı: varsayılan prosedürel, meshopt + Draco test modeli, animasyon durumları, eksik dosyada geri dönüş, düşman/boss GLB |
+| `node tools/glbperf.cjs` | Telefon emülasyonunda (Pixel 7, Orta, CPU 4×) prosedürel ve GLB karakter maliyeti |
 
 Geliştirici URL parametreleri: `?level=3` (doğrudan bölüm), `&skip` (giriş sahnesini atla), `&q=low|medium|high|ultra` (grafik kalitesini sabitle).
+GLB karakter denemesi: `?pas7=robot-expressive` (CC0 test modeli; `cakal`, `hantal`, `gozcu`, `siper`, `kolos` da olur), `?pas7=models/x.glb` (public/ altındaki dosya), `?glb=0` (her şey prosedürel). Meshy model planı ve kredi kuralları: [ASSETS.md](ASSETS.md).
 
 ## Kontroller
 

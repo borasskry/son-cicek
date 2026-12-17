@@ -22,6 +22,7 @@ import { Flower, FLOWER_TYPES } from '../entities/flower.js';
 import { NotePickup, HoloProjector, Checkpoint, Wreck } from '../entities/interactables.js';
 import { SecretArea } from '../entities/secret.js';
 import { buildRobot, robotMaterials } from '../entities/robotModel.js';
+import { preloadModels } from '../entities/glbRig.js';
 import { LEVELS, STORY } from './levels.js';
 import { asphaltTextures, pavementTextures, rustTextures, facadeTextures } from '../gfx/textures.js';
 import { damp } from '../core/math.js';
@@ -97,6 +98,10 @@ export class Game {
     this.splashes = new RainSplashes(this.scene); this.splashes.setRate(this.q.splash || 0);
     this.steam = new SteamPlumes(this.scene); this.steam.setRate(this.q.steam ?? 1);
     this.combat = new Combat(this);
+    // GLB characters (models.js): loaded before the entities exist; a failed or slow file leaves the
+    // procedural robot in place (preloadModels never throws, each file has its own timeout)
+    this.ui.setLoading(0.85, 'Robotlar uyanıyor…'); await nextFrame();
+    this.models = await preloadModels();
     this.player = new Player(this);
     this.ui.setLoading(0.9, 'Yağmur başlıyor…'); await nextFrame();
     this.loadLevel(0);
