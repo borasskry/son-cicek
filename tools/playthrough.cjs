@@ -37,7 +37,7 @@ const diff = process.argv[4] || 'normal';
         else if (g.state === 'paused') { this.log.push(`${this.t.toFixed(0)}s pause (headless pointer-lock event) -> resume`); g.resume(); }
         else if (g.state === 'play' && !P.dead) {
           let tx, tz, mode = 'route';
-          const foes = g.enemies.filter((e) => !e.dead && e.alive !== false && Math.abs(e.pos.y - P.pos.y) < 2.2 && e.pos.distanceTo(P.pos) < 8);
+          const foes = g.enemies.filter((e) => !e._botIgnore && !e.dead && e.alive !== false && Math.abs(e.pos.y - P.pos.y) < 2.2 && e.pos.distanceTo(P.pos) < 8);
           const boss = g.boss && g.boss.active && !g.boss.dead ? g.boss : null;
           const foe = foes.sort((a, b) => a.pos.distanceTo(P.pos) - b.pos.distanceTo(P.pos))[0];
           const fl = g.flowers.filter((f) => f.alive && !f.t.goal && f.grow > 0.5 && Math.abs(f.pos.y - P.pos.y) < 0.8 && f.pos.z < P.pos.z + 3 && f.pos.distanceTo(P.pos) < 6)[0];
@@ -51,6 +51,14 @@ const diff = process.argv[4] || 'normal';
             if (P.pos.z - goal.z < 10) { tx = goal.x; tz = goal.z; } else { tz = P.pos.z - 6; tx = this.lane(tz); }
           }
           let [dx, dz, dist] = this.dirTo(tx, tz);
+          // a fight that never ends is a finding: log the enemy once and move on
+          if (mode === 'fight') {
+            if (foe !== this.fT) { this.fT = foe; this.fStart = this.t; this.fHp = foe.hp; }
+            else if (this.t - this.fStart > 25) {
+              this.log.push(`${this.t.toFixed(0)}s LONG FIGHT ${foe.type} st=${foe.state} pos=${foe.pos.x.toFixed(1)},${foe.pos.y.toFixed(2)},${foe.pos.z.toFixed(1)} hp ${Math.round(this.fHp)}->${Math.round(foe.hp)} me=${P.pos.x.toFixed(1)},${P.pos.y.toFixed(2)},${P.pos.z.toFixed(1)}`);
+              foe._botIgnore = true; this.fT = null;
+            }
+          }
           const tgt = mode === 'boss' ? boss : mode === 'fight' ? foe : null;
           const reach = tgt ? (tgt.radius || 0.5) + 1.5 : 0;
           // KOLOS: back off from stomps/sweeps, circle during roots/barrage/laser, punish while stunned

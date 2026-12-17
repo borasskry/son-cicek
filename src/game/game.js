@@ -347,7 +347,11 @@ export class Game {
     if (first) { this.addScore(150, 'Not bulundu', this.player.pos.clone().setY(1.6)); this.foundLore(def.id); }
   }
   closeNote() { this.state = 'play'; this.ui.setRoot(null); this.input.requestLock(); }
-  foundLore(id) { this.loreFound++; if (!this.save.notes.includes(id)) { this.save.notes.push(id); this.writeSave(); } this.ach.checkArchive(); }
+  foundLore(id) {
+    this.loreFound++;
+    if (!this.save.notes.includes(id)) { this.save.notes.push(id); this.writeSave(); if (!this.ach.has('arsivci')) this.after(0.4, () => this.ui.toast(`Arşive eklendi · ${this.ach.progress('arsivci')}`, 2.6)); }
+    this.ach.checkArchive();
+  }
   foundSynergy(s) { this.ach.synergy(s); }
   foundSecret() {
     this.secretGot = 1;

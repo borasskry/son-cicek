@@ -24,11 +24,13 @@ export class Combat {
   }
   aimDirection(player, cam) {
     const f = new THREE.Vector3(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw));
-    let best = null, bs = 0.9;
+    // thumbs aim worse than a mouse: wider assist cone on touch (~41°) and gamepad (~32°) than mouse (~25°)
+    const dev = this.game.input?.lastDevice, cone = dev === 'touch' ? 0.75 : dev === 'pad' ? 0.85 : 0.9;
+    let best = null, bs = cone;
     for (const e of this.targets()) {
       const d = e.pos.clone().sub(player.pos).setY(0); const l = d.length(); if (l > 26) continue;
       const dot = d.normalize().dot(f); const score = dot - l * 0.004;
-      if (dot > 0.9 && score > bs - 0.1) { bs = score; best = e; }
+      if (dot > cone && score > bs - 0.1) { bs = score; best = e; }
     }
     if (best) { const t = best.chestPos().sub(player.pos.clone().setY(player.pos.y + 0.75)); return t.normalize(); }
     return f;
