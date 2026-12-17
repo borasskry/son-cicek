@@ -91,3 +91,4 @@
 - Gizli çiçek her oynayışta yeniden çıkar (puan için), ama başarım/toplam sayacı bölüm kimliğiyle bir kez sayılır.
 - Oynanış testi için oyuna 'bot modu' eklenmedi; bot yalnız input.keys/touchMove'u yazıp game.step'i çağırıyor → oyuncu ile aynı kod yolu test ediliyor.
 - Zor ayarı bot ölçümüyle seçildi: Normal'de hasarsıza yakın bitiren, kaçınan bot Zor'da 4–11 denemede bitiriyor; insan oyuncu için 'zor ama adil' aralık.
+- Solak düzeni ayrı CSS konumlarıyla değil düğme kümesini aynalayarak (scaleX(-1), içerik geri aynalı) yapıldı: tek düzen tanımı, iki yön.

@@ -59,3 +59,4 @@
   - Dokunmatikte nişan yardımı konisi genişledi (fare ~25°, gamepad ~32°, dokunmatik ~41°). Yeni kayıt bulununca "Arşive eklendi · x/15" bildirimi.
   - Açık gözlem: ~25 bot koşusunda bir kez Bölüm 1'de z≈-122 civarında bot bir düşmanla bitmeyen dövüşte kaldı (kills 6/8); tekrar üretilemedi. Bot artık 25 sn'den uzun dövüşleri düşman konumu/durumuyla `LONG FIGHT` olarak günlüğe yazıp geçiyor — bir sonraki görülüşte nedeni (ör. erişilemeyen yükseklikte düşman) netleşecek.
   - Titreşim: hasar alınca ve yere ezme inişinde telefon titreşimi / gamepad rumble (kullanılan cihaza göre), Ayarlar → "Titreşim" ile kapatılabilir.
+  - Ayarlar → Dokunmatik düzen: "Düğmeler solda (solak)" — düğme kümesi aynalanır (etiketler düz kalır), sanal çubuk sağ yarıya geçer.

@@ -75,7 +75,8 @@ export class Input {
       for (const t of e.changedTouches) {
         const btn = t.target.closest?.('[data-action]');
         if (btn) { this.touchBtn[btn.dataset.action] = true; btn.classList.add('down'); btn._tid = t.identifier; if (navigator.vibrate) try { navigator.vibrate(8); } catch (err) { /* not allowed */ } continue; }
-        if (t.clientX < innerWidth * 0.45 && stickId === null) {
+        const stickSide = this.touchLeft ? t.clientX > innerWidth * 0.55 : t.clientX < innerWidth * 0.45;
+        if (stickSide && stickId === null) {
           stickId = t.identifier; sx = t.clientX; sy = t.clientY;
           stick.style.left = sx + 'px'; stick.style.top = sy + 'px'; stick.classList.add('show');
           if (navigator.vibrate) try { navigator.vibrate(6); } catch (err) { /* not allowed */ }
@@ -123,6 +124,8 @@ export class Input {
   }
   // 'auto' follows the device (coarse pointer or a first touch), 'on'/'off' are the player's choice
   setTouchMode(m) { this.touchMode = m || 'auto'; this._applyTouch(); }
+  // left-handed layout: buttons on the left, stick on the right
+  setTouchLayout(side) { this.touchLeft = side === 'left'; document.body.classList.toggle('touch-left', this.touchLeft); }
   get touchOn() { return this.touchMode === 'on' || (this.touchMode === 'auto' && this.isTouch); }
   _applyTouch() {
     if (!this.touchRoot) return;

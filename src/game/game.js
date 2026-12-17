@@ -30,7 +30,7 @@ import { Achievements, ACHIEVEMENTS } from './achievements.js';
 
 const SETTINGS_KEY = 'soncicek.settings.v1', SAVE_KEY = 'soncicek.save.v1';
 const _EYE = new THREE.Vector3(), _EYE2 = new THREE.Vector3(), _EYED = new THREE.Vector3(), _SPARK = new THREE.Color(), _SPARK2 = new THREE.Color(), _DOWN = new THREE.Vector3(0, -0.6, 0);
-const DEFAULT_SETTINGS = { quality: 'high', master: 0.8, music: 0.55, sfx: 0.8, sens: 1, invertY: false, shake: true, fps: false, touch: 'auto', haptics: true };
+const DEFAULT_SETTINGS = { quality: 'high', master: 0.8, music: 0.55, sfx: 0.8, sens: 1, invertY: false, shake: true, fps: false, touch: 'auto', touchLayout: 'right', haptics: true };
 // storage can throw (Safari private mode, blocked cookies, quota) or hold garbage: never let it stop the game
 const lsGet = (k) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v && typeof v === 'object' ? v : null; } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* keep in memory */ } };
@@ -141,7 +141,7 @@ export class Game {
     const s = this.settings;
     this.audio.setVolumes({ master: s.master, music: s.music, sfx: s.sfx });
     this.input.sensitivity = s.sens; this.input.invertY = s.invertY;
-    this.input.setTouchMode?.(s.touch); this.input.haptics = s.haptics !== false;
+    this.input.setTouchMode?.(s.touch); this.input.setTouchLayout?.(s.touchLayout); this.input.haptics = s.haptics !== false;
     this.camera.shakeEnabled = s.shake;
     if (!s.fps) this.ui.fps('');
     if (changed === 'quality') {

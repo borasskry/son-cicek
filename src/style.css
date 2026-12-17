@@ -253,3 +253,11 @@ body.touch-ui .hud-tr { right: 76px; }
 /* body blocks browser gestures for the game; menu panels and lists must still scroll by finger */
 .screen.panel, .ach-list, .arc-list, .arc-detail, .chapter-list, .note-text, #note .panel-body { touch-action: pan-y; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 @media (max-height: 520px) { .le-rows { font-size: 13px; gap: 2px 28px; } }
+/* left-handed touch layout: mirror the button cluster (labels un-mirrored), stick rests on the right */
+body.touch-left #touch .tbtns { right: auto; left: calc(18px + env(safe-area-inset-left)); transform: scaleX(-1); }
+body.touch-left #touch .tbtns .tb { transform: scaleX(-1); }
+body.touch-left #touch .tbtns .tb.down { transform: scaleX(-1) scale(0.94); }
+body.touch-left #touch [data-action=interact].ready { transform: scaleX(-1) scale(1.35); }
+body.touch-left #touch .stick { left: calc(100% - 92px - env(safe-area-inset-right)); }
+body.touch-left #touch .look-hint { right: auto; left: 22px; }
+@media (max-height: 420px) { body.touch-left #touch .tbtns { transform: scaleX(-1) scale(0.82); transform-origin: 50% 100%; left: 0; } body.touch-left #touch .stick { left: calc(100% - 80px); } }
