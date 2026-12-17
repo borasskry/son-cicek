@@ -53,11 +53,25 @@ const diff = process.argv[4] || 'normal';
           let [dx, dz, dist] = this.dirTo(tx, tz);
           const tgt = mode === 'boss' ? boss : mode === 'fight' ? foe : null;
           const reach = tgt ? (tgt.radius || 0.5) + 1.5 : 0;
-          if (tgt && dist < reach) {
+          // KOLOS: back off from stomps/sweeps, circle during roots/barrage/laser, punish while stunned
+          let evading = false;
+          if (mode === 'boss') {
+            const st = boss.state, bt = boss.t;
+            if ((st === 'stomp' && bt < 1.05) || (st === 'sweep' && bt < 0.95)) {
+              if (dist < 6.2) { dx = -dx; dz = -dz; evading = true; if ((st === 'stomp' && bt > 0.6) || (st === 'sweep' && bt > 0.5)) this.press('dash'); }
+            } else if (st === 'roots' || st === 'barrage' || st === 'laser' || st === 'summon') {
+              const k = dist < 7 ? -0.5 : dist > 11 ? 0.5 : 0; const ox = -dz * this.side + dx * k, oz = dx * this.side + dz * k; dx = ox; dz = oz; evading = true;
+              if (st === 'laser' && P.onGround && Math.random() < 0.08) this.press('jump');
+              if (st === 'roots' && Math.random() < 0.03) this.press('dash');
+              if (Math.random() < 0.004) this.side = -this.side;
+              if (P.energy > 30 && Math.random() < 0.04) { P.yaw = Math.atan2(boss.pos.x - P.pos.x, boss.pos.z - P.pos.z); this.press('shoot'); }
+            }
+          }
+          if (evading) { /* movement already chosen */ }
+          else if (tgt && dist < reach) {
             // in range: face it, punch on a rhythm, dash away now and then
             P.yaw = Math.atan2(dx, dz);
             this.atkT -= dt; if (this.atkT <= 0) { this.press('attack'); this.atkT = 0.22; }
-            if (mode === 'boss' && Math.random() < 0.015) { dx = -dz; dz = dx; this.press('dash'); }
             dx *= 0.15; dz *= 0.15;
           } else if (mode === 'boss' && dist > 9 && P.energy > 30 && Math.random() < 0.05) this.press('shoot');
           // stuck detection on the route

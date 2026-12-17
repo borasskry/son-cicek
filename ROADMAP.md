@@ -68,6 +68,15 @@ Durum: `[ ]` yapılacak · `[~]` sürüyor · `[x]` bitti
 - [x] Kalıcı kontrol noktası + Devam Et, bölümü yeniden başlat
 - [ ] Sonraki fikirler: Bölüm 4'te Rüzgâr ile ulaşılan isteğe bağlı yüksek rota, Siper için özel ses/animasyon, arşivde hologram seslendirme efekti
 
+## M15 — Erişilebilirlik ve tekrar oynanabilirlik turu
+- [x] Mobil/dokunmatik: görünür sanal çubuk, etiketli ZIPLA/VUR/ATIŞ/ATIL, E vurgusu, otomatik açılma + ayar, ara sahne/jenerik dokunuşla geçme
+- [x] Mobil hata: dokunmatik katman duraklatma/not ekranlarını kilitliyordu
+- [x] Zorluk Kolay/Normal/Zor (hasar, can, düşman/boss canı, kontrol noktası sıklığı ve onarımı, puan çarpanı)
+- [x] 10 başarım + menü ekranı + açılma bandı, korumalı localStorage
+- [x] Her bölümde gizli alan + gizli çiçek, sonuç ekranında x/y, bölümler listesinde durum
+- [x] Uçtan uca oynanış botu (`tools/playthrough.cjs`), tüm bölümler Normal/Kolay'da bitiyor
+- [ ] Sonraki fikirler: botun KOLOS'ta kaçınması (Zor dengesini ölçmek için), dokunmatikte nişan yardımı, başarım ilerlemesi için toast (ör. "Arşivci 12/15")
+
 ## M13+ — Cila turları
 - [x] Bellek: bölüm geçişlerinde GPU geometri/materyal sızıntısı giderildi
 - [x] Robot gözleri kafaya oturtuldu, Işık Çiçeği referans paleti, taneli ıslak asfalt, sıcak vitrinler, kablo demetleri

@@ -90,3 +90,4 @@
 - Bölüm 2'nin tek uygun ara geçidi başlangıç yakınında (z≈-2); arena içindeki geçit kullanılmadı. Çatı ve meydan bölümlerinde ara geçit yok → tanımdan kutu listesiyle kurulan iskele/balkon.
 - Gizli çiçek her oynayışta yeniden çıkar (puan için), ama başarım/toplam sayacı bölüm kimliğiyle bir kez sayılır.
 - Oynanış testi için oyuna 'bot modu' eklenmedi; bot yalnız input.keys/touchMove'u yazıp game.step'i çağırıyor → oyuncu ile aynı kod yolu test ediliyor.
+- Zor ayarı bot ölçümüyle seçildi: Normal'de hasarsıza yakın bitiren, kaçınan bot Zor'da 4–11 denemede bitiriyor; insan oyuncu için 'zor ama adil' aralık.

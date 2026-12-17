@@ -3,7 +3,7 @@
 export const DIFFICULTIES = {
   kolay: { id: 'kolay', label: 'Kolay', dmg: 0.6, playerHp: 130, enemyHp: 0.8, bossHp: 0.8, cp: 'more', cpHeal: 45, score: 0.8, desc: 'Robotlar daha az vurur, gövde daha dayanıklı, kontrol noktaları sık.' },
   normal: { id: 'normal', label: 'Normal', dmg: 1, playerHp: 100, enemyHp: 1, bossHp: 1, cp: 'normal', cpHeal: 25, score: 1, desc: 'Tasarlandığı gibi.' },
-  zor: { id: 'zor', label: 'Zor', dmg: 1.45, playerHp: 80, enemyHp: 1.25, bossHp: 1.2, cp: 'less', cpHeal: 10, score: 1.3, desc: 'Ağır hasar, ince gövde, seyrek kontrol noktası. Puan ×1.3.' },
+  zor: { id: 'zor', label: 'Zor', dmg: 1.3, playerHp: 85, enemyHp: 1.25, bossHp: 1.15, cp: 'less', cpHeal: 10, score: 1.3, desc: 'Ağır hasar, ince gövde, seyrek kontrol noktası. Puan ×1.3.' },
 };
 export const DIFF_ORDER = ['kolay', 'normal', 'zor'];
 export const getDiff = (id) => DIFFICULTIES[id] || DIFFICULTIES.normal;
