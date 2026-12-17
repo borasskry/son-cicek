@@ -222,7 +222,7 @@ export class Combat {
             const r = e.damage(p.dmg, p.vel.clone().setY(0).normalize(), 4, { orb: true }); dead = true;
             if (r === 'blocked') break;
             g.sparks.burst(p.pos, p.vel.clone().normalize().negate(), new THREE.Color(0.5, 1.0, 2.2), 18, 7);
-            g.hitStop(0.04); g.audio.play('hit'); g.addCombo(1);
+            g.hitStop(0.04); g.audio.play('hit', null, g.combo || 0); g.addCombo(1);
             break;
           }
         }

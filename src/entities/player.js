@@ -177,7 +177,7 @@ export class Player {
     const hs = Math.hypot(this.vel.x, this.vel.z);
     if (this.onGround && hs > 1 && this.dashT <= 0) {
       this.stepT -= dt * (hs / 5.2);
-      if (this.stepT <= 0) { this.stepT = 0.29; g.audio.play('step'); }
+      if (this.stepT <= 0) { this.stepT = 0.29; g.audio.play('step', null, ground > 0.2 ? 'metal' : 'wet'); }
     }
     // visuals
     this.syncRoot();

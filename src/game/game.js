@@ -712,6 +712,7 @@ export class Game {
     // music intensity
     const chasing = this.enemies.some((e) => !e.dead && ['chase', 'windup', 'strike', 'alert', 'recover', 'hurt'].includes(e.state));
     this.audio.setIntensity(chasing || (a && a.locked) || (this.boss && this.boss.active && !this.boss.dead) ? 1 : 0);
+    if (this.boss && this.boss.active && !this.boss.dead) this.audio.setBossPhase(this.boss.phase);
     this.updateObjective();
     this.ui.updateHUD(this);
   }

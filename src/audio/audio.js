@@ -64,13 +64,21 @@ export class AudioEngine {
       src.connect(fl).connect(gn).connect(this.amb); src.start();
       return gn;
     };
-    this.rainHi = mk('bandpass', 3800, 0.4, 0.16);
+    // two decorrelated high layers panned apart = wide stereo rain; mid layer breathes with gusts
+    const pan = (gn, v) => { if (!ctx.createStereoPanner) return gn; gn.disconnect(); const p = ctx.createStereoPanner(); p.pan.value = v; gn.connect(p).connect(this.amb); return gn; };
+    this.rainHi = mk('bandpass', 3800, 0.4, 0.16); pan(this.rainHi, -0.55);
+    this.rainHi2 = mk('bandpass', 4600, 0.45, 0.16); pan(this.rainHi2, 0.55);
     this.rainMid = mk('bandpass', 1200, 0.5, 0.12);
     this.rainLo = mk('lowpass', 260, 0.7, 0.22);
+    this.gust = ctx.createGain(); this.gust.gain.value = 1; // multiplies the whole rain bed
+    this.amb.disconnect(); this.amb.connect(this.gust).connect(this.master);
+    const lfo = ctx.createOscillator(), lfoG = ctx.createGain(); lfo.frequency.value = 0.06; lfoG.gain.value = 0.22;
+    lfo.connect(lfoG).connect(this.gust.gain); lfo.start();
+    this.patterT = 0;
     this.rainLevel = 1;
     this.dripT = 0;
   }
-  setRain(k) { this.rainLevel = k; if (!this.ready) return; const t = this.ctx.currentTime; this.rainHi.gain.setTargetAtTime(0.16 * k, t, 0.5); this.rainMid.gain.setTargetAtTime(0.12 * k, t, 0.5); this.rainLo.gain.setTargetAtTime(0.22 * Math.max(0.3, k), t, 0.5); }
+  setRain(k) { this.rainLevel = k; if (!this.ready) return; const t = this.ctx.currentTime; this.rainHi.gain.setTargetAtTime(0.16 * k, t, 0.5); this.rainHi2.gain.setTargetAtTime(0.16 * k, t, 0.5); this.rainMid.gain.setTargetAtTime(0.12 * k, t, 0.5); this.rainLo.gain.setTargetAtTime(0.22 * Math.max(0.3, k), t, 0.5); }
   // ---------- helpers ----------
   env(g, t, a, peak, d, sus = 0.0001) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(Math.max(sus, 0.0001), t + a + d); }
   osc(type, f0, f1, dur, vol, t, out, { a = 0.005, filter = null, detune = 0 } = {}) {
@@ -105,21 +113,30 @@ export class AudioEngine {
     const t = now + 0.005, out = this.spatial(pos), wet = this.verb;
     const R = Math.random;
     switch (name) {
-      case 'step':
-        this.noise(0.05, 0.12, t, out, 'bandpass', 1500 + R() * 800, 900, 1.2);
-        this.osc('sine', 130, 55, 0.06, 0.18, t, out);
+      case 'step': {
+        // alternating feet (slightly different pitch), metal clank on platforms, splash on wet asphalt
+        this.foot = !this.foot; const k = this.foot ? 1 : 0.9, metal = arg === 'metal', wetK = metal ? 0.3 : Math.min(1.4, this.rainLevel);
+        this.noise(0.05, 0.12, t, out, 'bandpass', (1500 + R() * 800) * k, 900, 1.2);
+        this.osc('sine', 130 * k, 55, 0.06, 0.18, t, out);
         this.osc('sine', 2400 + R() * 600, 2200, 0.05, 0.02, t, out);
-        this.noise(0.04, 0.05, t + 0.01, out, 'highpass', 4000, 4000, 0.7);
+        if (metal) { this.osc('square', 420 * k + R() * 40, 380, 0.07, 0.035, t, out, { filter: this.bp(1700, 6) }); this.osc('sine', 2900 * k, 2850, 0.16, 0.018, t, wet); }
+        if (wetK > 0.1) { this.noise(0.09, 0.07 * wetK, t + 0.012, out, 'bandpass', 2600 + R() * 900, 5200, 1.4, 0.004); this.noise(0.05, 0.03 * wetK, t + 0.05, out, 'highpass', 6000, 6000, 0.7); }
+        if (R() < 0.25) this.osc('sine', 700 + R() * 200, 1000, 0.05, 0.008, t + 0.02, out); // servo
         break;
+      }
       case 'jump': this.osc('sine', 260, 620, 0.14, 0.15, t, out); this.noise(0.12, 0.05, t, out, 'bandpass', 800, 2500, 2); break;
       case 'land': this.osc('sine', 110, 45, 0.12, 0.3, t, out); this.noise(0.08, 0.12, t, out, 'lowpass', 1800, 400, 0.7); this.noise(0.1, 0.06, t, out, 'highpass', 3500, 3500, 0.7); break;
       case 'dash': this.noise(0.25, 0.2, t, out, 'bandpass', 500, 3000, 2.5, 0.02); this.osc('sawtooth', 140, 380, 0.2, 0.04, t, out, { filter: this.lp(1200) }); break;
       case 'whoosh': this.noise(0.14, 0.12, t, out, 'bandpass', 700, 2200, 3, 0.01); break;
       case 'whooshBig': this.noise(0.22, 0.18, t, out, 'bandpass', 400, 2600, 3, 0.02); this.osc('sawtooth', 90, 300, 0.2, 0.05, t, out, { filter: this.lp(900) }); break;
-      case 'hit':
-        this.noise(0.08, 0.3, t, out, 'lowpass', 3000, 500, 0.8); this.osc('square', 190, 60, 0.1, 0.18, t, out, { filter: this.lp(1500) });
-        this.osc('sine', 1300 + R() * 200, 1250, 0.22, 0.05, t, out); this.osc('sine', 1870, 1800, 0.18, 0.035, t, wet);
+      case 'hit': {
+        // metal-on-metal: pitch varies per hit and climbs a little with the combo (arg)
+        const up = Math.pow(2, Math.min(7, arg || 0) / 24) * (0.94 + R() * 0.12);
+        this.noise(0.08, 0.3, t, out, 'lowpass', 3000, 500, 0.8); this.osc('square', 190 * up, 60, 0.1, 0.18, t, out, { filter: this.lp(1500) });
+        this.osc('sine', (1300 + R() * 200) * up, 1250 * up, 0.22, 0.05, t, out); this.osc('sine', 1870 * up, 1800 * up, 0.18, 0.035, t, wet);
+        this.noise(0.03, 0.12, t, out, 'highpass', 5000, 5000, 0.8, 0.001); // spark crack
         break;
+      }
       case 'hitHeavy':
         this.noise(0.15, 0.4, t, out, 'lowpass', 4000, 300, 0.8); this.osc('sine', 140, 40, 0.25, 0.45, t, out);
         this.osc('sawtooth', 800, 1600, 0.12, 0.06, t, out, { filter: this.bp(2000, 4) }); this.osc('sine', 980, 960, 0.4, 0.05, t, wet);
@@ -152,6 +169,8 @@ export class AudioEngine {
           const f = NOTE(base + scale[i % scale.length]);
           this.osc('sine', f, f, 0.6, 0.1, t + i * 0.06, this.sfx); this.osc('triangle', f * 2, f * 2, 0.4, 0.03, t + i * 0.06, wet);
         }
+        // bloom breath: soft filtered air swell + low sub under the chime
+        this.noise(0.7, 0.05, t, wet, 'bandpass', 600, 3200, 1.2, 0.18); this.osc('sine', NOTE(base - 24), NOTE(base - 24), 0.8, 0.06, t, this.sfx, { a: 0.04 });
         if (arg === 'volt' || arg === 'kalkan' || arg === 'sifa' || arg === 'ruzgar') this.osc('sawtooth', NOTE(base - 12), NOTE(base), 0.6, 0.05, t, out, { filter: this.lp(1400) });
         break;
       }
@@ -178,15 +197,34 @@ export class AudioEngine {
     const m = this.music;
     if (m.mode === mode && m.root === (opts.root ?? m.root)) return;
     m.mode = mode; m.root = opts.root ?? 57; m.bpm = opts.bpm ?? (mode === 'boss' ? 112 : mode === 'menu' ? 72 : 84);
-    m.step = 0; if (this.ready) m.next = this.ctx.currentTime + 0.1;
+    m.step = 0; if (this.ready) m.next = this.ctx.currentTime + 0.1; m.phase = 1;
+    // per-level lead motif: a short pentatonic phrase seeded from the root, so every level has its own tune
+    let seed = (m.root * 9301 + (mode === 'boss' ? 77 : 0)) % 233280; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    const penta = [0, 3, 5, 7, 10, 12, 15];
+    m.motif = Array.from({ length: 16 }, (_, i) => (i % 2 === 0 || rnd() < 0.35) && rnd() < 0.75 ? penta[Math.floor(rnd() * penta.length)] : null);
     m.prog = opts.prog || (mode === 'boss' ? [[0, 3, 7], [-4, 0, 3], [-2, 2, 5], [-5, -2, 2]] : [[0, 3, 7, 10], [-4, 0, 3, 7], [-9, -5, -2, 3], [-7, -3, 0, 5]]);
   }
   setIntensity(k) { this.music.targetIntensity = k; }
+  // boss phases 1–3: faster tempo, driving bass, extra percussion
+  setBossPhase(p) { const m = this.music; if (m.mode !== 'boss' || m.phase === p) return; m.phase = p; m.bpm = [112, 112, 122, 132][p] || 112; if (p > 1 && this.ready) this.play('gate'); }
+  drive() { // soft-clip curve for the boss bass
+    if (this._drive) return this._drive;
+    const ws = this.ctx.createWaveShaper(), n = 1024, c = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; c[i] = Math.tanh(x * 3.5); }
+    ws.curve = c; const g = this.ctx.createGain(); g.gain.value = 0.6; ws.connect(g).connect(this.musicBus);
+    return (this._drive = ws);
+  }
   schedule() {
     if (!this.ready) return;
     const ctx = this.ctx, m = this.music;
     // rain drips
     this.dripT -= 0.025;
+    // roof/awning patter: occasional heavier drops hitting metal, panned randomly
+    this.patterT -= 0.025;
+    if (this.patterT < 0 && this.rainLevel > 0.5) {
+      this.patterT = 0.3 + Math.random() * 1.2; const t = ctx.currentTime + 0.01, g = this.spatial(null);
+      g.gain.value = 0.5; this.osc('sine', 900 + Math.random() * 1400, 500, 0.05, 0.02 * this.rainLevel, t, this.amb); this.noise(0.03, 0.025 * this.rainLevel, t, this.amb, 'bandpass', 3000 + Math.random() * 2000, 2000, 3, 0.001);
+    }
     if (this.dripT < 0 && this.rainLevel > 0.2) { this.dripT = 0.05 + Math.random() * 0.25; const t = ctx.currentTime + 0.01; this.osc('sine', 2000 + Math.random() * 3000, 800, 0.03, 0.006 * this.rainLevel, t, this.amb); }
     m.intensity += (m.targetIntensity - m.intensity) * 0.02;
     if (m.mode === 'none') return;
@@ -230,6 +268,23 @@ export class AudioEngine {
       if (s % 8 === 0 || (m.mode === 'boss' && s % 8 === 6)) { this.osc('sine', 150, 40, 0.25, 0.25 * I, t, out); }
       if (s % 8 === 4) this.noise(0.15, 0.08 * I, t, out, 'bandpass', 1800, 1200, 0.8);
       if (s % 2 === 0) this.noise(0.03, (s % 4 === 2 ? 0.03 : 0.015) * I, t, out, 'highpass', 7000, 7000, 0.7);
+    }
+    // lead motif: calm exploring plays it softly through the delay; boss plays it an octave down, gritty
+    if (m.mode !== 'menu' && s % 2 === 0) {
+      const n = m.motif?.[(s / 2) % 16 | 0];
+      const play = m.mode === 'boss' ? (m.phase >= 2 && s % 4 === 0) : m.intensity < 0.6 && (m.step >> 6) % 2 === 1;
+      if (n != null && play) {
+        const f = NOTE(root + (m.mode === 'boss' ? 12 : 24) + n);
+        if (m.mode === 'boss') this.osc('sawtooth', f, f, spb * 2, 0.025, t, out, { filter: this.lp(1800), a: 0.01 });
+        else { this.osc('sine', f, f, spb * 3, 0.028, t, this.delay, { a: 0.02 }); this.osc('triangle', f, f, spb * 3, 0.018, t, out, { a: 0.02 }); }
+      }
+    }
+    if (m.mode === 'boss') {
+      // driven 8th bass + offbeat stabs + 16th hats; phase 3 adds a snare roll into each phrase
+      if (s % 2 === 0) { const f = NOTE(root - 24 + chord[0] + (s % 8 === 6 ? 12 : 0)); this.osc('sawtooth', f, f, spb * 1.6, 0.05 + m.phase * 0.012, t, this.drive(), { a: 0.005 }); }
+      if (m.phase >= 2 && s % 8 === 4) for (const iv of chord) { const f = NOTE(root + iv); this.osc('square', f, f, spb * 0.9, 0.012, t, out, { filter: this.lp(2200) }); }
+      if (m.phase >= 2) this.noise(0.02, s % 2 ? 0.012 : 0.02, t, out, 'highpass', 8000, 8000, 0.7, 0.001);
+      if (m.phase >= 3 && s % 16 >= 12) this.noise(0.08, 0.03 + (s % 16 - 12) * 0.012, t, out, 'bandpass', 1900, 1300, 0.8);
     }
     // occasional high bell
     if (s % 32 === 30 && Math.random() < 0.5) { const f = NOTE(root + 24 + chord[Math.floor(Math.random() * chord.length)]); this.osc('sine', f, f, 1.5, 0.025, t, this.verb); }
