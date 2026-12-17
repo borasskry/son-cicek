@@ -31,8 +31,25 @@ export class UI {
   back() { const prev = this.stack.pop(); this.current = prev; if (prev) { this.only(prev); this.focusFirst(prev); } else this.only(null); }
   setRoot(name) { this.stack = []; this.current = name; this.only(name); this.focusFirst(name); }
   focusFirst(name) { const el = this.el[name]; if (!el) return; this._focusIdx = 0; this.updateFocus(); }
-  buttons() { const el = this.el[this.current]; return el ? [...el.querySelectorAll('button:not(.hidden):not([disabled])')] : []; }
-  updateFocus() { const bs = this.buttons(); bs.forEach((b, i) => b.classList.toggle('focus', i === this._focusIdx)); }
+  // settings controls ([data-set]) are focus stops too, so a gamepad can reach them
+  buttons() { const el = this.el[this.current]; return el ? [...el.querySelectorAll('button:not(.hidden):not([disabled]), [data-set]')] : []; }
+  updateFocus() {
+    const bs = this.buttons();
+    bs.forEach((b, i) => { const on = i === this._focusIdx; b.classList.toggle('focus', on); if (b.dataset.set) b.closest('label')?.classList.toggle('focus', on); });
+    bs[this._focusIdx]?.closest('label')?.scrollIntoView?.({ block: 'nearest' });
+  }
+  // left/right (or confirm) changes a settings control in place
+  adjust(inp, dir) {
+    if (inp.type === 'checkbox') inp.checked = !inp.checked;
+    else if (inp.type === 'range') {
+      const step = +inp.step || 0.05, min = +inp.min, max = +inp.max;
+      inp.value = String(Math.min(max, Math.max(min, Math.round((+inp.value + dir * step) / step) * step)));
+    } else if (inp.tagName === 'SELECT') {
+      const n = inp.options.length; inp.selectedIndex = (inp.selectedIndex + dir + n) % n;
+    } else return;
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    this.g.audio.play('ui');
+  }
   // gamepad / keyboard menu navigation
   navigate(input) {
     if (!this.current) return;
@@ -44,8 +61,15 @@ export class UI {
       this._navT = t; this._focusIdx = ((this._focusIdx || 0) + (down ? 1 : -1) + bs.length) % bs.length; this.updateFocus(); this.g.audio.play('ui');
     }
     if (!up && !down) this._navT = 0;
+    const cur = bs[this._focusIdx || 0];
+    const left = k.left || p.left, right = k.right || p.right;
+    if (cur?.dataset.set && (left || right)) {
+      // hold-to-repeat; the clock restarts after the change, so a slow apply (quality rebuild) cannot skip options
+      const wait = this._adjN ? (cur.type === 'range' ? 90 : 260) : 420;
+      if (!this._adjT || t - this._adjT > wait) { const first = !this._adjT; this.adjust(cur, right ? 1 : -1); this._adjT = performance.now(); this._adjN = first ? 0 : 1; }
+    } else { this._adjT = 0; this._adjN = 0; }
     const conf = (k.confirm || p.confirm || p.jump);
-    if (conf && !this._conf) { const b = bs[this._focusIdx || 0]; if (b) b.click(); }
+    if (conf && !this._conf && cur) { if (cur.dataset.set) { if (cur.type !== 'range') this.adjust(cur, 1); } else cur.click(); }
     this._conf = conf;
   }
   action(act, btn) {

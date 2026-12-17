@@ -44,6 +44,8 @@ kbd { font-family: var(--font); font-size: 0.82em; padding: 1px 6px; border: 1px
 .form { display: flex; flex-direction: column; gap: 12px; width: min(440px, 90vw); }
 .form label { display: flex; justify-content: space-between; align-items: center; gap: 16px; color: #c9d6ea; letter-spacing: 0.05em; font-size: 15px; }
 .form label.check { justify-content: flex-start; }
+.form label.focus { color: #fff; text-shadow: 0 0 12px rgba(79,216,255,0.8); }
+.form label.focus select, .form label.focus input { outline: 1px solid var(--cyan); outline-offset: 2px; }
 .form select, .form input[type=range] { width: 52%; accent-color: var(--cyan); }
 .form select { background: #0c1220; color: var(--ink); border: 1px solid var(--line); padding: 6px; font: inherit; }
 .ctl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; max-width: 860px; font-size: 14px; color: #c9d6ea; }

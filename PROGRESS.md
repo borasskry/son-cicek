@@ -60,3 +60,14 @@
   - Açık gözlem: ~25 bot koşusunda bir kez Bölüm 1'de z≈-122 civarında bot bir düşmanla bitmeyen dövüşte kaldı (kills 6/8); tekrar üretilemedi. Bot artık 25 sn'den uzun dövüşleri düşman konumu/durumuyla `LONG FIGHT` olarak günlüğe yazıp geçiyor — 20 tekrarda 2 kez yakalandı: Bölüm 3'te (2.5, -48.7) sandık (x≤2.2) ile konteyner (x≥2.35) köşesindeki dar cebe sıkışan bot, arkadaki Gözcü'ye ulaşamıyor. Ortada 4,5 m'lik açık geçit var; oyun hatası değil, botun yol bulma sınırı.
   - Titreşim: hasar alınca ve yere ezme inişinde telefon titreşimi / gamepad rumble (kullanılan cihaza göre), Ayarlar → "Titreşim" ile kapatılabilir.
   - Ayarlar → Dokunmatik düzen: "Düğmeler solda (solak)" — düğme kümesi aynalanır (etiketler düz kalır), sanal çubuk sağ yarıya geçer.
+  - Gamepad ile Ayarlar: açılır listeler, kaydırıcılar ve onay kutuları artık odak durağı (önceden gamepad yalnız düğmelere ulaşabiliyordu, ayar değiştirilemiyordu). Yukarı/aşağı satır seçer, sol/sağ değeri değiştirir (basılı tutunca tekrarlar), A onay kutusunu/listeyi çevirir; odaktaki satır parlıyor. Tekrar sayacı değişiklik uygulandıktan sonra başlıyor, böylece yavaş kalite geçişi seçenek atlatmıyor. Test: `node tools/padnavtest.cjs` (gamepad taklidiyle).
+
+## Sonraki tur için notlar
+
+- Tur 2 sonu durumu: main'de mobil kontroller, zorluk, başarımlar, gizli alanlar ve oynanış botu var; son regresyon paketi (playthrough Normal+Kolay 5/5, difftest, achtest, secrettest 5/5, touchtest, aitest, combotest, savetest, playtest 1/3/4, padnavtest) konsol hatasız geçti.
+- Grafik/ses/Pages/README turu için: bu turda bunlara dokunulmadı (tek istisna `audio.js`'de yeni `gizli` çiçeğin toplama sesi dalı). Yeni arayüz parçaları (Başarımlar paneli, `#achPop` bandı, dokunmatik katman `#touch`, gizli alan barikatı/mor ışık) mevcut paletle sade tutuldu; görsel cila adayı.
+- Değişiklik sonrası hızlı doğrulama: `npm run build && npx vite preview --port 4173`, sonra `node tools/playthrough.cjs http://localhost:4173/ 1,2,3,4,5 normal` (render etmeden ~1 dk), `touchtest`, `secrettest`, `difftest`, `achtest`.
+- `bosstest.cjs` headless'ta yavaş: 300 sn sınırı kısa geliyor, uzun `timeout` ver. `bosstest`/`playtest` varsayılan olarak `docs/screens`e yazıyor; README görsellerini bozmamak için çıktı önekini scratch klasörüne ver.
+- Headless'ta fare kilidi olayları ara sıra oyunu duraklatıyor (gerçek tarayıcıda görülmedi); bot bunu devam ettirip günlüğe yazıyor, hata sayılmamalı.
+- Botun bilinen sınırı: Bölüm 3'te (2.5, -48.7) sandık/konteyner köşesindeki cebe sıkışabiliyor (`LONG FIGHT` günlüğü). Oyun hatası değil.
+- Fikirler (önceliğe göre): sayılı başarımlar için ilerleme bildirimi; gizli alanlara görsel ipucu cilası (mor ışık sızıntısı daha okunur olabilir); Bölüm 2 gizli alanı başlangıca çok yakın (z≈-1.7), istenirse daha ileri bir ara geçide (`levels.js` → `secret.z`) taşınabilir; Zor dengesi bot varyansı yüksek olduğu için gerçek oyuncu testine açık.

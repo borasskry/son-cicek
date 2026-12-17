@@ -92,3 +92,4 @@
 - Oynanış testi için oyuna 'bot modu' eklenmedi; bot yalnız input.keys/touchMove'u yazıp game.step'i çağırıyor → oyuncu ile aynı kod yolu test ediliyor.
 - Zor ayarı bot ölçümüyle seçildi: Normal'de hasarsıza yakın bitiren, kaçınan bot Zor'da 4–11 denemede bitiriyor; insan oyuncu için 'zor ama adil' aralık.
 - Solak düzeni ayrı CSS konumlarıyla değil düğme kümesini aynalayarak (scaleX(-1), içerik geri aynalı) yapıldı: tek düzen tanımı, iki yön.
+- Gamepad ayar gezintisi mevcut menü odağına [data-set] kontrollerini ekleyerek yapıldı (ayrı odak sistemi yerine); sol/sağ değer değiştirir, tekrar sayacı uygulama sonrası başlar ki yavaş kalite geçişi seçenek atlamasın.
