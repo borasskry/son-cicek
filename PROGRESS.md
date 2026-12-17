@@ -64,7 +64,7 @@
 
 ## Sonraki tur için notlar
 
-- Tur 2 sonu durumu: main'de mobil kontroller, zorluk, başarımlar, gizli alanlar ve oynanış botu var; son regresyon paketi (playthrough Normal+Kolay 5/5, difftest, achtest, secrettest 5/5, touchtest, aitest, combotest, savetest, playtest 1/3/4, padnavtest) konsol hatasız geçti.
+- Tur 2 sonu durumu: main'de mobil kontroller, zorluk, başarımlar, gizli alanlar ve oynanış botu var; son regresyon paketi (playthrough Normal+Kolay 5/5, difftest, achtest, secrettest 5/5, touchtest, aitest, combotest, savetest, playtest 1/3/4, padnavtest) konsol hatasız geçti. Son derlemede Zor koşusu da 5/5 bölüm bitti (toplam 3 devre dışı: Bölüm 3'te 2, Final'de 1).
 - Grafik/ses/Pages/README turu için: bu turda bunlara dokunulmadı (tek istisna `audio.js`'de yeni `gizli` çiçeğin toplama sesi dalı). Yeni arayüz parçaları (Başarımlar paneli, `#achPop` bandı, dokunmatik katman `#touch`, gizli alan barikatı/mor ışık) mevcut paletle sade tutuldu; görsel cila adayı.
 - Değişiklik sonrası hızlı doğrulama: `npm run build && npx vite preview --port 4173`, sonra `node tools/playthrough.cjs http://localhost:4173/ 1,2,3,4,5 normal` (render etmeden ~1 dk), `touchtest`, `secrettest`, `difftest`, `achtest`.
 - `bosstest.cjs` headless'ta yavaş: 300 sn sınırı kısa geliyor, uzun `timeout` ver. `bosstest`/`playtest` varsayılan olarak `docs/screens`e yazıyor; README görsellerini bozmamak için çıktı önekini scratch klasörüne ver.
