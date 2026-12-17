@@ -75,6 +75,7 @@ export class UI {
   fillChapters() {
     const list = $('.chapter-list'); list.innerHTML = '';
     const save = this.g.save;
+    $('#chapters h2').innerHTML = `Bölümler <small class="ch-diff">Zorluk: ${this.g.diffChoice.label}</small>`;
     this.g.levels.forEach((L, i) => {
       const b = document.createElement('button');
       b.dataset.act = 'chapter'; b.dataset.idx = i;

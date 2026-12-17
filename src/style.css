@@ -261,3 +261,4 @@ body.touch-left #touch [data-action=interact].ready { transform: scaleX(-1) scal
 body.touch-left #touch .stick { left: calc(100% - 92px - env(safe-area-inset-right)); }
 body.touch-left #touch .look-hint { right: auto; left: 22px; }
 @media (max-height: 420px) { body.touch-left #touch .tbtns { transform: scaleX(-1) scale(0.82); transform-origin: 50% 100%; left: 0; } body.touch-left #touch .stick { left: calc(100% - 80px); } }
+#chapters .ch-diff { font-size: 12px; letter-spacing: 0.16em; color: #7fe8ff; margin-left: 10px; }
