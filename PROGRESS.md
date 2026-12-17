@@ -42,3 +42,5 @@
   - Kalıcı kontrol noktası + Devam Et etiketi, duraklatmada bölümü yeniden başlat. Test: `node tools/savetest.cjs`.
   - Tüm bölümler `playtest` ile uçtan uca geçti, konsol hatası yok. Not: headless SwiftShader'da oyun zamanı çok yavaş aktığı için testler zaman yerine durum değişikliklerini doğrudan kontrol ediyor.
   - Ekran görüntüleri: `docs/screens/latest-siper.png`, `latest-roots.png`, `latest-archive.png`.
+- **Tur 2 (2026-12-17, sabah) — mobil, zorluk, başarımlar, gizli alanlar; doğrudan main**:
+  - Dokunmatik kontroller: sol altta her zaman görünen joystick (dokunulan yere kayar), etiketli ZIPLA/VUR/ATIŞ/ATIL butonları, yakın etkileşimde büyüyen E butonu, güvenli alan boşlukları, kısa ekranlarda küçülme, titreşim geri bildirimi. Kaba işaretçide ya da ilk gerçek dokunuşta otomatik açılır; Ayarlar → Dokunmatik kontroller (Otomatik/Açık/Kapalı). Ara sahneler "Atla ›" dokunuşuyla geçilir (önceden dokunmatikte atlanamıyordu). Test: `node tools/touchtest.cjs` (Pixel 7 emülasyonu).

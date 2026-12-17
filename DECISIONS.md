@@ -80,3 +80,4 @@
 - Ana menüde Arşiv: tüm not/hologramlar hikâye sırasıyla, bulunanlar yeniden okunabilir, bulunmayanlar "?". Kayıt kimlikleri zaten save.notes'ta tutuluyordu; yeni kayıt alanı gerekmedi.
 - Kalıcı kontrol noktası: işaret yakılınca save.run'a bölüm, kontrol noktası, puan, süre, toplanan çiçek ve etkisiz robot dizinleri (tanım listesindeki sıra) yazılır; "Devam Et" bölümü yükleyip bu durumu uygular, girişi atlar. Bölüm bitince, yeni oyun/başka bölüm/yeniden başlatmada silinir. Can en az 40 ile döner (düşük canla kayıt kilitlenmesin). Boss durumu kaydedilmez — final kontrol noktası boss arenasından önce.
 - Duraklatma menüsüne "Bölümü yeniden başlat"; ana menüde Devam Et altında bölüm ve kontrol noktası gösterilir.
+- Dokunmatik arayüz 'Otomatik' modda ilk gerçek touchstart'ta da açılır: pointer:coarse bildirmeyen hibrit cihazlar kapsanır, fare kullanıcısı hiç görmez.
