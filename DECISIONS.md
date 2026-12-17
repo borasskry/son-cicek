@@ -107,3 +107,4 @@
 - Kısa ekran menüsü kaydırma yerine iki sütun: 10 giriş tek bakışta görünsün; sütun sırası (grid-auto-flow: column) okuma ve gamepad yukarı/aşağı sırasıyla uyumlu.
 - Parkur/gizli kutular yeni materyal yerine bölümün paylaşılan ıslak materyallerini kullanır (sahneyle tutarlı yansıma/ıslaklık, ek doku belleği yok); okunabilirlik için ayrı ışık yerine kenar lamba şeridi + 2 öncelikli havuz ışığı.
 - Oyuncu okunabilirliği için kameraya bağlı tek düşük menzilli dolgu ışığı (LightPool dışında, sabit 1 ışık): siluet sorunu genel pozlamayı artırmadan çözülür.
+- 60 FPS için önce dinamik çözünürlük (anlık, görsel kaybı az), kalite seviyesi düşürme ancak çözünürlük %70'e indiği halde yavaşsa: oyuncunun seçtiği efektler gereksiz yere kapanmasın; telefonda varsayılan Orta bu sayede güvenli.

@@ -45,7 +45,7 @@ export class Game {
     const storedSettings = lsGet(SETTINGS_KEY);
     this.settings = { ...DEFAULT_SETTINGS, ...(storedSettings || {}) };
     if (this.params.get('q')) this.settings.quality = this.params.get('q');
-    if (!storedSettings && matchMedia('(pointer: coarse)').matches) this.settings.quality = 'low';
+    if (!storedSettings && matchMedia('(pointer: coarse)').matches) this.settings.quality = 'medium'; // phones: Orta + dynamic resolution
     this.save = { unlocked: 0, best: {}, notes: [], lastLevel: 0, ...(lsGet(SAVE_KEY) || {}) };
     if (!Array.isArray(this.save.notes)) this.save.notes = [];
     if (!this.save.best || typeof this.save.best !== 'object') this.save.best = {};
@@ -121,7 +121,8 @@ export class Game {
   // ---------------- settings / save ----------------
   setSetting(k, v) { this.settings[k] = v; if (k === 'quality') this.settings.qualityUser = true; lsSet(SETTINGS_KEY, this.settings); this.applySettings(k); }
   // Adaptive quality: the desktop default (Yüksek) can be too heavy for integrated GPUs. Once the game
-  // has settled, sample real frame times; if the median is slower than ~28 fps step one level down
+  // has settled, sample real frame times; if the median is slower than ~45 fps even after dynamic
+  // resolution (renderer.govern) has done what it can, step one level down
   // (at most twice). Never overrides a quality the player picked (settings or ?q=), never goes up.
   autoQuality(rawMs) {
     if (this._aqDone || this.settings.qualityUser || this.params.get('q')) return;
@@ -129,18 +130,19 @@ export class Game {
     const a = this._aqS || (this._aqS = { skip: 3, t: [] });
     if (a.skip > 0) { a.skip -= Math.min(rawMs, 100) / 1000; return; }
     a.t.push(rawMs);
-    if (a.t.length < 90) return;
+    if (a.t.length < 120) return;
     const med = a.t.sort((x, y) => x - y)[a.t.length >> 1];
     this._aqS = null;
     const order = ['low', 'medium', 'high', 'ultra'], i = order.indexOf(this.settings.quality);
-    if (med > 36 && i > 0) {
+    if (med > 22 && i > 0 && (this.renderer.resScale ?? 1) <= 0.7) {
       const q = order[i - 1];
       this.settings.quality = q; lsSet(SETTINGS_KEY, this.settings); this.applySettings('quality');
       this._aqMsg = `Grafik kalitesi otomatik olarak “${QUALITY[q].label}” yapıldı — Ayarlar'dan değiştirebilirsin`;
       if (this.state === 'play') { this.ui.toast(this._aqMsg, 4.5); this._aqMsg = null; } // else shown when play starts (toast lives in the HUD)
       this._aqSteps = (this._aqSteps || 0) + 1;
       if (this._aqSteps >= 2) this._aqDone = true;
-    } else this._aqDone = true;
+    } else if (med <= 22 || i === 0) this._aqDone = true; // fast enough (or nothing lower): stop sampling
+    // else: slow, but dynamic resolution still has room; sample again after it has stepped down
   }
   applySettings(changed) {
     const s = this.settings;
@@ -497,12 +499,13 @@ export class Game {
     const rawMs = now - this.last;
     let dt = Math.min(0.05, rawMs / 1000); this.last = now;
     this.autoQuality(rawMs);
+    if ((this.state === 'play' || this.state === 'menu') && !this.params.get('q')) this.renderer.govern(rawMs); // ?q= = fixed benchmark
     this.step(dt);
     this.renderer.render(dt, this.time);
     if (this._hideLoadingAfterFrame) { this._hideLoadingAfterFrame = false; this.ui.show('loading', false); }
     if (this.settings.fps) {
       this._fpsA = (this._fpsA || 0) + dt; this._fpsN = (this._fpsN || 0) + 1;
-      if (this._fpsA > 0.5) { this.ui.fps(Math.round(this._fpsN / this._fpsA)); this._fpsA = 0; this._fpsN = 0; }
+      if (this._fpsA > 0.5) { { const rs = this.renderer.resScale ?? 1; this.ui.fps(Math.round(this._fpsN / this._fpsA) + (rs < 1 ? ` · %${Math.round(rs * 100)}` : '')); } this._fpsA = 0; this._fpsN = 0; }
     }
     this.input.endFrame();
   }

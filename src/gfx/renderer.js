@@ -32,7 +32,7 @@ export class Renderer {
   get canvas() { return this.renderer.domElement; }
 
   setQuality(q) {
-    this.qName = q; this.q = QUALITY[q] || QUALITY.high;
+    this.qName = q; this.q = QUALITY[q] || QUALITY.high; this.resScale = 1;
     this.reflection.setScale(this.q.refl);
     this._composerDirty = true;
     this.resize();
@@ -86,13 +86,34 @@ export class Renderer {
 
   resize() {
     const w = this.container.clientWidth || innerWidth, h = this.container.clientHeight || innerHeight;
-    const pr = Math.min(devicePixelRatio || 1, this.q.pr) * (this.q.pr < 1 ? 1 : 1);
-    this.renderer.setPixelRatio(this.q.pr < 1 ? this.q.pr : pr);
+    // resScale: dynamic resolution (0.6–1) driven by the game's 60 fps governor
+    const pr = Math.min(devicePixelRatio || 1, this.q.pr) * (this.resScale ?? 1);
+    this.renderer.setPixelRatio(Math.max(0.5, pr));
     this.renderer.setSize(w, h, false);
     this.renderer.domElement.style.width = '100%'; this.renderer.domElement.style.height = '100%';
     if (this.camera) { this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
     if (this.composer) this.composer.setSize(w, h, false);
     this.reflection.resize();
+  }
+
+  // 60 fps governor: called every frame with the raw frame time. Lowers the render resolution in
+  // 10% steps (down to 60%) while frames stay slow and raises it again once there is headroom.
+  // Resizes at most every 2 s (render targets are reallocated), so it never oscillates per frame.
+  govern(rawMs) {
+    if (rawMs > 250) return; // tab switch / hitch
+    const g = this._gov || (this._gov = { ema: 16.7, slow: 0, fast: 0, cool: 3 });
+    g.ema += (rawMs - g.ema) * 0.05; g.cool -= rawMs / 1000;
+    const sec = rawMs / 1000;
+    if (g.ema > 19) { g.slow += sec; g.fast = 0; } else if (g.ema < 14.5) { g.fast += sec; g.slow = 0; } else { g.slow = 0; g.fast = 0; }
+    if (g.cool > 0) return;
+    const s = this.resScale ?? 1;
+    if (g.slow > 1.5 && s > 0.6) this.setResScale(s - 0.1);
+    else if (g.fast > 5 && s < 1) this.setResScale(s + 0.1);
+  }
+  setResScale(v) {
+    this.resScale = Math.round(Math.min(1, Math.max(0.6, v)) * 10) / 10;
+    const g = this._gov; if (g) { g.cool = 2; g.slow = 0; g.fast = 0; }
+    this.resize();
   }
 
   render(dt, time) {
