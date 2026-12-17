@@ -21,7 +21,7 @@ export class Input {
     this.locked = false; this.wantLock = false;
     this.lastDevice = 'kbm';
     this.touchMove = { x: 0, y: 0 }; this.touchLook = { x: 0, y: 0 };
-    this.enabled = true;
+    this.enabled = true; this.haptics = true;
     this.isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 
     addEventListener('keydown', (e) => {
@@ -113,6 +113,14 @@ export class Input {
     };
   }
 
+  // short haptic pulse on the device the player is using (phone vibration or gamepad rumble)
+  rumble(strength = 0.5, ms = 100) {
+    if (!this.haptics) return;
+    try {
+      if (this.lastDevice === 'touch' && navigator.vibrate) navigator.vibrate(Math.round(ms * (0.5 + strength)));
+      else if (this.lastDevice === 'pad' && this.gp?.vibrationActuator) this.gp.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: strength, weakMagnitude: strength * 0.6 }).catch?.(() => {});
+    } catch (e) { /* not supported */ }
+  }
   // 'auto' follows the device (coarse pointer or a first touch), 'on'/'off' are the player's choice
   setTouchMode(m) { this.touchMode = m || 'auto'; this._applyTouch(); }
   get touchOn() { return this.touchMode === 'on' || (this.touchMode === 'auto' && this.isTouch); }
@@ -128,6 +136,7 @@ export class Input {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     let gp = null;
     for (const p of pads) if (p && p.connected) { gp = p; break; }
+    this.gp = gp;
     let gx = 0, gy = 0, glx = 0, gly = 0;
     this.padBtn = {};
     if (gp) {

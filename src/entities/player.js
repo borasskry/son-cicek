@@ -165,7 +165,7 @@ export class Player {
     const wasGround = this.onGround;
     if (this.pos.y <= ground && this.vel.y <= 0) {
       this.pos.y = ground; this.vel.y = 0; this.onGround = true; this.airDash = true;
-      if (this.slamming) { this.slamming = false; this.slamCd = 0.5; g.combat.playerSlam(this, AIR_SLAM); }
+      if (this.slamming) { this.slamming = false; this.slamCd = 0.5; g.combat.playerSlam(this, AIR_SLAM); g.input.rumble?.(0.7, 90); }
       if (!wasGround) { g.audio.play('land'); g.glow.burst(new THREE.Vector3(this.pos.x, ground + 0.05, this.pos.z), new THREE.Color(0.3, 0.45, 0.7), 8, 1.5, 0.4, 0.08, -2); }
     } else if (wasGround && this.vel.y <= 0 && this.pos.y - ground < 0.3) { this.pos.y = ground; this.vel.y = 0; this.onGround = true; }
     else this.onGround = false;
@@ -235,7 +235,7 @@ export class Player {
     n = Math.max(1, Math.round(n * (g.diff?.dmg ?? 1)));
     this.hp -= n; this.invuln = 0.75; this.hurtT = 0.35;
     if (from) { const d = this.pos.clone().sub(from).setY(0).normalize(); this.vel.x += d.x * 6; this.vel.z += d.z * 6; this.vel.y = Math.max(this.vel.y, 2.5); }
-    g.camera.addShake(0.45); g.hitStop(0.07); g.ui.flashDamage(); g.audio.play('hurt');
+    g.camera.addShake(0.45); g.hitStop(0.07); g.ui.flashDamage(); g.audio.play('hurt'); g.input.rumble?.(Math.min(1, 0.3 + n / 40), 110);
     g.sparks.burst(this.pos.clone().setY(this.pos.y + 0.8), new THREE.Vector3(0, 1, 0), new THREE.Color(1.6, 0.9, 0.4), 18, 6);
     g.onPlayerHit();
     if (this.hp <= 0) { this.hp = 0; this.dead = true; this.deadT = 0; this.atk = null; g.onPlayerDied(); }
