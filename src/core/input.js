@@ -47,6 +47,9 @@ export class Input {
     });
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === canvas;
+      // an unlock the game asked for itself (cutscene, menu) is not the player pressing Esc: the event
+      // arrives a frame later, when a quickly skipped cutscene may already be back in play
+      if (!this.locked && this._selfUnlock) { this._selfUnlock = false; return; }
       if (!this.locked && this.onUnlock) this.onUnlock();
     });
     this._setupTouch();
@@ -54,7 +57,7 @@ export class Input {
 
   _lock() { try { const r = this.canvas.requestPointerLock?.(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* needs gesture */ } }
   requestLock() { this.wantLock = true; if (!this.isTouch) this._lock(); }
-  releaseLock() { this.wantLock = false; if (document.pointerLockElement) document.exitPointerLock(); }
+  releaseLock() { this.wantLock = false; if (document.pointerLockElement) { this._selfUnlock = true; document.exitPointerLock(); } }
 
   _setupTouch() {
     const root = document.getElementById('touch');

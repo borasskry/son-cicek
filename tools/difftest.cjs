@@ -20,6 +20,24 @@ const { chromium } = require('playwright');
     return res;
   });
   for (const r of out) console.log(JSON.stringify(r));
+  // every checkpoint's respawn point stands on ground, not inside a wall, at every difficulty
+  const spawns = await p.evaluate(() => {
+    const bad = [];
+    for (const d of ['kolay', 'normal', 'zor']) {
+      game.save.difficulty = d;
+      for (let i = 0; i < game.levels.length; i++) {
+        game.startLevel(i, { skipIntro: true });
+        for (const c of game.checkpoints) {
+          const sp = game.cpSpawn(c), col = game.level.col;
+          const gy = col.groundAt(sp.pos.x, sp.pos.z, sp.pos.y + 0.5, 0.3);
+          const q = sp.pos.clone(); const r = col.resolve(q, 0.4, 1.4);
+          if (!isFinite(gy) || Math.abs(gy - sp.pos.y) > 0.5 || r.hit) bad.push(`${d} L${i + 1} z${c.z.toFixed(0)} ground ${gy} hit ${r.hit}`);
+        }
+      }
+    }
+    return bad;
+  });
+  console.log('checkpoint spawns', spawns.length ? 'FAIL ' + JSON.stringify(spawns) : 'OK');
   // resume keeps the run's difficulty
   const rs = await p.evaluate(() => {
     game.save.difficulty = 'kolay'; game.startLevel(0, { skipIntro: true });

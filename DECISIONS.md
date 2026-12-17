@@ -89,3 +89,4 @@
 - Sokak bölümlerinde gizli alan için yeni geometri oyulmadı: üretici zaten karanlık ara geçitler yapıyordu (görünmez duvarla kapalı). Birini seçip duvarı kaldırmak + zemin + kırılabilir barikat eklemek, birleştirilmiş cephe mesh'lerini bozmadan gerçek bir "gizli oda" verdi; bölüm yerleşimi (RNG akışı) değişmedi.
 - Bölüm 2'nin tek uygun ara geçidi başlangıç yakınında (z≈-2); arena içindeki geçit kullanılmadı. Çatı ve meydan bölümlerinde ara geçit yok → tanımdan kutu listesiyle kurulan iskele/balkon.
 - Gizli çiçek her oynayışta yeniden çıkar (puan için), ama başarım/toplam sayacı bölüm kimliğiyle bir kez sayılır.
+- Oynanış testi için oyuna 'bot modu' eklenmedi; bot yalnız input.keys/touchMove'u yazıp game.step'i çağırıyor → oyuncu ile aynı kod yolu test ediliyor.

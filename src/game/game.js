@@ -481,6 +481,17 @@ export class Game {
     const rawMs = now - this.last;
     let dt = Math.min(0.05, rawMs / 1000); this.last = now;
     this.autoQuality(rawMs);
+    this.step(dt);
+    this.renderer.render(dt, this.time);
+    if (this._hideLoadingAfterFrame) { this._hideLoadingAfterFrame = false; this.ui.show('loading', false); }
+    if (this.settings.fps) {
+      this._fpsA = (this._fpsA || 0) + dt; this._fpsN = (this._fpsN || 0) + 1;
+      if (this._fpsA > 0.5) { this.ui.fps(Math.round(this._fpsN / this._fpsA)); this._fpsA = 0; this._fpsN = 0; }
+    }
+    this.input.endFrame();
+  }
+  // one simulation tick without rendering (the loop renders after it; tools/playthrough.cjs calls it directly)
+  step(dt) {
     this.frameDt = dt;
     const inp = this.input;
     inp.update();
@@ -514,13 +525,6 @@ export class Game {
     Object.assign(this.audio.listener, { x: this.player.pos.x, z: this.player.pos.z, yaw: this.camera.yaw + Math.PI });
     WET.time.value = this.time;
     this.updateFocus();
-    this.renderer.render(dt, this.time);
-    if (this._hideLoadingAfterFrame) { this._hideLoadingAfterFrame = false; this.ui.show('loading', false); }
-    if (this.settings.fps) {
-      this._fpsA = (this._fpsA || 0) + dt; this._fpsN = (this._fpsN || 0) + 1;
-      if (this._fpsA > 0.5) { this.ui.fps(Math.round(this._fpsN / this._fpsA)); this._fpsA = 0; this._fpsN = 0; }
-    }
-    inp.endFrame();
   }
   // shorting lamp/neon: shower of sparks + flash + crackle (only near the camera)
   ambientSpark(p, k = 1) {

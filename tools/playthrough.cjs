@@ -1,0 +1,100 @@
+// Full playthrough bot: plays each level from its intro to the results screen through the real game
+// simulation (game.step, no rendering, fixed 1/30 s ticks) with simulated input only — no teleports.
+// It walks the route, fights, collects nearby flowers, reads lore, jumps gaps, and fights KOLOS.
+// usage: node tools/playthrough.cjs [url] [levels=1,2,3,4,5] [difficulty=normal]
+const { chromium } = require('playwright');
+const url = process.argv[2] || 'http://localhost:4173/';
+const levels = (process.argv[3] || '1,2,3,4,5').split(',').map((n) => +n - 1);
+const diff = process.argv[4] || 'normal';
+(async () => {
+  const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+  const p = await b.newPage({ viewport: { width: 640, height: 360 } });
+  const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+  await p.goto(url + '?q=low', { waitUntil: 'load' });
+  await p.waitForFunction(() => window.game && window.game.state === 'menu', null, { timeout: 90000 });
+  await p.evaluate(() => {
+    const g = game, T = g._THREE;
+    window.__bot = {
+      start(lv, diff) {
+        g.save.difficulty = diff; g.startLevel(lv, {});
+        if (!g._pauseWrapped) { const op = g.pause.bind(g); g._pauseWrapped = true; g.pause = () => { __bot.log.push('pause() ' + new Error().stack.split('\n').slice(2, 4).map((l) => l.trim().split(' ')[1]).join('<-')); op(); }; }
+        this.t = 0; this.best = 1e9; this.bestT = 0; this.unstick = 0; this.side = 1; this.atkT = 0; this.log = []; this.lastState = ''; this.read = new Set();
+      },
+      dirTo(x, z) { const P = g.player; const dx = x - P.pos.x, dz = z - P.pos.z, l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l, l]; },
+      press(k) { g.input.keys[k] = true; },
+      lane(z) {
+        const d = g.def;
+        if (d.roofs) { let r = d.roofs.find(([cx, zs, len]) => z <= zs + 0.5 && z >= zs - len - 0.5); if (!r) r = d.roofs.find(([cx, zs]) => zs < z) || d.roofs[d.roofs.length - 1]; return r[0]; }
+        if (d.canal) return 4;
+        return 0;
+      },
+      tick(dt) {
+        const P = g.player, inp = g.input; this.t += dt;
+        inp.keys = {}; inp.touchMove.x = 0; inp.touchMove.y = 0;
+        if (g.state !== this.lastState) { this.log.push(`${this.t.toFixed(0)}s ${g.state}`); this.lastState = g.state; }
+        if (g.state === 'cine') { if (this.t % 1 < dt) g.cutscene?.skip(); }
+        else if (g.state === 'note') g.closeNote();
+        else if (g.state === 'paused') { this.log.push(`${this.t.toFixed(0)}s pause (headless pointer-lock event) -> resume`); g.resume(); }
+        else if (g.state === 'play' && !P.dead) {
+          let tx, tz, mode = 'route';
+          const foes = g.enemies.filter((e) => !e.dead && e.alive !== false && Math.abs(e.pos.y - P.pos.y) < 2.2 && e.pos.distanceTo(P.pos) < 8);
+          const boss = g.boss && g.boss.active && !g.boss.dead ? g.boss : null;
+          const foe = foes.sort((a, b) => a.pos.distanceTo(P.pos) - b.pos.distanceTo(P.pos))[0];
+          const fl = g.flowers.filter((f) => f.alive && !f.t.goal && f.grow > 0.5 && Math.abs(f.pos.y - P.pos.y) < 0.8 && f.pos.z < P.pos.z + 3 && f.pos.distanceTo(P.pos) < 6)[0];
+          const lore = g.interactables.find((it) => !this.read.has(it) && it.pos.distanceTo(P.pos) < 9 && it.pos.z < P.pos.z + 4 && Math.abs(it.pos.y - P.pos.y) < 1);
+          if (boss) { tx = boss.pos.x; tz = boss.pos.z; mode = 'boss'; }
+          else if (foe) { tx = foe.pos.x; tz = foe.pos.z; mode = 'fight'; }
+          else if (lore) { tx = lore.pos.x; tz = lore.pos.z; mode = 'lore'; if (lore.pos.distanceTo(P.pos) < 1.4) { this.press('interact'); this.read.add(lore); } }
+          else if (fl) { tx = fl.pos.x; tz = fl.pos.z; mode = 'flower'; }
+          else {
+            const goal = g.level.spawns.goal;
+            if (P.pos.z - goal.z < 10) { tx = goal.x; tz = goal.z; } else { tz = P.pos.z - 6; tx = this.lane(tz); }
+          }
+          let [dx, dz, dist] = this.dirTo(tx, tz);
+          const tgt = mode === 'boss' ? boss : mode === 'fight' ? foe : null;
+          const reach = tgt ? (tgt.radius || 0.5) + 1.5 : 0;
+          if (tgt && dist < reach) {
+            // in range: face it, punch on a rhythm, dash away now and then
+            P.yaw = Math.atan2(dx, dz);
+            this.atkT -= dt; if (this.atkT <= 0) { this.press('attack'); this.atkT = 0.22; }
+            if (mode === 'boss' && Math.random() < 0.015) { dx = -dz; dz = dx; this.press('dash'); }
+            dx *= 0.15; dz *= 0.15;
+          } else if (mode === 'boss' && dist > 9 && P.energy > 30 && Math.random() < 0.05) this.press('shoot');
+          // stuck detection on the route
+          const prog = mode === 'route' ? P.pos.z : this.best;
+          if (prog < this.best - 0.4) { this.best = prog; this.bestT = this.t; }
+          if (mode !== 'route') this.bestT = this.t;
+          if (this.t - this.bestT > 3 && this.unstick <= 0) { this.unstick = 1.2; this.side = -this.side; this.bestT = this.t; this.log.push(`${this.t.toFixed(0)}s stuck at ${P.pos.x.toFixed(1)},${P.pos.z.toFixed(1)}`); }
+          if (this.unstick > 0) { this.unstick -= dt; dx = this.side; dz = -0.6; if (P.onGround) this.press('jump'); }
+          // gaps / water ahead: jump, and dash at the top
+          if (P.onGround) {
+            for (const k of [1.0, 1.8]) {
+              const gy = g.level.col.groundAt(P.pos.x + dx * k, P.pos.z + dz * k, P.pos.y + 0.3, 0.2);
+              if (!isFinite(gy) || gy < P.pos.y - 1.0) { this.press('jump'); this.gapJump = true; break; }
+            }
+          } else if (this.gapJump && P.vel.y < 1) { this.press('dash'); this.gapJump = false; }
+          if (P.onGround && !this.gapJump) this.gapJump = false;
+          const cy = g.camera.yaw;
+          const fx = -Math.sin(cy), fz = -Math.cos(cy), rx = Math.cos(cy), rz = -Math.sin(cy);
+          inp.touchMove.x = dx * rx + dz * rz; inp.touchMove.y = dx * fx + dz * fz;
+        }
+        g.step(dt); inp.endFrame();
+      },
+      run(n, dt) { for (let i = 0; i < n; i++) { this.tick(dt); if (g.state === 'results') break; } return this.status(); },
+      status() { const P = g.player; return { t: +this.t.toFixed(0), state: g.state, z: +P.pos.z.toFixed(1), x: +P.pos.x.toFixed(1), hp: Math.round(P.hp), deaths: g.deaths, kills: g.kills, flowers: `${g.flowersGot}/${g.flowersTotal}`, lore: g.loreFound, boss: g.boss ? Math.round(g.boss.hp) : null }; },
+    };
+  });
+  for (const lv of levels) {
+    await p.evaluate(([lv, diff]) => __bot.start(lv, diff), [lv, diff]);
+    let st, wall = Date.now();
+    for (let k = 0; k < 120; k++) {
+      st = await p.evaluate(() => __bot.run(450, 1 / 30));
+      if (st.state === 'results' || st.t > 1200) break;
+    }
+    const log = await p.evaluate(() => __bot.log.slice(-14));
+    console.log(`L${lv + 1} ${st.state === 'results' ? 'DONE' : 'NOT DONE'} ${JSON.stringify(st)} wall ${((Date.now() - wall) / 1000).toFixed(0)}s`);
+    console.log('   ' + log.join(' | '));
+  }
+  console.log('errors', errs.length ? [...new Set(errs)].slice(0, 10) : 'none');
+  await b.close();
+})();
