@@ -1,19 +1,25 @@
 name: GitHub Pages'e yayınla
 
+# Actions tabanlı Pages dağıtımı (Settings → Pages → Source: "GitHub Actions").
+# Pages henüz açık değilse (ör. gizli depo + ücretsiz plan) derleme yine yapılır ve yapıt yüklenir;
+# dağıtım adımı atlanıp nedeni uyarı olarak yazılır. Pages açıldığı anda bir sonraki push yayınlar.
+
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+  pages: write
+  id-token: write
 
 concurrency:
   group: pages
   cancel-in-progress: true
 
 jobs:
-  build-deploy:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,12 +28,33 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run build
-      # dist/ -> gh-pages dalı (Settings → Pages → "Deploy from a branch: gh-pages / root")
-      - uses: peaceiris/actions-gh-pages@v4
+      - run: npm run build # vite base: /son-cicek/
+      - uses: actions/upload-pages-artifact@v3
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./dist
-          publish_branch: gh-pages
-          force_orphan: true
-          commit_message: "Yayın: ${{ github.sha }}"
+          path: ./dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Pages açık mı?
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if out=$(gh api "repos/${{ github.repository }}/pages" --jq .build_type 2>&1); then
+            echo "build_type=$out"
+            if [ "$out" = "workflow" ]; then echo "enabled=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+            echo "::warning title=Pages kaynağı::Pages açık ama kaynak '$out'. Settings → Pages → Source: 'GitHub Actions' seçilince bu iş yayınlar."
+          else
+            echo "$out"
+            echo "::warning title=Pages kapalı::Bu depoda GitHub Pages etkin değil (gizli depolarda Pages ücretli plan ister). Depoyu herkese açık yapın ya da planı yükseltip Settings → Pages → Source: 'GitHub Actions' seçin; derleme yapıtı yüklendi, dağıtım atlandı."
+          fi
+          echo "enabled=false" >> "$GITHUB_OUTPUT"
+      - name: Dağıt
+        id: deployment
+        if: steps.check.outputs.enabled == 'true'
+        uses: actions/deploy-pages@v4

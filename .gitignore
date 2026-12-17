@@ -3,3 +3,4 @@ dist
 docs/screens/*.png
 !docs/screens/latest-*.png
 *.log
+dist-test
