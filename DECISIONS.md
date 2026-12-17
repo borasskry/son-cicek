@@ -93,3 +93,5 @@
 - Zor ayarı bot ölçümüyle seçildi: Normal'de hasarsıza yakın bitiren, kaçınan bot Zor'da 4–11 denemede bitiriyor; insan oyuncu için 'zor ama adil' aralık.
 - Solak düzeni ayrı CSS konumlarıyla değil düğme kümesini aynalayarak (scaleX(-1), içerik geri aynalı) yapıldı: tek düzen tanımı, iki yön.
 - Gamepad ayar gezintisi mevcut menü odağına [data-set] kontrollerini ekleyerek yapıldı (ayrı odak sistemi yerine); sol/sağ değer değiştirir, tekrar sayacı uygulama sonrası başlar ki yavaş kalite geçişi seçenek atlamasın.
+- Tur 3 mesajı 16:02'de geldi, istenen 11:20 bitişi geçmişti: iş ~75 dk'lık zaman kutusuyla (17:20'ye kadar) sınırlandı, öncelik Bölüm 2 gizli alanı → hız koşusu → Arena → bot düzeltmesi.
+- Bölüm 2 gizli alanı için ara geçit yerine Final'deki balkon yapısı kullanıldı: kanal bölümünde ileri kısımda başka ara geçit yok (yalnız bitişte z≈-139), balkon kodu hazır ve testli.

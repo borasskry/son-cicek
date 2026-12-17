@@ -31,8 +31,8 @@ const shotDir = process.argv[3] || '/tmp';
       } else if (lv === 3) {
         P.setPosition(new g._THREE.Vector3(5.2, 0, fp.z), 0); P.vel.set(0, 0, 0); stopAtFlower = true;
         step(1, 0, 150, (i) => P.onGround && P.pos.x > 5.7 && P.pos.x < 6.6);
-      } else {
-        P.setPosition(new g._THREE.Vector3(-5.3, 0, 6.2), Math.PI); P.vel.set(0, 0, 0); stopAtFlower = true;
+      } else { // crate steps (Bölüm 2, Final): walk -Z from just behind the first crate, hopping up
+        const c0 = S.def.boxes[0]; P.setPosition(new g._THREE.Vector3(c0[0], c0[1], c0[2] + 2), Math.PI); P.vel.set(0, 0, 0); stopAtFlower = true;
         let last = -99; step(0, 1, 240, (i) => { if (P.pos.z < fp.z + 0.2) return false; if (P.onGround && i - last > 14) { last = i; return true; } return false; });
       }
       out.pos = [P.pos.x, P.pos.y, P.pos.z].map((v) => +v.toFixed(2)).join(',');

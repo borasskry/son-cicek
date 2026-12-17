@@ -37,7 +37,8 @@ export const LEVELS = [
   },
   {
     id: 2, name: 'Bölüm 2', title: 'Sular Altında', place: 'Kanal Mahallesi', theme: 'canal', layout: 'street', canal: true, seed: 23, length: 150,
-    secret: { kind: 'alley', z: -1.7, s: 1 },
+    // late-level secret: crate steps on the left sidewalk up to a shuttered balcony on the facade
+    secret: { kind: 'ledge', flower: [-8.2, 2.55, -95.9], light: [-7.9, 3.45, -95.6], boxes: [[-8.3, 0.15, -91.4, 1.1, 0.8, 1.1, 'crate'], [-8.3, 0.15, -92.6, 1.1, 1.6, 1.1, 'crate'], [-8.15, 2.4, -95, 1.7, 0.15, 3.4, 'metal'], [-7.33, 2.55, -95.2, 0.06, 0.9, 3, 'metal'], [-8.15, 2.55, -96.67, 1.7, 0.9, 0.06, 'metal'], [-7.45, 0.15, -96.5, 0.1, 2.25, 0.1, 'deco'], [-7.45, 0.15, -93.5, 0.1, 2.25, 0.1, 'deco']] },
     music: { root: 55 }, rain: 1.25, par: 330,
     start: { x: 4, z: 8 },
     bridges: [-18, -47, -77, -106, -133],

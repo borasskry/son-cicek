@@ -61,6 +61,8 @@
   - Titreşim: hasar alınca ve yere ezme inişinde telefon titreşimi / gamepad rumble (kullanılan cihaza göre), Ayarlar → "Titreşim" ile kapatılabilir.
   - Ayarlar → Dokunmatik düzen: "Düğmeler solda (solak)" — düğme kümesi aynalanır (etiketler düz kalır), sanal çubuk sağ yarıya geçer.
   - Gamepad ile Ayarlar: açılır listeler, kaydırıcılar ve onay kutuları artık odak durağı (önceden gamepad yalnız düğmelere ulaşabiliyordu, ayar değiştirilemiyordu). Yukarı/aşağı satır seçer, sol/sağ değeri değiştirir (basılı tutunca tekrarlar), A onay kutusunu/listeyi çevirir; odaktaki satır parlıyor. Tekrar sayacı değişiklik uygulandıktan sonra başlıyor, böylece yavaş kalite geçişi seçenek atlatmıyor. Test: `node tools/padnavtest.cjs` (gamepad taklidiyle).
+- **Tur 3 (2026-12-17, öğleden sonra) — modlar ve tekrar oynanabilirlik; doğrudan main, grafik/ses turuyla paralel**:
+  - Bölüm 2'nin gizli alanı başlangıçtaki ara geçitten (z≈-1.7) bölümün ileri kısmına taşındı: z≈-95'te sol kaldırımda sandık basamaklarıyla çıkılan kepenkli balkon. `secrettest` artık sandık basamaklı gizli alanlarda yürüyüşü ilk sandıktan başlatıyor (Bölüm 2 ve Final aynı yol).
 
 ## Sonraki tur için notlar
 
