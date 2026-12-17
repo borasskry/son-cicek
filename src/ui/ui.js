@@ -76,7 +76,7 @@ export class UI {
       const b = document.createElement('button');
       b.dataset.act = 'chapter'; b.dataset.idx = i;
       const best = save.best[L.id] || 0;
-      b.innerHTML = `<span class="cn">${L.name.toUpperCase()}</span><span class="ct">${L.title}</span><span class="cp">${L.place}</span><span class="cs">${best ? 'En iyi: ' + best.toLocaleString('tr-TR') : ''}</span>`;
+      b.innerHTML = `<span class="cn">${L.name.toUpperCase()}</span><span class="ct">${L.title}</span><span class="cp">${L.place}</span><span class="cs">${best ? 'En iyi: ' + best.toLocaleString('tr-TR') : ''}</span>${L.secret ? `<span class="csec${(save.secrets || []).includes(L.id) ? ' got' : ''}">${(save.secrets || []).includes(L.id) ? '❁ Gizli çiçek bulundu' : '❁ Gizli çiçek: ?'}</span>` : ''}`;
       if (i > save.unlocked) b.disabled = true;
       b.addEventListener('click', (e) => { e.stopPropagation(); this.g.audio.play('uiOk'); this.action('chapter', b); });
       list.appendChild(b);
@@ -206,6 +206,8 @@ export class UI {
     const r = save.run, L = levels[Math.min(save.lastLevel ?? 0, levels.length - 1)];
     cont.innerHTML = 'Devam Et' + (L ? `<small class="cont-sub">${L.name} · ${L.title}${r && r.level === levels.indexOf(L) ? ` — kontrol noktası ${r.cp + 1}` : ''}</small>` : '');
     this.setDiffLabel(this.g.diffChoice);
+    const ab = $('#menu [data-act=achievements]');
+    if (ab && this.g.ach) ab.innerHTML = `Başarımlar <small class="ach-mini">${this.g.ach.count}/${ACHIEVEMENTS.length}</small>`;
     const total = Object.values(save.best).reduce((a, b) => a + b, 0);
     $('.hiscore').textContent = total ? `EN YÜKSEK TOPLAM SKOR · ${total.toLocaleString('tr-TR')}` : '';
   }

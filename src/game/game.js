@@ -339,7 +339,7 @@ export class Game {
     if (this.state !== 'play') return;
     this.state = 'paused'; this.input.releaseLock(); this.ui.setRoot('pause');
     const m = Math.floor(this.levelTime / 60), s = Math.floor(this.levelTime % 60);
-    this.ui.pauseStats(`${this.def.name} · ${this.def.title} — ${m}:${String(s).padStart(2, '0')} · Çiçek ${this.flowersGot}/${this.flowersTotal}`);
+    this.ui.pauseStats(`${this.def.name} · ${this.def.title} — ${m}:${String(s).padStart(2, '0')} · Çiçek ${this.flowersGot}/${this.flowersTotal}${this.secretGot ? ' · ❁ gizli çiçek' : ''} · ${this.diff.label}`);
   }
   resume() { if (this.state !== 'paused') return; this.state = 'play'; this.ui.setRoot(null); this.input.requestLock(); }
   openNote(def, first) {
@@ -493,6 +493,9 @@ export class Game {
   // one simulation tick without rendering (the loop renders after it; tools/playthrough.cjs calls it directly)
   step(dt) {
     this.frameDt = dt;
+    // the touch overlay covers the whole screen: only while actually playing, never over pause/note/results
+    const tp = this.state === 'play' || this.state === 'dead';
+    if (tp !== this._touchPlay) { this._touchPlay = tp; document.getElementById('touch').classList.toggle('play', tp); if (!tp) this.input.resetTouch?.(); }
     const inp = this.input;
     inp.update();
     // menus

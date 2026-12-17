@@ -33,6 +33,24 @@ const { chromium, devices } = require('playwright');
   }
   await p.waitForTimeout(400);
   await p.screenshot({ path: process.argv[3] || '/tmp/touch.png' });
+  // pause via the II button, then the pause menu must be tappable (overlay must not cover it)
+  const pr = await p.evaluate(() => { const e = document.querySelector('#touch [data-action=pause]').getBoundingClientRect(); return { x: e.x + e.width / 2, y: e.y + e.height / 2 }; });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pt(pr.x, pr.y, 3)] });
+  await p.waitForFunction(() => game.state === 'paused', null, { timeout: 20000 }).catch(() => {});
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  const ps = await p.evaluate(() => { const b = document.querySelector('#pause [data-act=resume]').getBoundingClientRect(); const x = b.x + b.width / 2, y = b.y + b.height / 2; const top = document.elementFromPoint(x, y); return { state: game.state, x, y, top: top && (top.closest('button')?.dataset.act || top.id || top.className) }; });
+  console.log('pause menu', JSON.stringify(ps), ps.state === 'paused' && ps.top === 'resume' ? 'OK' : 'FAIL');
+  await p.touchscreen.tap(ps.x, ps.y);
+  await p.waitForTimeout(500);
+  const st = await p.evaluate(() => game.state);
+  console.log('resume by tap', st, st === 'play' ? 'OK' : 'FAIL');
+  // note panel close button reachable
+  await p.evaluate(() => game.openNote(game.level.def.notes[0]));
+  await p.waitForTimeout(300);
+  const nb = await p.evaluate(() => { const b = document.querySelector('#note [data-act=closeNote]'); if (!b) return null; const r = b.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { x: r.x + r.width / 2, y: r.y + r.height / 2, top: top?.closest('button')?.dataset.act }; });
+  if (nb) { await p.touchscreen.tap(nb.x, nb.y); await p.waitForTimeout(400); }
+  const ns = await p.evaluate(() => game.state);
+  console.log('note close by tap', JSON.stringify(nb), ns, ns === 'play' ? 'OK' : 'FAIL');
   // settings: off hides overlay
   await p.evaluate(() => game.setSetting('touch', 'off'));
   const off = await p.evaluate(() => getComputedStyle(document.getElementById('touch')).display);

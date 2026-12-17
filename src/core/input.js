@@ -105,6 +105,12 @@ export class Input {
       }
     };
     root.addEventListener('touchend', end); root.addEventListener('touchcancel', end);
+    // overlay hidden mid-touch (pause/note): forget fingers so the next touch starts clean
+    this.resetTouch = () => {
+      stickId = null; lookId = null; this.touchBtn = {}; this.touchMove.x = this.touchMove.y = 0;
+      knob.style.transform = ''; stick.classList.remove('show'); home();
+      root.querySelectorAll('.down').forEach((b) => { b.classList.remove('down'); b._tid = null; });
+    };
   }
 
   // 'auto' follows the device (coarse pointer or a first touch), 'on'/'off' are the player's choice
