@@ -105,3 +105,5 @@
 - Pages: gh-pages dalına yayın yerine resmî Actions dağıtımı (upload-pages-artifact + deploy-pages). İş önce Pages'in açık ve kaynağın "GitHub Actions" olduğunu API ile kontrol ediyor; değilse uyarı yazıp yeşil bitiyor — gizli depoda her push kırmızı olmasın, Pages açılınca ek değişiklik gerekmeden yayınlasın.
 - vite base '/son-cicek/' (Pages alt yolu); yerel testler kök adres beklediği için `npm run build:test` (base ./, dist-test) + `npm run serve:test` (4173) eklendi.
 - Kısa ekran menüsü kaydırma yerine iki sütun: 10 giriş tek bakışta görünsün; sütun sırası (grid-auto-flow: column) okuma ve gamepad yukarı/aşağı sırasıyla uyumlu.
+- Parkur/gizli kutular yeni materyal yerine bölümün paylaşılan ıslak materyallerini kullanır (sahneyle tutarlı yansıma/ıslaklık, ek doku belleği yok); okunabilirlik için ayrı ışık yerine kenar lamba şeridi + 2 öncelikli havuz ışığı.
+- Oyuncu okunabilirliği için kameraya bağlı tek düşük menzilli dolgu ışığı (LightPool dışında, sabit 1 ışık): siluet sorunu genel pozlamayı artırmadan çözülür.

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Flower } from './flower.js';
+import { sizedBox, levelBoxMat } from '../world/parkour.js';
 
 // One hidden spot per level, holding a secret flower (does not count toward the level's flower total).
 //  alley: one of the street's dark alley gaps (normally sealed by an invisible wall) is opened behind a
@@ -24,7 +25,10 @@ export class SecretArea {
     this.em = game.pool.add(def.light ? new THREE.Vector3(...def.light) : fp.clone().setY(fp.y + 1.2), '#b77bff', 5, 6);
   }
   box(x, y, z, sx, sy, sz, mat, { collide = true, ry = 0, list = this.meshes } = {}) {
-    const m = new THREE.Mesh(this.geo, mat); m.scale.set(sx, sy, sz); m.position.set(x, y + sy / 2, z); m.rotation.y = ry;
+    // level-textured boxes (crate rust / dark metal) get their own size-scaled UVs; glow/plain ones share a unit cube
+    const lvl = mat === this.game.level.mats?.crate || mat === this.game.level.mats?.darkMetal;
+    const m = new THREE.Mesh(lvl ? sizedBox(sx, sy, sz) : this.geo, mat); if (!lvl) m.scale.set(sx, sy, sz); m.position.set(x, y + sy / 2, z); m.rotation.y = ry;
+    if (lvl) m.userData.ownGeo = true;
     m.castShadow = false; this.game.scene.add(m); list.push(m);
     if (collide) this.cols.push(this.game.level.col.addCentered(x, y, z, sx, sy, sz));
     return m;
@@ -51,7 +55,7 @@ export class SecretArea {
     return new THREE.Vector3(s * (bx + 5.6), 0.15, z);
   }
   buildLedge(def) {
-    for (const [x, y, z, sx, sy, sz, kind] of def.boxes || []) this.box(x, y, z, sx, sy, sz, this.mats[kind === 'deco' ? 'metal' : kind] || this.mats.metal, { collide: kind !== 'deco' });
+    for (const [x, y, z, sx, sy, sz, kind] of def.boxes || []) this.box(x, y, z, sx, sy, sz, levelBoxMat(this.game.level, kind), { collide: kind !== 'deco' });
     return new THREE.Vector3(...def.flower);
   }
   spawnFlower() {
@@ -98,7 +102,7 @@ export class SecretArea {
   }
   dispose() {
     const g = this.game;
-    for (const m of [...this.meshes, ...this.pieces]) g.scene.remove(m);
+    for (const m of [...this.meshes, ...this.pieces]) { g.scene.remove(m); if (m.userData.ownGeo) m.geometry.dispose(); }
     for (const b of this.cols) b.active = false;
     if (this.em) g.pool.remove(this.em);
     this.geo.dispose(); for (const m of Object.values(this.mats)) m.dispose();

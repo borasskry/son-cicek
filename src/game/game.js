@@ -563,6 +563,17 @@ export class Game {
     if (!this.eyeSpot) {
       this.eyeSpot = new THREE.SpotLight('#5cc8ff', 0, 11, 0.62, 0.7, 1.6);
       this.scene.add(this.eyeSpot, this.eyeSpot.target);
+      // play-camera fill: the third-person view sees PAS-7 from behind, where no street light reaches —
+      // a soft cool light above/behind the camera keeps its silhouette and wet rust readable (like the reference)
+      this.camFill = new THREE.PointLight('#9db8e8', 0, 4.6, 1.5);
+      this.scene.add(this.camFill);
+    }
+    {
+      const P = this.player, C = this.camera.cam.position, F = this.camFill;
+      const on = (this.state === 'play' || this.state === 'dead') && P.rig.root.visible;
+      _EYE.set(C.x - P.pos.x, 0, C.z - P.pos.z); const l = _EYE.length() || 1;
+      F.position.set(P.pos.x + (_EYE.x / l) * 1.6, P.pos.y + 2.1, P.pos.z + (_EYE.z / l) * 1.6);
+      F.intensity += ((on ? 5 : 0) - F.intensity) * 0.2;
     }
     const P = this.player, h = P.rig.parts.head.getWorldPosition(_EYE), fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
     // battery glow: soft fill behind the robot so its back and the wet ground around it read in dark levels

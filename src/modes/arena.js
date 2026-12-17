@@ -190,7 +190,7 @@ export class ArenaMode {
   hud(on) {
     if (!this.el) {
       const hud = document.getElementById('hud'); if (!hud) return;
-      this.el = document.createElement('div'); this.el.className = 'arena-hud'; hud.appendChild(this.el);
+      this.el = document.createElement('div'); this.el.className = 'arena-hud'; this.el.innerHTML = '<label></label><div class="bar"><i></i></div>'; hud.appendChild(this.el);
     }
     this.el.classList.toggle('on', on);
     this.el.parentNode?.classList.toggle('arena-on', on); // no level flowers to count in the arena
@@ -199,6 +199,10 @@ export class ArenaMode {
     if (!this.el) return;
     const alive = this.waveEnemies.length + Math.max(0, (this.pending || 0) - (this.spawned || 0));
     const txt = this.phase === 'fight' ? `DALGA ${this.wave} · ${alive} robot` : this.phase === 'choose' ? `DALGA ${this.wave} TEMİZ · çiçek seç` : `DALGA ${this.wave + 1} · ${Math.ceil(Math.max(0, this.restT))}`;
-    if (this._txt !== txt) { this._txt = txt; this.el.textContent = txt; }
+    if (this._txt !== txt) { this._txt = txt; this.el.firstChild.textContent = txt; }
+    // bar: robots left in the wave / time left to choose / countdown to the next wave
+    const k = this.phase === 'fight' ? alive / Math.max(1, this.pending || 1) : this.phase === 'choose' ? Math.max(0, this.restT) / 14 : Math.max(0, this.restT) / 3.5;
+    this.el.lastChild.firstChild.style.transform = `scaleX(${Math.min(1, k).toFixed(3)})`;
+    this.el.classList.toggle('rest', this.phase !== 'fight');
   }
 }

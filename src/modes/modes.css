@@ -1,13 +1,18 @@
-/* Hız koşusu zamanlayıcısı + Arena HUD/panels (kept out of style.css: graphics round edits that file) */
+/* Hız koşusu zamanlayıcısı + Arena HUD: same type and glow language as the score / boss bar */
 .sr-timer { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); display: none; flex-direction: column; align-items: center; gap: 1px; pointer-events: none; font-variant-numeric: tabular-nums; text-shadow: 0 0 8px rgba(0,0,0,0.8); }
 .sr-timer.on { display: flex; }
-.sr-timer b { font-size: 22px; letter-spacing: 0.06em; color: #e9f6ff; font-weight: 600; }
-.sr-timer span { font-size: 11px; letter-spacing: 0.12em; color: #9fb3c8; text-transform: uppercase; }
-.sr-timer.behind b { color: #ffb59a; }
+.sr-timer b { font-family: var(--disp); font-size: 24px; letter-spacing: 0.08em; color: #f2f6ff; font-weight: 700; text-shadow: 0 0 14px rgba(79,216,255,0.5); }
+.sr-timer span { font-size: 10px; letter-spacing: 0.24em; color: var(--dim); text-transform: uppercase; }
+.sr-timer.behind b { color: #ffb36b; text-shadow: 0 0 14px rgba(255,106,106,0.55); }
 @media (max-height: 420px) { .sr-timer { top: 6px; } .sr-timer b { font-size: 17px; } }
-.arena-hud { position: absolute; top: 58px; left: 50%; transform: translateX(-50%); display: none; pointer-events: none; font-size: 13px; letter-spacing: 0.22em; color: #c8ffd0; text-shadow: 0 0 10px rgba(120,255,140,0.55), 0 0 4px #000; white-space: nowrap; }
+.arena-hud { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); display: none; pointer-events: none; text-align: center; width: min(320px, 60vw); }
+.arena-hud label { font-family: var(--disp); font-size: 13px; letter-spacing: 0.3em; color: #c6ff8a; text-shadow: 0 0 10px #8cff3a, 0 0 3px #000; white-space: nowrap; }
+.arena-hud .bar { height: 4px; margin-top: 5px; background: rgba(255,255,255,0.08); clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 4px 100%); }
+.arena-hud .bar i { display: block; height: 100%; background: linear-gradient(90deg, #6aff3a, #d4ff5a); box-shadow: 0 0 10px #8cff3a; transform-origin: left; transition: transform .2s; }
+.arena-hud.rest label { color: #ffe9b8; text-shadow: 0 0 10px var(--gold), 0 0 3px #000; }
+.arena-hud.rest .bar i { background: linear-gradient(90deg, var(--gold), #fff2c8); box-shadow: 0 0 10px var(--gold); }
 .arena-hud.on { display: block; }
 .menu-nav .arena-sub { display: block; font-size: 11px; letter-spacing: 0.1em; color: #8fa6bd; text-transform: none; }
-@media (max-height: 420px) { .arena-hud { top: 40px; font-size: 11px; } }
+@media (max-height: 420px) { .arena-hud { top: 44px; } .arena-hud label { font-size: 11px; } }
 #hud.arena-on .flowers { display: none; }
 @media (max-height: 420px) { .menu-nav .arena-sub { display: none; } }
