@@ -10,3 +10,4 @@
 .menu-nav .arena-sub { display: block; font-size: 11px; letter-spacing: 0.1em; color: #8fa6bd; text-transform: none; }
 @media (max-height: 420px) { .arena-hud { top: 40px; font-size: 11px; } }
 #hud.arena-on .flowers { display: none; }
+@media (max-height: 420px) { .menu-nav .arena-sub { display: none; } }

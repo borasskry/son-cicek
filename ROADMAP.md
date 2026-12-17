@@ -77,6 +77,14 @@ Durum: `[ ]` yapılacak · `[~]` sürüyor · `[x]` bitti
 - [x] Uçtan uca oynanış botu (`tools/playthrough.cjs`), tüm bölümler Normal/Kolay'da bitiyor
 - [ ] Sonraki fikirler: botun KOLOS'ta kaçınması (Zor dengesini ölçmek için), dokunmatikte nişan yardımı, başarım ilerlemesi için toast (ör. "Arşivci 12/15")
 
+## M16 — Modlar ve tekrar oynanabilirlik turu
+- [x] Arena / Hayatta Kalma: dalgalar (tüm tipler + Siper), dalga arası çiçek seçimi, tek can, zorluk başına en iyi puan/dalga
+- [x] Hız koşusu: bölüm + toplam süre, zorluk başına en iyi süreler, Ayarlar'da zamanlayıcı
+- [x] Bölüm 2 gizli alanı bölümün ileri kısmına (balkon)
+- [x] Bölüm 1'de isteğe bağlı parkur + bonus çiçek, Bölüm 1-2'de yeni düşman yerleşimleri
+- [x] Oynanış botu: dövüşte sıkışınca geri çekil + yandan dolan, Gözcü'ye ateş
+- [ ] Sonraki fikirler: arenada mini boss ve başarımlar, hız koşusu ara süreleri, parkurun diğer bölümlere yayılması
+
 ## M13+ — Cila turları
 - [x] Bellek: bölüm geçişlerinde GPU geometri/materyal sızıntısı giderildi
 - [x] Robot gözleri kafaya oturtuldu, Işık Çiçeği referans paleti, taneli ıslak asfalt, sıcak vitrinler, kablo demetleri
