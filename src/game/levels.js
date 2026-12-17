@@ -82,9 +82,9 @@ export const LEVELS = [
     ],
     enemies: [
       E('hantal', 0, -26), E('cakal', -3, -40), E('gozcu', 3.6, -56, { y: 0 }),
-      E('cakal', 2, -70), E('cakal', -2, -72), E('hantal', 3, -86), E('gozcu', -4, -100),
-      E('cakal', 3, -112), E('hantal', -3, -120), E('gozcu', 4, -126),
-      E('hantal', -3, -148), E('hantal', 3, -150), E('cakal', 0, -152), E('gozcu', -5, -154),
+      E('cakal', 2, -70), E('cakal', -2, -72), E('siper', 0, -84, { patrol: 2 }), E('hantal', 3, -88), E('gozcu', -4, -100),
+      E('cakal', 3, -112), E('siper', -2, -118), E('hantal', 3, -121), E('gozcu', 4, -126),
+      E('hantal', -3, -148), E('siper', 3, -150), E('cakal', 0, -152), E('gozcu', -5, -154),
     ],
     notes: [
       { id: 'n3_1', x: 7.6, z: -44, title: 'Üretim hattı raporu', text: 'HAT 7 — PAS SERİSİ (Bahçıvan/Bakım)\nDurum: ÜRETİMİ DURDURULDU.\nGerekçe: Ağ komutlarına “gecikmeli ve isteksiz” yanıt.\nEk not (el yazısı): İsteksiz değiller. Önce soruyorlar. Fark var. — E.A.' },
@@ -110,8 +110,8 @@ export const LEVELS = [
       F('kok', 0, -162),
     ],
     enemies: [
-      E('cakal', 2, -20), E('gozcu', -3, -44), E('cakal', 3, -62), E('hantal', 0, -84), E('gozcu', -4, -92),
-      E('cakal', -2, -108), E('cakal', 2, -128), E('hantal', -4, -150), E('hantal', 4, -154), E('gozcu', 0, -158), E('cakal', 0, -146),
+      E('cakal', 2, -20), E('gozcu', -3, -44), E('cakal', 3, -62), E('siper', 0, -77, { patrol: 2 }), E('hantal', 2, -86), E('gozcu', -4, -92),
+      E('cakal', -2, -108), E('siper', 0, -124, { patrol: 1.5 }), E('cakal', 2, -128), E('hantal', -4, -150), E('siper', 1.5, -150), E('gozcu', 0, -158), E('cakal', 0, -146),
     ],
     notes: [
       { id: 'n4_1', x: 5, z: -36, title: 'Anten bakım kartı', text: 'Kule 12 yayın anteni. Son bakım: PAS-7.\nNot: Robot, işi bitince yarım saat boyunca şehre baktı. Neden diye sordum. Ekranına tek kelime yazdı: “GÜZEL.”' },
@@ -151,6 +151,7 @@ export const STORY = {
   ],
   intro3: [
     { cam: [[-5, 3, 12], [0, 2, -10]], to: [[-3, 2, 6], [0, 2, -20]], dur: 6, sub: [[0.3, 'Pas Fabrikası. Benim ilk açtığım gözler burada yandı.'], [3.2, 'Buhar borularına dikkat. Konteynerlerin üstünde çiçekler var — sandıklardan basamak yapabilirim.']] },
+    { cam: [[3, 1.6, -76], [0, 1.2, -84]], to: [[2, 1.4, -79], [0, 1.2, -84]], dur: 5, sub: [[0.3, 'Hatlar yeni bir model üretmiş: kalkanlı Siper.'], [2.6, 'Önden vurursam kalkanı her şeyi tutar. Arkasına atılmalıyım… ya da elektrikli aparkatla kalkanını kırmalıyım.']] },
   ],
   outro3: [
     { rel: true, cam: [[-4, 2.5, 5], [0, 1, 0]], to: [[-2.5, 1.5, 3], [0, 1.2, 0]], dur: 5, sub: [[0.3, 'Üçüncü Kök Çiçeği.'], [2.6, 'Merkeze giden yollar çökmüş. Tek yol yukarıda: çatılar.']] },

@@ -138,6 +138,8 @@ export class AudioEngine {
         break;
       case 'hurt': this.osc('square', 240, 90, 0.25, 0.14, t, out, { filter: this.lp(1600) }); this.noise(0.12, 0.2, t, out, 'bandpass', 1200, 400, 1.5); this.osc('sine', 2600, 1800, 0.1, 0.04, t, out); break;
       case 'shieldHit': this.osc('sine', 1500, 1500, 0.5, 0.12, t, out); this.osc('sine', 2250, 2250, 0.4, 0.06, t, wet); break;
+      case 'block': this.osc('square', 900, 700, 0.08, 0.07, t, out, { filter: this.bp(1800, 4) }); this.osc('sine', 2400, 2300, 0.18, 0.05, t, wet); this.noise(0.05, 0.12, t, out, 'highpass', 4000, 4000, 1); break;
+      case 'shieldBreak': this.noise(0.4, 0.3, t, out, 'bandpass', 3000, 600, 1.5); this.osc('square', 600, 90, 0.4, 0.1, t, out, { filter: this.lp(2000) }); this.osc('sine', 1900, 1200, 0.5, 0.05, t, wet); break;
       case 'deflect': this.osc('triangle', 1800, 2600, 0.25, 0.15, t, out); this.osc('sine', 3600, 3600, 0.3, 0.05, t, wet); break;
       case 'empty': this.osc('square', 200, 180, 0.04, 0.05, t, out, { filter: this.lp(900) }); break;
       case 'pickup': {

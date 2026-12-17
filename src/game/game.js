@@ -48,7 +48,7 @@ export class Game {
     this.ui = new UI(this);
     this.applySettings();
     this.enemies = []; this.flowers = []; this.interactables = []; this.checkpoints = [];
-    window.game = this; this._THREE = THREE;
+    window.game = this; this._THREE = THREE; this._Enemy = Enemy;
     const unlockAudio = () => { this.audio.init(); };
     addEventListener('pointerdown', unlockAudio); addEventListener('keydown', unlockAudio); addEventListener('touchstart', unlockAudio);
     this.input.onUnlock = () => { if (this.state === 'play' && !this.input.isTouch) this.pause(); };

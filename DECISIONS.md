@@ -65,3 +65,7 @@
 - Neon Çarşı'da kablo yoğunluğu 1→1.7: referanstaki gibi kuleler arası sarkan kablo demetleri açık göğe karşı siluet veriyor (birleştirilmiş geometri, çizim çağrısı değişmedi).
 - Yağmur sıçramaları kameraya 1.5 m'den yakın doğmuyor, taç parçacığı küçük ve sönük: menüde robotun ayağında beyaz bokeh topları oluşuyordu.
 - Vitrin iç ışıkları ayrı, çoğunlukla sıcak amber paletten (tema başına 'shop'); neon renkler tabelalarda kaldı: büyük pembe vitrinler kadrajı boğuyordu, referans soğuk pus + amber pencere + küçük neon vurgular. Tek rng.pick korunarak yerleşim değişmedi.
+- Düşman YZ 2.0: görüş ışını her kare değil 0.15–0.25 sn'de bir; kaybedilen oyuncu için "arama" durumu (son görülen konuma git, etrafa bak, 7 sn sonra devriyeye dön, sarı "?"); fark eden düşman 10 m içindeki devriyeleri uyarır (tek sıçrama, zincirleme yok).
+- Aynı anda en fazla 2 yakın dövüşçü saldırı hazırlığına girebilir; sırası gelmeyenler oyuncunun 3.8 m çevresinde döner — kalabalık dövüşler okunur kalıyor, haksız üçlü vuruşlar yok.
+- Çakallar yandan sarar ve gelen enerji küresinden %60 olasılıkla yana kaçar (2.2 sn bekleme); Hantal'ın ezmesinden önce yerde dolan kırmızı uyarı diski, Gözcü atıştan önce oyuncuya titreyen kırmızı nişan çizgisi çiziyor.
+- Yeni düşman Siper (Bölüm 3–4): önden gelen yumruk ve küreleri bloklar; elektrikli aparkat (ve havadan ezme) kalkanı 3.2 sn kırar, arkadan vuruş her zaman işler. Kalkan kola değil göğse bağlı (kol animasyonu kalkanı başın üstüne taşıyordu). İlk blokta bir kez ipucu gösterilir.

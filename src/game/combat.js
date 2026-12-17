@@ -5,12 +5,14 @@ import { glowTexture } from '../gfx/textures.js';
 const orbGeo = new THREE.SphereGeometry(0.13, 12, 8);
 
 export class Combat {
-  constructor(game) { this.game = game; this.projectiles = []; this.arcs = []; this.waves = []; }
+  constructor(game) { this.game = game; this.projectiles = []; this.arcs = []; this.waves = []; this.teles = []; }
   clear() {
-    for (const p of this.projectiles) this.game.scene.remove(p.mesh);
+    for (const p of this.projectiles) { this.game.scene.remove(p.mesh); p.mesh.material.dispose(); p.halo.material.dispose(); }
     for (const a of this.arcs) this.game.scene.remove(a.line);
-    for (const w of this.waves) this.game.scene.remove(w.mesh);
-    this.projectiles = []; this.arcs = []; this.waves = [];
+    for (const w of this.waves) { this.game.scene.remove(w.mesh); w.mesh.geometry.dispose(); w.mesh.material.dispose(); }
+    for (const t of this.teles) { this.game.scene.remove(t.mesh); t.mesh.material.dispose(); }
+    for (const p of this.projectiles) this.game.pool.remove(p.em);
+    this.projectiles = []; this.arcs = []; this.waves = []; this.teles = [];
   }
   targets() { const g = this.game; return g.enemies.filter((e) => !e.dead).concat(g.boss && !g.boss.dead ? [g.boss] : []); }
   nearestEnemy(pos, r) {
@@ -38,8 +40,9 @@ export class Combat {
       const dir = d.clone().normalize();
       if (dir.dot(f) < 0.15 && l > 0.5 && !atk.zap) continue;
       if (Math.abs(e.pos.y - pl.pos.y) > 1.8) continue;
-      e.damage(atk.dmg * (pl.overcharge > 0 ? 1.5 : 1), dir, atk.knock);
+      const r = e.damage(atk.dmg * (pl.overcharge > 0 ? 1.5 : 1), dir, atk.knock, { breaker: !!(atk.zap || atk.slam), kind: atk.type });
       hits++;
+      if (r === 'blocked') continue;
       const hp = e.chestPos().lerp(pl.pos.clone().setY(pl.pos.y + 0.75), 0.4);
       g.sparks.burst(hp, dir.clone().negate().add(new THREE.Vector3(0, 0.6, 0)), atk.zap ? new THREE.Color(0.6, 1.1, 2.2) : new THREE.Color(2, 1.3, 0.5), atk.zap ? 26 : 14, 8);
       g.glow.burst(hp, atk.zap ? new THREE.Color(0.5, 1.0, 2.0) : new THREE.Color(1.5, 1.0, 0.5), 8, 2.5, 0.25, 0.3, 0);
@@ -92,6 +95,14 @@ export class Combat {
     g.camera.addShake(0.35 * Math.min(1, 6 / Math.max(1, pos.distanceTo(g.player.pos))));
     g.sparks.burst(pos.clone().setY(pos.y + 0.1), new THREE.Vector3(0, 1, 0), new THREE.Color(1.5, 1.2, 0.6), 24, 7, 2);
   }
+  // expanding warning disc on the ground: fills up as the attack winds up
+  telegraph(pos, radius, dur, color) {
+    const g = this.game;
+    if (!this._teleGeo) { this._teleGeo = new THREE.RingGeometry(0.9, 1, 48); this._teleDisc = new THREE.CircleGeometry(1, 48); }
+    const mk = (geo, op) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: color.clone(), transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.position.copy(pos).setY(pos.y + 0.06); m.scale.setScalar(radius); g.scene.add(m); return m; };
+    const ring = mk(this._teleGeo, 0.7), disc = mk(this._teleDisc, 0.0);
+    this.teles.push({ mesh: ring, t: 0, dur, kind: 'ring' }, { mesh: disc, t: 0, dur, kind: 'disc', radius });
+  }
   arc(a, b, color) {
     const pts = [], n = 10;
     for (let i = 0; i <= n; i++) {
@@ -116,7 +127,8 @@ export class Combat {
         for (const e of this.targets()) {
           const c = e.chestPos(); const r = (e.radius || 0.5) + p.radius;
           if (c.distanceToSquared(p.pos) < r * r * 1.6) {
-            e.damage(p.dmg, p.vel.clone().setY(0).normalize(), 4); dead = true;
+            const r = e.damage(p.dmg, p.vel.clone().setY(0).normalize(), 4, { orb: true }); dead = true;
+            if (r === 'blocked') break;
             g.sparks.burst(p.pos, p.vel.clone().normalize().negate(), new THREE.Color(0.5, 1.0, 2.2), 18, 7);
             g.hitStop(0.04); g.audio.play('hit'); g.addCombo(1);
             break;
@@ -128,8 +140,14 @@ export class Combat {
       }
       if (dead) {
         g.sparks.burst(p.pos, new THREE.Vector3(0, 1, 0), p.color.clone().multiplyScalar(1.5), 10, 4);
-        g.scene.remove(p.mesh); g.pool.remove(p.em); this.projectiles.splice(i, 1);
+        g.scene.remove(p.mesh); p.mesh.material.dispose(); p.halo.material.dispose(); g.pool.remove(p.em); this.projectiles.splice(i, 1);
       }
+    }
+    for (let i = this.teles.length - 1; i >= 0; i--) {
+      const t = this.teles[i]; t.t += dt; const k = t.t / t.dur;
+      if (t.kind === 'disc') { t.mesh.scale.setScalar(Math.max(0.01, t.radius * Math.min(1, k))); t.mesh.material.opacity = 0.12 + 0.18 * k; }
+      else t.mesh.material.opacity = 0.5 + Math.sin(t.t * 25) * 0.25;
+      if (k >= 1) { g.scene.remove(t.mesh); t.mesh.material.dispose(); this.teles.splice(i, 1); }
     }
     for (let i = this.arcs.length - 1; i >= 0; i--) {
       const a = this.arcs[i]; a.t += dt; a.line.material.opacity = 1 - a.t / 0.18;
@@ -143,7 +161,7 @@ export class Combat {
         const d = Math.hypot(P.pos.x - w.pos.x, P.pos.z - w.pos.z);
         if (d < r + 0.3 && d > r - 1.2 && P.pos.y - w.pos.y < 0.6) { w.hit = true; P.damage(w.dmg, w.pos); }
       }
-      if (k >= 1) { g.scene.remove(w.mesh); this.waves.splice(i, 1); }
+      if (k >= 1) { g.scene.remove(w.mesh); w.mesh.geometry.dispose(); w.mesh.material.dispose(); this.waves.splice(i, 1); }
     }
   }
 }
