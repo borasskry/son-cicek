@@ -9,6 +9,7 @@ export const FLOWER_TYPES = {
   yildiz: { name: 'Yıldız Çiçeği', petal: '#ff6fd8', edge: '#ffe0ff', core: '#ffffff', glow: '#ff5fd0', points: 500, petals: 8, size: 1.15, light: '#ff5fd0' },
   sifa: { name: 'Şifa Çiçeği', petal: '#7dff9a', edge: '#e0ffe8', core: '#f0fff0', glow: '#5dff8a', points: 50, heal: 35, petals: 5, size: 1, light: '#5dff8a' },
   volt: { name: 'Volt Çiçeği', petal: '#4fc8ff', edge: '#ffffff', core: '#e0f8ff', glow: '#3fb8ff', points: 50, power: 'overcharge', petals: 5, size: 1.05, light: '#3fb8ff' },
+  gizli: { name: 'Gizli Çiçek', petal: '#d6b4ff', edge: '#ffffff', core: '#fff0ff', glow: '#b77bff', points: 750, petals: 9, size: 1.15, light: '#b77bff' },
   ruzgar: { name: 'Rüzgâr Çiçeği', petal: '#9dfff0', edge: '#ffffff', core: '#f0fffb', glow: '#6affd6', points: 50, power: 'wind', petals: 7, size: 1.05, light: '#6affd6' },
   kalkan: { name: 'Kalkan Çiçeği', petal: '#a57bff', edge: '#e8dcff', core: '#ffffff', glow: '#9a6bff', points: 50, power: 'shield', petals: 6, size: 1.05, light: '#9a6bff' },
   kok: { name: 'Kök Çiçeği', petal: '#fff0c0', edge: '#7fe8ff', core: '#ffffff', glow: '#ffe08a', points: 1000, petals: 9, size: 2.3, light: '#ffd27a', goal: true },

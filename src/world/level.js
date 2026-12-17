@@ -140,7 +140,7 @@ export class Level {
     this.theme = THEMES[def.theme] || THEMES.market;
     this.group = new THREE.Group(); this.group.name = 'level';
     this.col = new CollisionWorld();
-    this.signs = []; this.lamps = []; this.steam = []; this.updaters = []; this.hazards = []; this.beacons = []; this.sparkers = [];
+    this.signs = []; this.lamps = []; this.steam = []; this.updaters = []; this.hazards = []; this.alleys = []; this.beacons = []; this.sparkers = [];
     this.spawns = { player: { pos: new THREE.Vector3(0, 0, 4), yaw: Math.PI }, flowers: [], enemies: [], notes: [], holos: [], checkpoints: [], goal: null };
   }
 
@@ -250,7 +250,8 @@ export class Level {
           // alley gap with dark back wall
           const gw = 3.2;
           P.addBox(B, M.facades[rng.int(0, 3)], s * (bx + 9), 0, z - gw / 2, 2, 28, gw, 0, { uv: [8, 16], collide: true });
-          B.col.add(s > 0 ? bx : -bx - 8, 0, z - gw, s > 0 ? bx + 8 : -bx, 30, z, {});
+          const blk = B.col.add(s > 0 ? bx : -bx - 8, 0, z - gw, s > 0 ? bx + 8 : -bx, 30, z, {});
+          this.alleys.push({ s, z: z - gw / 2, gw, bx, depth: 8, block: blk });
           B.pool.add(new THREE.Vector3(s * (bx + 3), 3, z - gw / 2), rng.pick(th.neon), 6, 6);
           z -= gw; continue;
         }

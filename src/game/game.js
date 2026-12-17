@@ -20,6 +20,7 @@ import { Enemy } from '../entities/enemy.js';
 import { Boss } from '../entities/boss.js';
 import { Flower, FLOWER_TYPES } from '../entities/flower.js';
 import { NotePickup, HoloProjector, Checkpoint, Wreck } from '../entities/interactables.js';
+import { SecretArea } from '../entities/secret.js';
 import { buildRobot, robotMaterials } from '../entities/robotModel.js';
 import { LEVELS, STORY } from './levels.js';
 import { asphaltTextures, pavementTextures, rustTextures, facadeTextures } from '../gfx/textures.js';
@@ -154,6 +155,7 @@ export class Game {
 
   // ---------------- level management ----------------
   clearLevel() {
+    this.secret?.dispose(); this.secret = null;
     for (const e of this.enemies) e.dispose(); for (const f of this.flowers) f.dispose();
     for (const i of this.interactables) i.dispose(); for (const c of this.checkpoints) c.dispose();
     this.boss?.dispose?.(); this.boss = null;
@@ -191,7 +193,7 @@ export class Game {
     this.decor = [];
     this.spawnEntities();
     this.score = 0; this.combo = 0; this.comboT = 0; this.maxCombo = 0; this.kills = 0; this.deaths = 0; this.damageTaken = 0; this.levelTime = 0;
-    this.flowersGot = 0; this.flowersTotal = this.flowers.length; this.loreFound = 0; this.chain = 0; this.maxChain = 0; this.lastFlowerT = -99; this.deadSpawns = new Set();
+    this.flowersGot = 0; this.flowersTotal = this.flowers.filter((f) => !f.extra).length; this.secretGot = 0; this.loreFound = 0; this.chain = 0; this.maxChain = 0; this.lastFlowerT = -99; this.deadSpawns = new Set();
     this.cp = { pos: sp.player.pos.clone(), yaw: Math.PI };
     this.treeTween = null; this.weather = null; this.cineDone = new Set(); this.lightT = 5; this.flashK = 0; this.weatherHemi = 1;
     if (def.boss) {
@@ -211,6 +213,7 @@ export class Game {
     for (const h of sp.holos) this.interactables.push(new HoloProjector(this, h));
     const cps = checkpointLayout(sp.checkpoints, this.diff.cp, { startZ: sp.player.pos.z, col: this.level.col, hazards: this.level.hazards, arena: this.def.arena });
     for (const c of cps) this.checkpoints.push(new Checkpoint(this, c));
+    if (this.def.secret) { this.secret = new SecretArea(this, this.def.secret); this.secret.spawnFlower(); }
     if (this.def.wreck) {
       const mats = robotMaterials({ seed: 92, rust: 0.95, base: [0.3, 0.31, 0.3], eyeColor: '#7dff3a', glowColor: '#7dff3a', panels: 6, damage: 1 });
       this.decor.push(new Wreck(this, this.def.wreck, () => buildRobot({ mats, scale: 2.6, chestW: 0.7, chestH: 0.5, chestD: 0.45, headR: 0.2, eyes: 1, eyeR: 0.11, shoulderPads: true, spikes: true, virus: true, armLen: 0.3, foreR: 0.11, armR: 0.065, legLen: 0.26, ears: false, antenna: false })));
@@ -282,7 +285,7 @@ export class Game {
     this.save.run = {
       level: this.levelIdx, cp: cpIdx, score: this.score, kills: this.kills, deaths: this.deaths, time: Math.round(this.levelTime), lore: this.loreFound,
       flowers: this.flowers.filter((f) => !f.alive && f.spawnIdx != null).map((f) => f.spawnIdx), dead: [...this.deadSpawns],
-      cine: [...this.cineDone], maxCombo: this.maxCombo, maxChain: this.maxChain, hp: Math.max(40, Math.round(p.hp)), diff: this.levelDiff, dmg: this.damageTaken,
+      cine: [...this.cineDone], maxCombo: this.maxCombo, maxChain: this.maxChain, hp: Math.max(40, Math.round(p.hp)), diff: this.levelDiff, dmg: this.damageTaken, sec: { b: !!this.secret?.broken, g: this.secretGot || 0 },
     };
     this.writeSave();
   }
@@ -294,6 +297,10 @@ export class Game {
     if (a && a.enemies?.length && a.enemies.every((e) => e.dead)) { a.cleared = true; if (this.kokCage) { this.scene.remove(this.kokCage); disposeTree(this.kokCage); this.kokCage = null; } }
     Object.assign(this, { score: r.score || 0, kills: r.kills || 0, deaths: r.deaths || 0, levelTime: r.time || 0, loreFound: r.lore || 0, maxCombo: r.maxCombo || 0, maxChain: r.maxChain || 0, damageTaken: r.dmg ?? 1 });
     this.cineDone = new Set(r.cine || []);
+    if (this.secret && r.sec) {
+      if (r.sec.b) this.secret.breakBarricade(true);
+      if (r.sec.g && this.secret.flower?.alive) { this.secret.flower.dispose(); this.secretGot = 1; }
+    }
     this.checkpoints.forEach((c, i) => { if (i <= r.cp) { c.activate(); this.cp = this.cpSpawn(c); } });
     const P = this.player; P.setPosition(this.cp.pos, this.cp.yaw); P.hp = Math.min(P.maxHp, r.hp || P.maxHp);
     this.ui._scoreShown = this.score;
@@ -342,6 +349,16 @@ export class Game {
   closeNote() { this.state = 'play'; this.ui.setRoot(null); this.input.requestLock(); }
   foundLore(id) { this.loreFound++; if (!this.save.notes.includes(id)) { this.save.notes.push(id); this.writeSave(); } this.ach.checkArchive(); }
   foundSynergy(s) { this.ach.synergy(s); }
+  foundSecret() {
+    this.secretGot = 1;
+    const sv = this.save, id = this.def.id;
+    if (!Array.isArray(sv.secrets)) sv.secrets = [];
+    if (!sv.secrets.includes(id)) { sv.secrets.push(id); this.writeSave(); }
+    const n = this.levels.filter((L) => L.secret).length;
+    this.ui.toast(`<b>Gizli çiçek bulundu!</b> (${sv.secrets.length}/${n})`, 3.2);
+    this.glow.burst(this.player.pos.clone().setY(this.player.pos.y + 1), new THREE.Color(1.2, 0.7, 2.2), 40, 3.5, 0.9, 0.12, -1);
+    if (this.levels.filter((L) => L.secret).every((L) => sv.secrets.includes(L.id))) this.ach.unlock('gizli');
+  }
   nextLevel() { const n = this.levelIdx + 1; if (n < this.levels.length) this.startLevel(n); else this.toMenu(); }
   playRoll() {
     this.state = 'roll'; this.rollT = 0;
@@ -436,6 +453,7 @@ export class Game {
       kicker: d.boss ? 'NEONKENT YENİDEN NEFES ALIYOR' : d.name.toUpperCase() + ' TAMAMLANDI', title: d.title,
       rows: [['Puan', this.score.toLocaleString('tr-TR')], ['Çiçekler', `${this.flowersGot}/${this.flowersTotal}` + (flowerBonus ? ' (+1.500)' : '')], ['Etkisiz robotlar', this.kills], ['En uzun kombo', `${this.maxCombo} (+${comboBonus})`], ['En uzun çiçek zinciri', `${this.maxChain}` + (chainBonus ? ` (+${chainBonus})` : '')],
         ['Süre', `${mm}:${String(ss).padStart(2, '0')} (+${timeBonus})`], ['Devre dışı kalma', this.deaths + (noDeath ? ' (+1.000)' : '')], ['Bulunan kayıtlar', this.loreFound],
+        ...(d.secret ? [['Bulunan gizli çiçek', `${this.secretGot || 0}/1 · toplam ${(this.save.secrets || []).length}/${this.levels.filter((L) => L.secret).length}`]] : []),
         ['Zorluk', D.label + (D.score !== 1 ? ` (puan ×${String(D.score).replace('.', ',')})` : '')]],
       total, best: rec ? '★ Yeni rekor!' : `En iyi: ${prev.toLocaleString('tr-TR')}`, hasNext: this.levelIdx + 1 < this.levels.length, final: !!d.boss,
     });
@@ -572,6 +590,7 @@ export class Game {
     for (const f of this.flowers) f.update(dt);
     for (const i of this.interactables) i.update(dt);
     for (const c of this.checkpoints) c.update(dt);
+    this.secret?.update(dt);
     if (this.kokCage) this.kokCage.rotation.y += dt;
     for (const f of this.decor || []) f.update(dt);
     this.updateWeather(dt);
@@ -659,6 +678,7 @@ export class Game {
     const T = f.t, p = this.player;
     if (T.goal && this.arena && !this.arena.cleared) { if (!this._cageMsgT || this.time - this._cageMsgT > 3) { this._cageMsgT = this.time; this.ui.toast('Virüs kafesi! Önce bölgeyi temizle'); } return; }
     f.collect(); if (!f.extra) this.flowersGot++;
+    if (f.secret) this.foundSecret();
     this.audio.play('pickup', null, f.type);
     this.addCombo(1);
     const pos = f.pos.clone().setY(f.pos.y + 0.8);

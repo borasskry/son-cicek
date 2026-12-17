@@ -147,7 +147,7 @@ export class AudioEngine {
       case 'empty': this.osc('square', 200, 180, 0.04, 0.05, t, out, { filter: this.lp(900) }); break;
       case 'pickup': {
         const scale = [0, 3, 5, 7, 10, 12, 15, 17, 19];
-        const n = arg === 'yildiz' ? 7 : arg === 'kok' ? 9 : 4, base = arg === 'sifa' ? 72 : arg === 'volt' ? 74 : arg === 'kalkan' ? 69 : arg === 'ruzgar' ? 79 : 76;
+        const n = arg === 'yildiz' || arg === 'gizli' ? 7 : arg === 'kok' ? 9 : 4, base = arg === 'sifa' ? 72 : arg === 'volt' ? 74 : arg === 'kalkan' ? 69 : arg === 'ruzgar' ? 79 : arg === 'gizli' ? 81 : 76;
         for (let i = 0; i < n; i++) {
           const f = NOTE(base + scale[i % scale.length]);
           this.osc('sine', f, f, 0.6, 0.1, t + i * 0.06, this.sfx); this.osc('triangle', f * 2, f * 2, 0.4, 0.03, t + i * 0.06, wet);

@@ -6,6 +6,7 @@ const E = (type, x, z, o = {}) => ({ type, x, z, ...o });
 export const LEVELS = [
   {
     id: 1, name: 'Bölüm 1', title: 'Çatlaktaki Işık', place: 'Neon Çarşı', theme: 'market', layout: 'street', seed: 11, length: 150,
+    secret: { kind: 'alley', z: -73.8, s: 1 },
     music: { root: 57 }, rain: 1,
     start: { x: 0, z: 6 },
     heroCrack: { x: 0.6, z: -2.5 },
@@ -36,6 +37,7 @@ export const LEVELS = [
   },
   {
     id: 2, name: 'Bölüm 2', title: 'Sular Altında', place: 'Kanal Mahallesi', theme: 'canal', layout: 'street', canal: true, seed: 23, length: 150,
+    secret: { kind: 'alley', z: -1.7, s: 1 },
     music: { root: 55 }, rain: 1.25, par: 330,
     start: { x: 4, z: 8 },
     bridges: [-18, -47, -77, -106, -133],
@@ -65,6 +67,7 @@ export const LEVELS = [
   },
   {
     id: 3, name: 'Bölüm 3', title: 'Pas ve Kıvılcım', place: 'Pas Fabrikası', theme: 'factory', layout: 'street', factory: true, seed: 37, length: 160,
+    secret: { kind: 'alley', z: -76.4, s: -1 },
     music: { root: 52 }, rain: 0.8, par: 360,
     start: { x: 0, z: 8 },
     props: [
@@ -105,6 +108,10 @@ export const LEVELS = [
   },
   {
     id: 4, name: 'Bölüm 4', title: 'Fırtınanın Üstünde', place: 'Gökdelen Çatıları', theme: 'roofs', layout: 'roofs', seed: 41, lightning: true,
+    // maintenance scaffold hanging off the side of a roof: hop the parapet
+    secret: { kind: 'ledge', flower: [8.9, 0, -90], light: [8.9, 1.4, -90], boxes: [
+      [8.75, -0.15, -90, 3.5, 0.15, 4, 'metal'], [10.45, 0, -90, 0.08, 1.0, 4, 'metal'], [8.75, 0, -88.05, 3.5, 1.0, 0.08, 'metal'], [8.75, 0, -91.95, 3.5, 1.0, 0.08, 'metal'],
+      [10.3, -3.2, -88.3, 0.12, 3.05, 0.12, 'deco'], [10.3, -3.2, -91.7, 0.12, 3.05, 0.12, 'deco'], [8.6, -1.4, -88.3, 3.2, 0.08, 0.08, 'deco'], [8.6, -1.4, -91.7, 3.2, 0.08, 0.08, 'deco']] },
     music: { root: 53 }, rain: 1.4, par: 330, envIntensity: 0.6,
     start: { x: 0, z: 9 },
     roofs: [[0, 14, 22, 14], [1.5, -10.6, 18, 12], [-1, -31.6, 20, 13], [2, -54.4, 16, 11], [0, -73.8, 22, 14], [-2, -98.4, 18, 12], [0, -120.6, 16, 12], [0, -139.6, 28, 16]],
@@ -135,6 +142,10 @@ export const LEVELS = [
   },
   {
     id: 5, name: 'Final', title: 'Kalp Ağacı', place: 'Merkez Meydanı', theme: 'plaza', layout: 'plaza', seed: 55, boss: true,
+    // crate steps up to a shuttered balcony in the corridor before the plaza
+    secret: { kind: 'ledge', flower: [-5.2, 2.4, -0.3], light: [-4.9, 3.3, 0], boxes: [
+      [-5.3, 0, 4.2, 1.1, 0.8, 1.1, 'crate'], [-5.3, 0, 3.0, 1.1, 1.6, 1.1, 'crate'], [-5.15, 2.25, 0.6, 1.7, 0.15, 3.4, 'metal'],
+      [-4.33, 2.4, 0.4, 0.06, 0.9, 3.0, 'metal'], [-5.15, 2.4, -1.07, 1.7, 0.9, 0.06, 'metal'], [-4.45, 0, -0.9, 0.1, 2.25, 0.1, 'deco'], [-4.45, 0, 2.1, 0.1, 2.25, 0.1, 'deco']] },
     music: { root: 50 }, rain: 1.1, par: 420,
     start: { x: 0, z: 8 }, center: { x: 0, z: -48 }, radius: 24,
     flowers: [

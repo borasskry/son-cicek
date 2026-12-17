@@ -86,3 +86,6 @@
 - Zor'da yalnız son kontrol noktası kalır (boss/arena öncesi korunur); kayıtlı koşu zorluğu run.diff'te saklanır, çünkü kontrol noktası dizinleri düzene bağlı.
 - Zorluk puanı çarpar (Kolay ×0.8, Zor ×1.3): rekor tablosu tek, zorluk riski ödüllendirilsin.
 - Başarımlar ana kayıttan ayrı anahtarda (soncicek.ach.v1): bozulursa yalnız başarımlar sıfırlanır, ilerleme kaybolmaz. Açılma bandı HUD dışında, çünkü çoğu başarım sonuç ekranında açılıyor.
+- Sokak bölümlerinde gizli alan için yeni geometri oyulmadı: üretici zaten karanlık ara geçitler yapıyordu (görünmez duvarla kapalı). Birini seçip duvarı kaldırmak + zemin + kırılabilir barikat eklemek, birleştirilmiş cephe mesh'lerini bozmadan gerçek bir "gizli oda" verdi; bölüm yerleşimi (RNG akışı) değişmedi.
+- Bölüm 2'nin tek uygun ara geçidi başlangıç yakınında (z≈-2); arena içindeki geçit kullanılmadı. Çatı ve meydan bölümlerinde ara geçit yok → tanımdan kutu listesiyle kurulan iskele/balkon.
+- Gizli çiçek her oynayışta yeniden çıkar (puan için), ama başarım/toplam sayacı bölüm kimliğiyle bir kez sayılır.
