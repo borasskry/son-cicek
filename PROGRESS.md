@@ -54,3 +54,4 @@
   - Bölümler listesinde gizli çiçek durumu, duraklatma özetinde zorluk ve gizli çiçek, menüde Başarımlar sayacı, Kontroller ekranında dokunmatik ve gizli çiçek ipuçları.
   - Hata: dokunmatik katmanın durum anahtarı önbellekli bayrakla tutuluyordu; başka yerlerdeki doğrudan sınıf eklemeleriyle senkron kaçınca (oyun → hemen jenerik) katman jeneriğin üstünde kalıyordu → artık DOM sınıfıyla karşılaştırılıyor. Jenerik dokunarak/tıklayarak geçilebiliyor (önceden yalnız klavye/gamepad). Devam Et etiketi, kayıtlı koşunun zorluğu menüdekinden farklıysa onu da gösteriyor.
   - Not: önceki paket çalıştırmasında `bosstest`in "sayfa kapandı" hatası, 300 sn `timeout` sınırının testi öldürmesiydi (oyun hatası değil); boss dövüşü `playthrough` ile uçtan uca doğrulanıyor.
+  - İskele/balkon gizli alanlarına yakınlık ipucu (7,5 m, bir kez); sonuç ekranında "Yeni başarım" satırı (bu bölümde açılanlar), uzun değerler sarılıyor, kısa ekranlarda sonuç tablosu küçülüyor.

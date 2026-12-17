@@ -26,7 +26,7 @@ import { LEVELS, STORY } from './levels.js';
 import { asphaltTextures, pavementTextures, rustTextures, facadeTextures } from '../gfx/textures.js';
 import { damp } from '../core/math.js';
 import { getDiff, checkpointLayout, DIFF_ORDER } from './difficulty.js';
-import { Achievements } from './achievements.js';
+import { Achievements, ACHIEVEMENTS } from './achievements.js';
 
 const SETTINGS_KEY = 'soncicek.settings.v1', SAVE_KEY = 'soncicek.save.v1';
 const _EYE = new THREE.Vector3(), _EYE2 = new THREE.Vector3(), _EYED = new THREE.Vector3(), _SPARK = new THREE.Color(), _SPARK2 = new THREE.Color(), _DOWN = new THREE.Vector3(0, -0.6, 0);
@@ -193,7 +193,7 @@ export class Game {
     this.decor = [];
     this.spawnEntities();
     this.score = 0; this.combo = 0; this.comboT = 0; this.maxCombo = 0; this.kills = 0; this.deaths = 0; this.damageTaken = 0; this.levelTime = 0;
-    this.flowersGot = 0; this.flowersTotal = this.flowers.filter((f) => !f.extra).length; this.secretGot = 0; this.loreFound = 0; this.chain = 0; this.maxChain = 0; this.lastFlowerT = -99; this.deadSpawns = new Set();
+    this.flowersGot = 0; this.flowersTotal = this.flowers.filter((f) => !f.extra).length; this.secretGot = 0; this.levelAch = []; this.loreFound = 0; this.chain = 0; this.maxChain = 0; this.lastFlowerT = -99; this.deadSpawns = new Set();
     this.cp = { pos: sp.player.pos.clone(), yaw: Math.PI };
     this.treeTween = null; this.weather = null; this.cineDone = new Set(); this.lightT = 5; this.flashK = 0; this.weatherHemi = 1;
     if (def.boss) {
@@ -454,7 +454,8 @@ export class Game {
       rows: [['Puan', this.score.toLocaleString('tr-TR')], ['Çiçekler', `${this.flowersGot}/${this.flowersTotal}` + (flowerBonus ? ' (+1.500)' : '')], ['Etkisiz robotlar', this.kills], ['En uzun kombo', `${this.maxCombo} (+${comboBonus})`], ['En uzun çiçek zinciri', `${this.maxChain}` + (chainBonus ? ` (+${chainBonus})` : '')],
         ['Süre', `${mm}:${String(ss).padStart(2, '0')} (+${timeBonus})`], ['Devre dışı kalma', this.deaths + (noDeath ? ' (+1.000)' : '')], ['Bulunan kayıtlar', this.loreFound],
         ...(d.secret ? [['Bulunan gizli çiçek', `${this.secretGot || 0}/1 · toplam ${(this.save.secrets || []).length}/${this.levels.filter((L) => L.secret).length}`]] : []),
-        ['Zorluk', D.label + (D.score !== 1 ? ` (puan ×${String(D.score).replace('.', ',')})` : '')]],
+        ['Zorluk', D.label + (D.score !== 1 ? ` (puan ×${String(D.score).replace('.', ',')})` : '')],
+        ...(this.levelAch?.length ? [['Yeni başarım', this.levelAch.map((id) => ACHIEVEMENTS.find((a) => a.id === id)?.name).join(', ')]] : [])],
       total, best: rec ? '★ Yeni rekor!' : `En iyi: ${prev.toLocaleString('tr-TR')}`, hasNext: this.levelIdx + 1 < this.levels.length, final: !!d.boss,
     });
     this.audio.setMusic('menu', { root: (d.music?.root ?? 57) });

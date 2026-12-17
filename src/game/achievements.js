@@ -28,6 +28,7 @@ export class Achievements {
   unlock(id) {
     if (this.has(id) || !ACHIEVEMENTS.some((a) => a.id === id)) return false;
     this.data.got[id] = Date.now(); this.save();
+    (this.g.levelAch || (this.g.levelAch = [])).push(id);
     const a = ACHIEVEMENTS.find((x) => x.id === id);
     this.g.ui.achievement?.(a);
     this.g.audio.play('checkpoint');

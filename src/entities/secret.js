@@ -85,6 +85,10 @@ export class SecretArea {
     if (this.bar && !this.broken && !this.hinted && Math.hypot(p.pos.x - this.bar.x, p.pos.z - this.bar.z) < 3.4) {
       this.hinted = true; g.ui.toast('Barikatın ardından mor bir ışık sızıyor… <b>saldırıyla</b> kır', 3.2);
     }
+    // ledges have no barricade to notice: a one-time nudge when the player passes close by
+    if (!this.bar && !this.hinted && this.flower?.alive && Math.hypot(p.pos.x - this.flowerPos.x, p.pos.z - this.flowerPos.z) < 7.5) {
+      this.hinted = true; g.ui.toast('Yukarıdan/yandan mor bir ışık süzülüyor… etrafına bak', 3.2);
+    }
     if (this.breakT > 0) {
       this.breakT -= dt;
       for (const m of this.pieces) { const v = m.userData.v; v.y -= 14 * dt; m.position.addScaledVector(v, dt); m.rotation.z += m.userData.w * dt; if (m.position.y < 0.2) { m.position.y = 0.2; v.multiplyScalar(0.5); v.y = Math.abs(v.y) * 0.3; } }

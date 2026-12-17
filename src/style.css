@@ -133,7 +133,7 @@ body.touch-ui #cine .skip .tc { display: inline-block; padding: 12px 18px; borde
 #note .note-text { white-space: pre-line; max-width: 620px; line-height: 1.7; color: #d6e2f5; font-size: 16px; border-left: 2px solid var(--cyan); padding-left: 18px; font-family: Georgia, "Times New Roman", serif; }
 
 /* level end */
-.le-rows { display: grid; grid-template-columns: auto auto; gap: 6px 40px; font-size: 16px; min-width: 340px; }
+.le-rows { display: grid; grid-template-columns: auto minmax(0, 300px); gap: 6px 40px; font-size: 16px; min-width: 340px; max-width: 92vw; }
 .le-rows span:nth-child(even) { text-align: right; color: #fff; font-variant-numeric: tabular-nums; }
 .le-rows span:nth-child(odd) { color: #a8b6cc; }
 .le-total { font-family: var(--disp); font-size: 42px; letter-spacing: 0.08em; color: var(--gold); text-shadow: 0 0 18px var(--gold); margin-top: 8px; }
@@ -252,3 +252,4 @@ body.touch-ui .hud-tr { right: 76px; }
 #menu .ach-mini { font-size: 11px; letter-spacing: 0.12em; color: #ffd67a; margin-left: 8px; opacity: 0.8; }
 /* body blocks browser gestures for the game; menu panels and lists must still scroll by finger */
 .screen.panel, .ach-list, .arc-list, .arc-detail, .chapter-list, .note-text, #note .panel-body { touch-action: pan-y; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+@media (max-height: 520px) { .le-rows { font-size: 13px; gap: 2px 28px; } }
