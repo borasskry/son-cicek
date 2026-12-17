@@ -5,12 +5,14 @@ import { glowTexture } from '../gfx/textures.js';
 const orbGeo = new THREE.SphereGeometry(0.13, 12, 8);
 
 export class Combat {
-  constructor(game) { this.game = game; this.projectiles = []; this.arcs = []; this.waves = []; this.teles = []; }
+  constructor(game) { this.game = game; this.projectiles = []; this.arcs = []; this.waves = []; this.teles = []; this.spikes = []; }
   clear() {
     for (const p of this.projectiles) { this.game.scene.remove(p.mesh); p.mesh.material.dispose(); p.halo.material.dispose(); }
     for (const a of this.arcs) this.game.scene.remove(a.line);
     for (const w of this.waves) { this.game.scene.remove(w.mesh); w.mesh.geometry.dispose(); w.mesh.material.dispose(); }
     for (const t of this.teles) { this.game.scene.remove(t.mesh); t.mesh.material.dispose(); }
+    for (const sp of this.spikes) this.game.scene.remove(sp.mesh);
+    this.spikes = [];
     for (const p of this.projectiles) this.game.pool.remove(p.em);
     this.projectiles = []; this.arcs = []; this.waves = []; this.teles = [];
   }
@@ -168,6 +170,27 @@ export class Combat {
     const ring = mk(this._teleGeo, 0.7), disc = mk(this._teleDisc, 0.0);
     this.teles.push({ mesh: ring, t: 0, dur, kind: 'ring' }, { mesh: disc, t: 0, dur, kind: 'disc', radius });
   }
+  // a cluster of infected root spikes bursting out of the ground
+  rootSpike(pos, radius, dmg) {
+    const g = this.game;
+    if (!this._spikeGeo) {
+      this._spikeGeo = new THREE.ConeGeometry(0.16, 1.6, 6); this._spikeGeo.translate(0, 0.8, 0);
+      this._spikeMat = new THREE.MeshStandardMaterial({ color: 0x14180f, roughness: 0.6, metalness: 0.2, emissive: new THREE.Color(0.25, 0.9, 0.08), emissiveIntensity: 0.5 });
+    }
+    const grp = new THREE.Group(); grp.position.copy(pos);
+    for (let i = 0; i < 7; i++) {
+      const m = new THREE.Mesh(this._spikeGeo, this._spikeMat), a = (i / 7) * Math.PI * 2 + Math.random(), r = i ? radius * (0.35 + Math.random() * 0.5) : 0;
+      m.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); m.rotation.set((Math.random() - 0.5) * 0.6, 0, (Math.random() - 0.5) * 0.6); m.scale.setScalar(i ? 0.6 + Math.random() * 0.5 : 1.2);
+      grp.add(m);
+    }
+    grp.scale.y = 0.01; g.scene.add(grp);
+    this.spikes.push({ mesh: grp, t: 0 });
+    g.sparks.burst(pos.clone().setY(0.1), new THREE.Vector3(0, 1, 0), new THREE.Color(0.6, 1.6, 0.3), 16, 6, 1.5);
+    g.glow.burst(pos.clone().setY(0.3), new THREE.Color(0.5, 1.6, 0.25), 14, 3, 0.6, 0.2, -1);
+    g.audio.play('roots', pos);
+    const P = g.player;
+    if (!P.dead && Math.hypot(P.pos.x - pos.x, P.pos.z - pos.z) < radius + 0.2 && P.pos.y - pos.y < 1.4) { if (P.damage(dmg, pos)) P.vel.y = Math.max(P.vel.y, 6); }
+  }
   arc(a, b, color) {
     const pts = [], n = 10;
     for (let i = 0; i <= n; i++) {
@@ -213,6 +236,11 @@ export class Combat {
       if (t.kind === 'disc') { t.mesh.scale.setScalar(Math.max(0.01, t.radius * Math.min(1, k))); t.mesh.material.opacity = 0.12 + 0.18 * k; }
       else t.mesh.material.opacity = 0.5 + Math.sin(t.t * 25) * 0.25;
       if (k >= 1) { g.scene.remove(t.mesh); t.mesh.material.dispose(); this.teles.splice(i, 1); }
+    }
+    for (let i = this.spikes.length - 1; i >= 0; i--) {
+      const sp = this.spikes[i]; sp.t += dt;
+      sp.mesh.scale.y = sp.t < 0.12 ? Math.max(0.01, sp.t / 0.12) : sp.t < 0.9 ? 1 : Math.max(0.01, 1 - (sp.t - 0.9) / 0.4);
+      if (sp.t > 1.3) { g.scene.remove(sp.mesh); this.spikes.splice(i, 1); }
     }
     for (let i = this.arcs.length - 1; i >= 0; i--) {
       const a = this.arcs[i]; a.t += dt; a.line.material.opacity = 1 - a.t / 0.18;

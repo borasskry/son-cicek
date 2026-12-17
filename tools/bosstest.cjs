@@ -23,6 +23,7 @@ const { chromium } = require('playwright');
     for (let i = 0; i < 8; i++) { await page.keyboard.press('KeyJ'); await page.waitForTimeout(120); }
     await page.keyboard.down('KeyK'); await page.waitForTimeout(300); await page.keyboard.up('KeyK');
     await page.evaluate(() => { const b = game.boss; if (b.active && !b.dead) b.damage(60); });
+    for (let k = 0; k < 10 && (await page.evaluate(() => game.state)) === 'cine'; k++) { await page.keyboard.press('Enter'); await page.waitForTimeout(600); }
     console.log('r' + r, JSON.stringify(await stat()));
     if (r === 6) await page.screenshot({ path: 'docs/screens/boss-mid.png' });
     if (await page.evaluate(() => game.boss.dead)) break;

@@ -16,7 +16,7 @@ export class Boss {
     this.root = this.rig.root;
     this.home = pos.clone(); this.pos = pos.clone(); this.vel = new THREE.Vector3(); this.yaw = 0;
     this.radius = 1.5; this.maxHp = 1500; this.hp = this.maxHp;
-    this.state = 'dormant'; this.t = 0; this.cd = 2; this.active = false; this.dead = false; this.alive = true; this.flash = 0; this.deadT = 0;
+    this.state = 'dormant'; this.t = 0; this.cd = 2; this.active = false; this.lastPhase = 1; this.dead = false; this.alive = true; this.flash = 0; this.deadT = 0;
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: blobShadowTexture(), transparent: true, depthWrite: false }));
     this.shadow.rotation.x = -Math.PI / 2; this.shadow.scale.setScalar(5);
     // cables from back into the tree
@@ -36,7 +36,7 @@ export class Boss {
   chestPos() { return new THREE.Vector3(this.pos.x, this.pos.y + 2.8, this.pos.z); }
   activate() { if (this.active) return; this.active = true; this.state = 'idle'; this.t = 0; this.cd = 2.2; this.game.audio.play('bossRoar'); this.game.camera.addShake(0.6); }
   reset() { this.pos.copy(this.home); this.hp = Math.max(this.hp, this.maxHp * 0.5); this.state = this.active ? 'idle' : 'dormant'; this.t = 0; this.cd = 2.5; this.beam.visible = false; }
-  setState(s) { this.state = s; this.t = 0; }
+  setState(s) { if (s !== 'idle' && s !== 'stunned') this._lastAtk = s; this.state = s; this.t = 0; }
   sync() {
     this.root.position.copy(this.pos); this.root.rotation.y = this.yaw;
     this.shadow.position.set(this.pos.x, 0.03, this.pos.z);
@@ -74,6 +74,11 @@ export class Boss {
     }
     this.cd -= dt;
     const ph = this.phase, spd = ph === 3 ? 2.6 : 1.8;
+    // crossing a phase threshold: short cinematic beat, then a new move set (between attacks only)
+    if (ph > this.lastPhase && (this.state === 'idle' || this.state === 'stunned')) {
+      this.lastPhase = ph; this.beam.visible = false; this._did = false; this.vel.set(0, 0, 0);
+      this.setState('idle'); this.cd = 1.5; g.onBossPhase(ph); return;
+    }
     const faceP = (rate) => { this.yaw = dampAngle(this.yaw, Math.atan2(toP.x, toP.z), rate, dt); };
     switch (this.state) {
       case 'idle': {
@@ -87,13 +92,31 @@ export class Boss {
           const r = Math.random();
           if (d < 5.5 && r < 0.5) this.setState('sweep');
           else if (ph >= 3 && r < 0.35) this.setState('laser');
+          else if (ph >= 2 && r < 0.55 && this._lastAtk !== 'roots') this.setState('roots');
           else if (ph >= 2 && r < 0.6) this.setState(Math.random() < 0.3 && g.enemies.filter((e) => !e.dead).length < 3 ? 'summon' : 'barrage');
           else this.setState('stomp');
         }
         break;
       }
+      case 'roots': {
+        // infected roots burst out of the paving under and around the player, after a warning disc
+        this.vel.multiplyScalar(0.8); faceP(2); atk = Math.min(0.34, this.t / 0.6 * 0.34); atype = 'slam';
+        if (!this._did && this.t > 0.6) {
+          this._did = true; g.audio.play('slam', this.pos); g.camera.addShake(0.3);
+          const n = ph === 3 ? 6 : 4, spots = [P.pos.clone().addScaledVector(P.vel, 0.35).setY(0)];
+          for (let i = 1; i < n; i++) { const a = Math.random() * Math.PI * 2, r = 2.5 + Math.random() * 5; spots.push(P.pos.clone().add(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r)).setY(0)); }
+          for (const sp of spots) {
+            const fc = sp.clone().sub(this.center); fc.y = 0; if (fc.length() < 4.8) sp.copy(this.center).addScaledVector(fc.normalize(), 4.8);
+            g.combat.telegraph(sp, 1.3, 1.0, new THREE.Color(0.6, 1.6, 0.2));
+            g.after(1.0, () => !this.dead && g.combat.rootSpike(sp, 1.3, 18));
+          }
+        }
+        if (this.t > 1.8) { this._did = false; this.cd = 1.3; this.setState('idle'); }
+        break;
+      }
       case 'stomp':
         this.vel.multiplyScalar(0.85); faceP(1.5);
+        if (this.t < dt * 1.5) g.combat.telegraph(this.pos.clone(), 4, 1.0, new THREE.Color(1.6, 0.4, 0.15));
         atk = Math.min(0.34, this.t / 1.0 * 0.34); atype = 'slam';
         if (this.t > 1.0) {
           atk = 0.5;
@@ -108,6 +131,7 @@ export class Boss {
         break;
       case 'stunned':
         this.vel.multiplyScalar(0.8); atk = 0;
+        if (!g._coreHint && this.t < dt * 1.5) { g._coreHint = true; g.ui.toast('KOLOS sersemledi — <b>göğüs çekirdeği açık</b>: şimdi vur! (2× hasar)', 3); }
         if (this.t > (ph === 3 ? 1.3 : 2.0)) { this.cd = ph === 3 ? 1.0 : 1.8; this.setState('idle'); }
         break;
       case 'sweep':
@@ -140,7 +164,7 @@ export class Boss {
           this._did = true; g.audio.play('bossRoar');
           for (const s of [-1, 1]) {
             const p = this.center.clone().add(new THREE.Vector3(s * 14, 0, 8));
-            const e = new Enemy(g, 'cakal', p, { yaw: 0 }); e.hitTaken = true; e.setState('alert'); g.enemies.push(e);
+            const e = new Enemy(g, ph >= 3 && s > 0 ? 'siper' : 'cakal', p, { yaw: 0 }); e.hitTaken = true; e.setState('alert'); g.enemies.push(e);
             g.glow.burst(p.clone().setY(1), new THREE.Color(0.5, 1.6, 0.3), 40, 4, 0.8, 0.25);
           }
         }
@@ -149,9 +173,14 @@ export class Boss {
       case 'laser': {
         this.vel.multiplyScalar(0.8); atk = 0.3; atype = 'shoot';
         const eye = new THREE.Vector3(); this.rig.parts.eyeGroups[0].getWorldPosition(eye);
-        if (this.t < 0.9) { faceP(3); this.mats.eye.color.setRGB(2 + this.t * 6, 6, 1); }
+        if (this.t < 0.9) {
+          faceP(3); this.mats.eye.color.setRGB(2 + this.t * 6, 6, 1);
+          // aiming line along the sweep's start so it can be read and jumped
+          this.beam.visible = true; this.beam.position.set(eye.x, 0.75, eye.z); this.beam.rotation.y = this.yaw - 1.4;
+          this.beam.scale.set(0.25, 0.25, 1); this.beam.material.opacity = 0.25 + 0.2 * Math.sin(this.t * 40);
+        }
         else {
-          if (!this._did) { this._did = true; this._a0 = this.yaw - 1.4; g.audio.play('laser', this.pos); }
+          if (!this._did) { this._did = true; this._a0 = this.yaw - 1.4; g.audio.play('laser', this.pos); this.beam.material.opacity = 1; }
           const a = this._a0 + (this.t - 0.9) / 2.2 * 2.8;
           this.yaw = a;
           this.beam.visible = true; this.beam.position.set(eye.x, 0.75, eye.z); this.beam.rotation.y = a;

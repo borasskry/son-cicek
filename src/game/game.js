@@ -585,7 +585,7 @@ export class Game {
   collectFlower(f) {
     const T = f.t, p = this.player;
     if (T.goal && this.arena && !this.arena.cleared) { if (!this._cageMsgT || this.time - this._cageMsgT > 3) { this._cageMsgT = this.time; this.ui.toast('Virüs kafesi! Önce bölgeyi temizle'); } return; }
-    f.collect(); this.flowersGot++;
+    f.collect(); if (!f.extra) this.flowersGot++;
     this.audio.play('pickup', null, f.type);
     this.addCombo(1);
     const pos = f.pos.clone().setY(f.pos.y + 0.8);
@@ -627,6 +627,23 @@ export class Game {
     document.getElementById('touch').classList.add('play');
     this.camera.snap(this.player.pos, this.camera.yaw);
   }
+  // KOLOS crosses 66% / 33%: brief beat with MERKEZ's voice, then helper flowers sprout at the arena edge
+  onBossPhase(ph) {
+    const b = this.boss, C = b.center, bp = b.pos;
+    this.combat.clear();
+    const lines = ph === 2
+      ? [[0.2, 'HASAR TESPİT EDİLDİ. KÖK AĞI DEVREDE.', 'MERKEZ'], [2.2, 'Kökleri silah gibi kullanıyor. Yerdeki yeşil halkalardan uzak durmalıyım.', 'PAS-7']]
+      : [[0.2, 'NEDEN DİRENİYORSUN? SEN BİR ARAÇSIN.', 'MERKEZ'], [2.2, 'Ben bir bahçıvanım. Bahçıvanlar yabani otları temizler.', 'PAS-7']];
+    const side = Math.sign(bp.x - C.x) || 1;
+    this.playCutscene([{ cam: [[bp.x + side * 5, 1.4, bp.z + 7], [bp.x, 3.2, bp.z]], to: [[bp.x + side * 3.5, 2.2, bp.z + 5.5], [bp.x, 3.6, bp.z]], dur: 4.4, sub: lines, event: 'bossPhase', eventAt: 0.3 }], () => this.resumePlay());
+    const types = ph === 2 ? ['sifa', 'volt'] : ['sifa', 'kalkan', 'ruzgar'];
+    types.forEach((t, i) => {
+      const a = Math.PI * 0.5 + (i - (types.length - 1) / 2) * 0.9 + (ph === 3 ? Math.PI : 0);
+      const f = new Flower(this, t, C.clone().add(new THREE.Vector3(Math.cos(a) * 14, 0, Math.sin(a) * 14)));
+      f.extra = true; this.flowers.push(f);
+    });
+    this.after(4.6, () => this.ui.toast(ph === 2 ? 'Meydanın kenarında yeni çiçekler açtı' : 'Son çiçekler açtı — KOLOS zayıflıyor!', 2.6));
+  }
   onBossDefeated(b) {
     this.addScore(b.T.points, 'KOLOS', b.chestPos(), '#c6ff8a'); this.kills++;
     this.ui.toast('KOLOS DÜŞTÜ', 3); this.audio.play('bossRoar'); this.hitStop(0.3); this.camera.addShake(1);
@@ -666,6 +683,7 @@ export class Game {
   cineEventHandler(ev) {
     const L = this.level, C = L.tree ? L.tree.pos : this.player.pos;
     if (ev === 'roar') { this.boss?.activate(); }
+    if (ev === 'bossPhase') { this.audio.play('bossRoar'); this.camera.addShake(0.6); const b = this.boss; if (b) this.glow.burst(b.chestPos(), new this._THREE.Color(0.5, 1.6, 0.3), 60, 6, 1, 0.3, -1); }
     if (ev === 'plant') {
       for (let i = 0; i < 4; i++) {
         const a = (i / 4) * Math.PI * 2 + 0.4;
