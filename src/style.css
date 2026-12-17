@@ -179,7 +179,7 @@ body.touch-ui #cine .skip .tc { display: inline-block; padding: 12px 18px; borde
 
 /* ---------- end credits roll ---------- */
 #roll { position: fixed; inset: 0; z-index: 60; background: radial-gradient(ellipse at 50% 120%, rgba(60,140,60,0.25), rgba(0,0,0,0.92) 60%); display: none; overflow: hidden; }
-#roll.on { display: block; }
+#roll.on { display: block; pointer-events: auto; cursor: pointer; }
 .roll-inner { position: absolute; left: 50%; top: 100%; width: min(640px, 90vw); transform: translateX(-50%); text-align: center; color: #d9f2ff; }
 #roll.on .roll-inner { animation: rollUp 42s linear forwards; }
 @keyframes rollUp { from { top: 100%; transform: translate(-50%, 0); } to { top: 0; transform: translate(-50%, -100%); } }
@@ -250,3 +250,5 @@ body.touch-ui .hud-tr { right: 76px; }
 #achPop .ap-k { font-size: 10px; letter-spacing: 0.24em; color: rgba(255,214,122,0.85); }
 #achPop .ap-n { font-size: 16px; letter-spacing: 0.1em; text-transform: uppercase; color: #fff; }
 #menu .ach-mini { font-size: 11px; letter-spacing: 0.12em; color: #ffd67a; margin-left: 8px; opacity: 0.8; }
+/* body blocks browser gestures for the game; menu panels and lists must still scroll by finger */
+.screen.panel, .ach-list, .arc-list, .arc-detail, .chapter-list, .note-text, #note .panel-body { touch-action: pan-y; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }

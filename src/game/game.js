@@ -495,7 +495,8 @@ export class Game {
     this.frameDt = dt;
     // the touch overlay covers the whole screen: only while actually playing, never over pause/note/results
     const tp = this.state === 'play' || this.state === 'dead';
-    if (tp !== this._touchPlay) { this._touchPlay = tp; document.getElementById('touch').classList.toggle('play', tp); if (!tp) this.input.resetTouch?.(); }
+    const tEl = this._touchEl || (this._touchEl = document.getElementById('touch'));
+    if (tEl.classList.contains('play') !== tp) { tEl.classList.toggle('play', tp); if (!tp) this.input.resetTouch?.(); }
     const inp = this.input;
     inp.update();
     // menus

@@ -1,5 +1,6 @@
 // DOM overlay: menus, HUD, cinematic subtitles, notes, results.
 import { ACHIEVEMENTS } from '../game/achievements.js';
+import { getDiff } from '../game/difficulty.js';
 const $ = (s, r = document) => r.querySelector(s);
 
 export class UI {
@@ -20,6 +21,8 @@ export class UI {
     // touch players have no Space/Enter: the skip label itself is a tap target
     const skip = $('#cine .skip');
     skip?.addEventListener('click', (e) => { e.stopPropagation(); if (this.g.state === 'cine') this.g.cutscene?.skip(); });
+    // credits: a tap skips too (touch players have no Space/Enter)
+    $('#roll')?.addEventListener('click', () => { if (this.g.state === 'roll' && this.g.rollT > 1) this.g.endRoll(); });
     this._scoreShown = 0;
   }
   show(name, on = true) { this.el[name].classList.toggle('show', on); }
@@ -204,7 +207,8 @@ export class UI {
     const cont = $('#menu [data-act=continue]');
     cont.classList.toggle('hidden', !(save.unlocked > 0 || save.lastLevel > 0 || save.run));
     const r = save.run, L = levels[Math.min(save.lastLevel ?? 0, levels.length - 1)];
-    cont.innerHTML = 'Devam Et' + (L ? `<small class="cont-sub">${L.name} · ${L.title}${r && r.level === levels.indexOf(L) ? ` — kontrol noktası ${r.cp + 1}` : ''}</small>` : '');
+    const rd = r && r.diff && r.diff !== (save.difficulty || 'normal') ? ` (${getDiff(r.diff).label})` : '';
+    cont.innerHTML = 'Devam Et' + (L ? `<small class="cont-sub">${L.name} · ${L.title}${r && r.level === levels.indexOf(L) ? ` — kontrol noktası ${r.cp + 1}${rd}` : ''}</small>` : '');
     this.setDiffLabel(this.g.diffChoice);
     const ab = $('#menu [data-act=achievements]');
     if (ab && this.g.ach) ab.innerHTML = `Başarımlar <small class="ach-mini">${this.g.ach.count}/${ACHIEVEMENTS.length}</small>`;
