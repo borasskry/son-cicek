@@ -104,3 +104,4 @@
 - Parkur çiçeği bonus (extra) yapıldı: bölüm çiçek toplamı ve "Bahçıvan" başarımı değişmesin, eski kayıtların "tüm çiçekler" durumu bozulmasın.
 - Pages: gh-pages dalına yayın yerine resmî Actions dağıtımı (upload-pages-artifact + deploy-pages). İş önce Pages'in açık ve kaynağın "GitHub Actions" olduğunu API ile kontrol ediyor; değilse uyarı yazıp yeşil bitiyor — gizli depoda her push kırmızı olmasın, Pages açılınca ek değişiklik gerekmeden yayınlasın.
 - vite base '/son-cicek/' (Pages alt yolu); yerel testler kök adres beklediği için `npm run build:test` (base ./, dist-test) + `npm run serve:test` (4173) eklendi.
+- Kısa ekran menüsü kaydırma yerine iki sütun: 10 giriş tek bakışta görünsün; sütun sırası (grid-auto-flow: column) okuma ve gamepad yukarı/aşağı sırasıyla uyumlu.

@@ -194,6 +194,14 @@ body.touch-ui #cine .skip .tc { display: inline-block; padding: 12px 18px; borde
 .roll-end small { font-size: 14px; letter-spacing: 0.2em; color: #9fb8c8; }
 .roll-skip { position: absolute; right: 24px; bottom: 18px; font-size: 12px; color: #8aa; }
 
+/* the menu column never grows past the screen (logo stays visible; scrolls as a last resort) */
+.menu-left { max-height: 100%; box-sizing: border-box; padding-top: 16px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+@media (max-height: 860px) and (min-height: 521px) {
+  .menu-left { gap: 8px; padding-bottom: 6vh; }
+  #menu .logo { font-size: clamp(40px, 6vw, 80px); }
+  .menu-nav { margin-top: 6px; gap: 0; }
+  #menu .menu-nav button { font-size: 17px; padding: 5px 0; }
+}
 /* short landscape screens (phones) */
 @media (max-height: 520px) {
   .menu-left { padding: 0 0 4vh 5vw; gap: 6px; }
@@ -201,6 +209,11 @@ body.touch-ui #cine .skip .tc { display: inline-block; padding: 12px 18px; borde
   .tag { font-size: 12px; max-width: 320px; }
   .menu-nav { margin-top: 6px; gap: 0; }
   .menu-nav button, .panel > button { font-size: 14px; padding: 4px 0; }
+  /* 10 menu entries do not fit in ~360 px under the logo: two columns, and never taller than the screen */
+  .menu-left { max-height: 100%; box-sizing: border-box; padding-top: 12px; overflow-y: auto; overscroll-behavior: contain; }
+  #menu .menu-nav { display: grid; grid-template-columns: repeat(2, max-content); grid-template-rows: repeat(5, auto); grid-auto-flow: column; column-gap: 40px; align-items: start; }
+  #menu .diff-btn .cont-sub { max-width: 230px; font-size: 10px; }
+  .hiscore { margin-top: 2px; font-size: 11px; }
   .panel { max-height: 94vh; overflow-y: auto; }
   .menu-hint { display: none; }
   .hud-tl { left: 12px; top: 8px; } .meter label { font-size: 9px; }
