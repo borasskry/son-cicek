@@ -109,3 +109,4 @@
 - Oyuncu okunabilirliği için kameraya bağlı tek düşük menzilli dolgu ışığı (LightPool dışında, sabit 1 ışık): siluet sorunu genel pozlamayı artırmadan çözülür.
 - 60 FPS için önce dinamik çözünürlük (anlık, görsel kaybı az), kalite seviyesi düşürme ancak çözünürlük %70'e indiği halde yavaşsa: oyuncunun seçtiği efektler gereksiz yere kapanmasın; telefonda varsayılan Orta bu sayede güvenli.
 - Ses cilası mevcut Web Audio motoru üzerinde (örnek dosya eklemeden): indirme boyutu sıfır, bölüm melodisi kök notadan tohumlanır, böylece yeni bölüm veri eklemeden kendi melodisini alır; boss müziği ayrı parça yerine KOLOS fazına bağlı katmanlar.
+- README'de canlı link durumu açıkça yazıldı (gizli depo, Pages kapalı) ve testler tablo halinde: link açılmadığında okuyan neden ve çözümü hemen görsün.

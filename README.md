@@ -12,37 +12,52 @@ Tarayıcıda çalışan, üçüncü şahıs 3D aksiyon-macera oyunu. Vite + Thre
 
 ## Oyna
 
-**GitHub Pages:** https://borasskry.github.io/son-cicek/
+**Canlı site (GitHub Pages):** https://borasskry.github.io/son-cicek/
 
-> Sayfa açılmıyorsa Pages henüz etkin değildir (bir kerelik ayar):
-> GitHub → **Settings → Pages → Build and deployment → Source: "Deploy from a branch" → `gh-pages` / `(root)` → Save**.
-> `main` dalına her push'ta `.github/workflows/pages.yml` oyunu derleyip `gh-pages` dalına yayınlar.
+> **Durum:** Dağıtım hattı hazır, ama site şu an yayında değil: depo **gizli** ve Pages etkin değil
+> (gizli depolarda Pages ücretli GitHub planı ister). Depo sahibinin bir kerelik yapması gerekenler:
+> 1. Depoyu herkese açık yap (Settings → General → Danger Zone → Change visibility) **ya da** Pages'i destekleyen bir plana geç.
+> 2. Settings → **Pages → Build and deployment → Source: "GitHub Actions"**.
+>
+> Sonra `main`'e her push'ta `.github/workflows/pages.yml` oyunu derler (`npm ci && npm run build`) ve
+> `actions/deploy-pages` ile yayınlar. Pages kapalıyken iş yine yeşil biter, dağıtım adımı "Pages kapalı" uyarısıyla atlanır.
 
 ### Yerelde çalıştırma
 
-Node 20+ gerekir.
+Node 20+ gerekir (CI Node 22 kullanır).
 
 ```bash
 npm install
+npm run dev          # http://localhost:5173/son-cicek/
 ```
+
+Üretim derlemesi (Pages alt yolu `/son-cicek/` için):
 
 ```bash
-npm run dev
+npm run build        # dist/
+npm run preview      # http://localhost:4173/son-cicek/
 ```
 
-Tarayıcıda `http://localhost:5173` adresini açın. Üretim derlemesi için:
+### Otomatik testler
+
+Testler kök adreste çalışan bir derleme bekler:
 
 ```bash
-npm run build
+npm run build:test   # base ./ ile dist-test/
+npm run serve:test   # http://localhost:4173/
 ```
 
-```bash
-npm run preview
-```
+Sonra ayrı bir terminalde (Playwright + headless Chromium):
 
-Otomatik testler (önce `npm run build` ve `npx vite preview --port 4173`): `node tools/playtest.cjs <bölüm>`, `node tools/bosstest.cjs`, `node tools/aitest.cjs` (düşman YZ), `node tools/combotest.cjs` (çiçek güçleri/kombo), `node tools/savetest.cjs` (kalıcı kontrol noktası).
+| Komut | Ne doğrular |
+|---|---|
+| `node tools/playthrough.cjs http://localhost:4173/ 1,2,3,4,5 normal` | Oynanış botu 5 bölümü (KOLOS dahil) baştan sona oynar |
+| `node tools/arenatest.cjs` · `speedtest` · `parkourtest` · `secrettest` | Arena, hız koşusu, parkur, gizli alanlar |
+| `node tools/difftest.cjs` · `achtest` · `combotest` · `aitest` · `savetest` | Zorluk, başarımlar, çiçek güçleri/kombo, düşman YZ, kontrol noktası kaydı |
+| `node tools/touchtest.cjs` · `padnavtest` | Dokunmatik kontroller, gamepad ile menü/ayarlar |
+| `node tools/audiotest.cjs` | Tüm ses efektleri, müzik modları, boss fazları, kırpılma yok |
 
-Geliştirici URL parametreleri: `?level=3` (doğrudan bölüm), `&skip` (giriş sahnesini atla), `&q=low|medium|high|ultra` (grafik kalitesi).
+Geliştirici URL parametreleri: `?level=3` (doğrudan bölüm), `&skip` (giriş sahnesini atla), `&q=low|medium|high|ultra` (grafik kalitesini sabitle).
 
 ## Kontroller
 
@@ -58,14 +73,18 @@ Geliştirici URL parametreleri: `?level=3` (doğrudan bölüm), `&skip` (giriş 
 | Etkileşim (not, hologram; kayıt oynarken sonraki satır) | E | Y | E |
 | Kamerayı arkaya al | Q | Sağ çubuk tık | — |
 | Duraklat | Esc / P | Start | II |
+| Menüde gezinme | Ok tuşları / Enter | D-pad / sol çubuk, A | dokun |
 | Ara sahneyi atla | Boşluk / Enter | A | dokun |
 
 İpuçları: Gözcü'lerin enerji kürelerini yumrukla geri sektirebilirsin. Kombo çarpanı skoru katlar.
 KOLOS'un şok dalgalarının üstünden zıpla; sersemlediğinde göğsündeki çekirdeğe vurmak iki kat hasar verir.
 PAS-7'nin sırtındaki batarya aynı zamanda can göstergesidir.
+Dokunmatik kontroller telefonda kendiliğinden açılır; Ayarlar'dan zorlanabilir ve solak düzene (düğmeler solda) çevrilebilir.
 
 ## İçerik
 
+- **Modlar**: Hikâye (5 bölüm), **Arena / Hayatta Kalma** (dalga dalga artan robotlar, dalga arası üç çiçekten birini seç, en iyi skor ve dalga kaydı), **Hız koşusu zamanlayıcısı** (bölüm ve tüm oyun süresi, zorluk başına rekor)
+- **Zorluk**: Kolay / Normal / Zor (hasar, düşman canı, KOLOS canı); **başarımlar** ve bölümlerde **gizli alanlar** (sandık basamaklı balkonlar, iskeleler), Bölüm 1'de bonus çiçekli **parkur rotası**
 - **5 bölüm**, her biri farklı mahalle ve atmosfer:
   1. **Neon Çarşı**: pembe/mavi tabelalı, ıslak çarşı sokağı
   2. **Kanal Mahallesi**: taşmış kanallar, köprüler, tekneler (suya düşmek tehlikeli)
@@ -83,7 +102,7 @@ PAS-7'nin sırtındaki batarya aynı zamanda can göstergesidir.
 - **Kalıcı kontrol noktaları**: yakılan işaret ilerlemeyi kaydeder; ana menüdeki *Devam Et* son kontrol noktasından açar. Duraklatmada *Kontrol noktasından başla* ve *Bölümü yeniden başlat*. Ayarlar: grafik kalitesi, ses seviyeleri, hassasiyet, Y ekseni, sarsıntı, FPS
 - Ara sahneler (sinema bantları + altyazı): bölüm giriş/çıkışları, bölüm içinde tetiklenen sahneler (ör. Bölüm 3'te yarım kalmış KOLOS prototipi), boss faz geçişleri, final sinematiği ve jenerik
 - Bulunabilir notlar, Dr. Elif Arslan'ın hologram kayıtları ve kırmızı **MERKEZ** kayıtları; ana menüdeki **Arşiv**'den bulunanlar yeniden okunabilir
-- Prosedürel Web Audio: yağmur katmanları, adımlar, vuruşlar, çiçek sesleri, synth müzik (keşif + dövüş yoğunluk katmanı, boss teması)
+- Prosedürel Web Audio (hiç ses dosyası yok): geniş stereo, rüzgârla dalgalanan yağmur ve tente damlaları; zemine göre adım (ıslak asfaltta sıçrama, platformda metal); komboyla yükselen vuruşlar; çiçek çanları; her bölümün kök notasından üretilen kendi melodisi; KOLOS'un fazıyla hızlanan, sertleşen boss müziği
 
 ## Görsel teknik
 
@@ -107,7 +126,7 @@ PAS-7'nin sırtındaki batarya aynı zamanda can göstergesidir.
 | Alan derinliği | – | – | ✓ | ✓ |
 | Yağmur damlası | 2 500 | 5 000 | 8 000 | 12 000 |
 
-Dokunmatik cihazlarda ilk açılışta Düşük seçilir. Kaliteyi kendin seçmediysen oyun ilk saniyelerde kare süresini ölçer; ~28 FPS'in altındaysa bir (en fazla iki) seviye düşürüp haber verir. URL'de `?q=ultra` gibi bir parametreyle de zorlanabilir (otomatik ayar o zaman devre dışı).
+Telefon/tablette ilk açılışta **Orta**, masaüstünde Yüksek seçilir. Hedef 60 FPS: kare süresi uzarsa **dinamik çözünürlük** çizim çözünürlüğünü %10 adımlarla %60'a kadar düşürür, rahatlayınca geri çıkarır (FPS göstergesi açıksa yüzde de görünür). Bu yetmezse ve kaliteyi kendin seçmediysen oyun bir (en fazla iki) kalite seviyesi düşürüp haber verir. URL'de `?q=ultra` gibi bir parametre kaliteyi sabitler (otomatik ayarlar o zaman kapalı).
 
 Referansla yan yana (solda referans görsel, sağda oyunun gerçek zamanlı menü sahnesi):
 
@@ -128,6 +147,7 @@ src/entities  PAS-7, zombi robotlar, KOLOS, çiçekler, notlar/hologramlar/check
 src/game      oyun döngüsü, dövüş, kamera, ara sahneler, bölüm ve hikâye verisi
 src/audio     prosedürel ses ve müzik
 src/ui        menüler ve HUD
+src/modes     Arena ve hız koşusu
 tools/        Playwright ile ekran görüntüsü ve otomatik oyun testleri
 ```
 
@@ -142,8 +162,10 @@ Boş bir depodan başlanarak tek gecede:
 3. **KOLOS ve final**: üç fazlı boss, Kalp Ağacı, final sinematiği (yağmurun dinmesi) ve kayan jenerik.
 4. **Hikâye**: tüm bölümlerin giriş/çıkış ara sahneleri, notlar, hologram kayıtları.
 5. **Cila**: referans görsele göre aydınlatma/yansıma ayarları, pencere dokuları, boss kamerası, okunabilirlik (sırt bataryası = can), oyun-zamanlı zamanlayıcılar.
-6. **Yayın**: GitHub Actions → `gh-pages` dalı.
+6. **Yayın**: GitHub Actions → GitHub Pages (`actions/deploy-pages`, vite `base: '/son-cicek/'`).
 7. **Grafik turu (referansa yaklaşma)**: hacimsel sis + lamba huzmeleri, su birikintili ıslak asfalt, SSAO + alan derinliği, yağmur sıçramaları ve kıvılcımlar, paslı panel/perçin/hasar dokuları, ıslak damla shader'ı, göz ışığı, renk derecelendirmesi; menü sahnesi referans görsele göre yeniden ışıklandırıldı (çiçeğe uzanan el, okunan mavi gözler, görünür çatlak, puslu sokak sonu). Dört kalite seviyesi (Düşük/Orta/Yüksek/Ultra).
 8. **Grafik turu 2–3**: robot gözleri kafaya düzgün oturtuldu (önceden kafatası gözlerin ortasını örtüyordu, artık referanstaki gibi iki büyük yuvarlak göz), ıslak metal ayna yerine saten; Işık Çiçeği referans zambağına göre yeniden renklendirildi (altın kalp, buz-beyazı yaprak, camgöbeği kenar); ıslak asfalt tek parça ayna yerine taneli parlama; menü kamerası yaklaştı; buhar bacaları; otomatik kalite düşürme; bölüm geçişlerindeki GPU bellek sızıntısı giderildi.
+9. **Oynanabilirlik turları**: dokunmatik ve gamepad kontrolleri, zorluk seviyeleri, başarımlar, gizli alanlar, Arena modu, hız koşusu zamanlayıcısı, Bölüm 1 parkuru, 5 bölümü bitiren Playwright oynanış botu.
+10. **Cila turu**: Pages dağıtımı, telefonda yatay menü düzeni, parkur/gizli kutular bölüm materyalleriyle ve lamba şeritleriyle, oyuncu dolgu ışığı, Arena/zamanlayıcı göstergeleri ana HUD stilinde, dinamik çözünürlük, prosedürel ses/müzik cilası.
 
 Her adımda `npm run build` temiz geçti; oyun headless Chromium (Playwright) ile açılıp ekran görüntüsüyle kontrol edildi ve otomatik oyun testleri (`tools/playtest.cjs`, `tools/bosstest.cjs`) konsol hatası olmadan çalıştı.

@@ -91,3 +91,13 @@ Durum: `[ ]` yapılacak · `[~]` sürüyor · `[x]` bitti
 - [x] Otomatik kalite düşürme, shader ön derleme, buhar bacaları
 - [x] Hata: kalkan balonu sonuç ekranında kalıyordu
 - [~] Referans görsele yakınlık turları, performans, denge, efektler
+
+## M17 — Yayın ve cila turu (Tur 4)
+- [x] GitHub Pages: Actions tabanlı dağıtım (`deploy-pages`), vite base `/son-cicek/`, Pages kapalıyken yeşil + uyarı
+- [ ] Pages'i etkinleştir (depo sahibi: depoyu aç ya da planı yükselt, Source: GitHub Actions)
+- [x] Telefonda yatay ekranda ana menü kırpılması (iki sütun menü)
+- [x] Parkur/gizli kutular bölüm materyalleriyle + lamba şeritleri, oyuncu dolgu ışığı, Arena/zamanlayıcı HUD stili
+- [x] 60 FPS hedefi: dinamik çözünürlük, telefonda varsayılan Orta
+- [x] Ses: stereo/rüzgârlı yağmur, zemine göre adım, vuruş/çiçek cilası, bölüm melodisi, 3 fazlı boss müziği, `audiotest`
+- [x] README: kontroller, çalıştırma, testler, canlı site durumu, özellikler
+- [ ] Sonraki fikirler: gerçek cihazda FPS ölçümü (telefon), dinamik çözünürlüğü Ayarlar'da kapatma seçeneği, adım sesinde su birikintisi tespiti (zemin dokusundan), Arena dalga doğuşuna ses/efekt
