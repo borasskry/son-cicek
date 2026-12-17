@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#05070c" />
+  <meta name="description" content="Son Çiçek — yağmurlu, terk edilmiş bir siberpunk şehirde son çalışan bakım robotunun büyülü çiçekleri toplama macerası." />
+  <title>Son Çiçek</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='30' fill='%2305070c'/><g fill='%23ffd27a'><ellipse cx='32' cy='20' rx='7' ry='12'/><ellipse cx='32' cy='44' rx='7' ry='12'/><ellipse cx='20' cy='32' rx='12' ry='7'/><ellipse cx='44' cy='32' rx='12' ry='7'/></g><circle cx='32' cy='32' r='6' fill='%237fe8ff'/></svg>" />
+  <script type="module" crossorigin src="./assets/index-DrFOndgS.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BMB2zp8g.css">
+</head>
+<body>
+  <div id="app">
+    <div id="view"></div>
+    <div id="ui">
+      <div id="loading" class="screen show">
+        <div class="logo">SON <span>ÇİÇEK</span></div>
+        <div class="loadbar"><i></i></div>
+        <div class="loadtxt">Şehir hazırlanıyor…</div>
+      </div>
+
+      <div id="menu" class="screen">
+        <div class="menu-left">
+          <h1 class="logo">SON <span>ÇİÇEK</span></h1>
+          <div class="tag">Yağmur hiç dinmedi. Işıklar hâlâ yanıyor — kimse için.</div>
+          <nav class="menu-nav">
+            <button data-act="continue" class="hidden">Devam Et</button>
+            <button data-act="new">Yeni Oyun</button>
+            <button data-act="difficulty" class="diff-btn">Zorluk: <b>Normal</b><small class="cont-sub"></small></button>
+            <button data-act="chapters">Bölümler</button>
+            <button data-act="arena">Arena</button>
+            <button data-act="archive">Arşiv</button>
+            <button data-act="achievements">Başarımlar</button>
+            <button data-act="settings">Ayarlar</button>
+            <button data-act="controls">Kontroller</button>
+            <button data-act="credits">Yapımcılar</button>
+          </nav>
+          <div class="hiscore"></div>
+        </div>
+        <div class="menu-hint">Başlamak için tıkla veya dokun</div>
+      </div>
+
+      <div id="chapters" class="screen panel">
+        <h2>Bölümler</h2>
+        <div class="chapter-list"></div>
+        <button data-act="back">Geri</button>
+      </div>
+
+      <div id="archive" class="screen panel wide">
+        <h2>Arşiv <small class="arc-count"></small></h2>
+        <div class="arc-wrap">
+          <div class="arc-list"></div>
+          <div class="arc-detail"><div class="arc-kicker"></div><h3 class="arc-title"></h3><div class="arc-text">Bir kayıt seç.</div></div>
+        </div>
+        <button data-act="back">Geri</button>
+      </div>
+
+      <div id="achievements" class="screen panel wide">
+        <h2>Başarımlar <small class="ach-count"></small></h2>
+        <div class="ach-list"></div>
+        <button data-act="back">Geri</button>
+      </div>
+
+      <div id="settings" class="screen panel">
+        <h2>Ayarlar</h2>
+        <div class="form">
+          <label>Grafik kalitesi
+            <select data-set="quality"><option value="low">Düşük</option><option value="medium">Orta</option><option value="high">Yüksek</option><option value="ultra">Ultra</option></select>
+          </label>
+          <label>Ana ses <input type="range" min="0" max="1" step="0.05" data-set="master" /></label>
+          <label>Müzik <input type="range" min="0" max="1" step="0.05" data-set="music" /></label>
+          <label>Efektler <input type="range" min="0" max="1" step="0.05" data-set="sfx" /></label>
+          <label>Kamera hassasiyeti <input type="range" min="0.3" max="2.5" step="0.05" data-set="sens" /></label>
+          <label class="check"><input type="checkbox" data-set="invertY" /> Y eksenini ters çevir</label>
+          <label class="check"><input type="checkbox" data-set="shake" /> Ekran sarsıntısı</label>
+          <label class="check"><input type="checkbox" data-set="fps" /> FPS göster</label>
+          <label class="check"><input type="checkbox" data-set="haptics" /> Titreşim (telefon / gamepad)</label>
+          <label class="check"><input type="checkbox" data-set="timer" /> Hız koşusu zamanlayıcısı (bölüm + toplam süre)</label>
+          <label>Dokunmatik kontroller
+            <select data-set="touch"><option value="auto">Otomatik</option><option value="on">Açık</option><option value="off">Kapalı</option></select>
+          </label>
+          <label>Dokunmatik düzen
+            <select data-set="touchLayout"><option value="right">Düğmeler sağda</option><option value="left">Düğmeler solda (solak)</option></select>
+          </label>
+        </div>
+        <button data-act="back">Geri</button>
+      </div>
+
+      <div id="controls" class="screen panel">
+        <h2>Kontroller</h2>
+        <div class="ctl-grid">
+          <div><h3>Klavye / Fare</h3>
+            <p><kbd>W A S D</kbd> Hareket</p><p><kbd>Fare</kbd> Kamera</p><p><kbd>Boşluk</kbd> Zıpla</p><p><kbd>Shift</kbd> Atılma (dash)</p>
+            <p><kbd>Sol tık</kbd> / <kbd>J</kbd> Yumruk kombosu (3. vuruş elektrik)</p><p>Havada <kbd>Sol tık</kbd> Yere ezme · Atılırken <kbd>Sol tık</kbd> Atılma yumruğu</p><p><kbd>Sağ tık</kbd> / <kbd>K</kbd> Enerji atışı</p>
+            <p><kbd>E</kbd> Etkileşim (not, hologram)</p><p><kbd>Q</kbd> Kamerayı ortala</p><p><kbd>Esc</kbd> Duraklat</p></div>
+          <div><h3>Gamepad</h3>
+            <p><kbd>Sol çubuk</kbd> Hareket</p><p><kbd>Sağ çubuk</kbd> Kamera</p><p><kbd>A</kbd> Zıpla</p><p><kbd>X</kbd> / <kbd>RB</kbd> Yumruk</p>
+            <p><kbd>B</kbd> / <kbd>RT</kbd> Enerji atışı</p><p><kbd>LB</kbd> / <kbd>LT</kbd> Atılma</p><p><kbd>Y</kbd> Etkileşim</p><p><kbd>Start</kbd> Duraklat</p>
+            <h3>Dokunmatik</h3><p>Sol alt: sanal çubuk (parmağı nereye koyarsan oraya gelir) · Sağ yarı: sürükleyerek kamera</p><p><kbd>ZIPLA</kbd> <kbd>VUR</kbd> <kbd>ATIŞ</kbd> <kbd>ATIL</kbd> düğmeleri · <kbd>E</kbd> yakında bir şey varsa büyür · Ara sahnede <kbd>Atla ›</kbd></p><p>Ayarlar → Dokunmatik kontroller: Otomatik / Açık / Kapalı</p></div>
+        </div>
+        <div class="tips"><b>İpuçları:</b> Vuruşları art arda bağlayıp kombo çarpanını yükselt. Uzaktan atılan virüs kürelerini yumrukla geri sektirebilirsin. Volt Çiçeği sınırsız enerji, Kalkan Çiçeği koruma, Rüzgâr Çiçeği hız ve havada ikinci zıplama verir. İki güç aynı anda açıksa sinerji oluşur (Volt+Kalkan: Fırtına Kalkanı, Volt+Rüzgâr: Yıldırım Adımı, Kalkan+Rüzgâr: Kasırga). Çiçekleri 4,5 saniye içinde art arda toplarsan zincir bonusu kazanırsın. Kalkanlı Siper'i arkadan vur ya da elektrikli aparkat / yere ezme ile kalkanını kır. Her bölümde bir gizli çiçek var: mor ışığın sızdığı yerleri ara, çürük barikatları yumrukla.</div>
+        <button data-act="back">Geri</button>
+      </div>
+
+      <div id="credits" class="screen panel">
+        <h2>Yapımcılar</h2>
+        <p class="credits-text">Son Çiçek — tek gecede yazılmış prosedürel bir siberpunk masalı.<br><br>
+          Tüm modeller, dokular, sesler ve müzik kod ile üretildi.<br>Three.js · postprocessing · Web Audio · Vite<br><br>
+          Yağmurda bekleyen tüm küçük robotlara.</p>
+        <button data-act="back">Geri</button>
+      </div>
+
+      <div id="roll">
+        <div class="roll-inner">
+          <div class="roll-logo">SON ÇİÇEK</div>
+          <p class="roll-epi">Yağmur dindi. Kalp Ağacı yeniden çiçek açtı.<br>Neonkent’in robotları birer birer uyanıyor —<br>bu kez maviye dönen gözlerle.</p>
+          <div class="roll-total"></div>
+          <h4>Kahramanımız</h4><p>PAS-7 — Bakım Ünitesi, Seri 7</p>
+          <h4>Anısına</h4><p>Dr. Elif Arslan — Kalp Ağacı Projesi Baş Biyoloğu</p>
+          <h4>Kötü Adamımız</h4><p>KOLOS / MERKEZ — Gri Çürüme’nin Kalbi</p>
+          <h4>Tasarım · Kod · Sanat · Ses · Müzik</h4><p>Tamamen prosedürel — tek gecede</p>
+          <h4>Teknoloji</h4><p>Three.js · postprocessing · Web Audio API · Vite</p>
+          <h4>Teşekkürler</h4><p>Asfalt çatlaklarında açan bütün çiçeklere<br>ve yağmurda bekleyen tüm küçük robotlara.</p>
+          <div class="roll-end">— SON —<br><small>Oynadığın için teşekkürler</small></div>
+        </div>
+        <div class="roll-skip">Atla: <kbd>Boşluk</kbd> / <kbd>Enter</kbd></div>
+      </div>
+
+      <div id="hud">
+        <div class="hud-tl">
+          <div class="meter hp"><label>GÖVDE</label><div class="bar"><i></i><s></s></div></div>
+          <div class="meter en"><label>ENERJİ</label><div class="bar"><i></i></div></div>
+          <div class="powers"></div>
+        </div>
+        <div class="hud-tr">
+          <div class="score"><b>0</b></div>
+          <div class="combo"><span class="mult">x1</span><span class="cnt"></span><div class="ctimer"><i></i></div></div>
+          <div class="flowers"><span class="ico">✿</span> <b>0</b>/<span class="tot">0</span></div>
+        </div>
+        <div class="objective"></div>
+        <div class="prompt"></div>
+        <div class="bossbar"><label>KOLOS — Gri Çürüme'nin Kalbi</label><div class="bar"><i></i></div></div>
+        <div class="popups"></div>
+        <div class="toast"></div>
+        <div class="fps"></div>
+        <div class="holo-sub"></div>
+      </div>
+      <div id="damage"></div>
+
+      <div id="cine">
+        <div class="lb top"></div><div class="lb bot"></div>
+        <div class="sub"></div>
+        <div class="skip"><span class="kb">Atla: <kbd>Boşluk</kbd> / <kbd>Enter</kbd></span><span class="tc">Atla ›</span></div>
+      </div>
+      <div id="chapterCard"><div class="cc-num"></div><div class="cc-title"></div><div class="cc-place"></div></div>
+
+      <div id="pause" class="screen panel">
+        <h2>Duraklatıldı</h2>
+        <div class="pause-stats"></div>
+        <nav class="menu-nav">
+          <button data-act="resume">Devam</button>
+          <button data-act="restartCp">Kontrol noktasından başla</button>
+          <button data-act="restartLevel">Bölümü yeniden başlat</button>
+          <button data-act="settings">Ayarlar</button>
+          <button data-act="controls">Kontroller</button>
+          <button data-act="quit">Ana Menü</button>
+        </nav>
+      </div>
+
+      <div id="note" class="screen panel">
+        <div class="note-kicker">BULUNAN NOT</div>
+        <h2 class="note-title"></h2>
+        <div class="note-text"></div>
+        <button data-act="closeNote">Kapat <kbd>E</kbd></button>
+      </div>
+
+      <div id="levelEnd" class="screen panel">
+        <div class="le-kicker"></div>
+        <h2 class="le-title"></h2>
+        <div class="le-rows"></div>
+        <div class="le-total"></div>
+        <div class="le-best"></div>
+        <nav class="menu-nav row">
+          <button data-act="next">Sonraki Bölüm</button>
+          <button data-act="roll" class="hidden">Jenerik</button>
+          <button data-act="retry">Tekrar Oyna</button>
+          <button data-act="quit">Ana Menü</button>
+        </nav>
+      </div>
+
+      <div id="dead" class="screen">
+        <div class="dead-title">PAS-7 DEVRE DIŞI</div>
+        <div class="dead-sub">Yeniden başlatılıyor…</div>
+      </div>
+
+      <div id="achPop"><div class="ap-ic"></div><div><div class="ap-k">BAŞARIM AÇILDI</div><div class="ap-n"></div></div></div>
+      <div id="fade"></div>
+    </div>
+
+    <div id="touch">
+      <div class="stick"><div class="knob"></div></div>
+      <div class="look-hint">kamerayı çevirmek için sürükle</div>
+      <div class="tbtns">
+        <button data-action="jump" class="tb big" aria-label="Zıpla">⤒<i>ZIPLA</i></button>
+        <button data-action="attack" class="tb big" aria-label="Saldır">✊<i>VUR</i></button>
+        <button data-action="shoot" class="tb" aria-label="Atış">✦<i>ATIŞ</i></button>
+        <button data-action="dash" class="tb" aria-label="Atıl">»<i>ATIL</i></button>
+        <button data-action="interact" class="tb small" aria-label="Etkileşim">E</button>
+      </div>
+      <button data-action="pause" class="tb small" aria-label="Duraklat">II</button>
+    </div>
+  </div>
+</body>
+</html>
