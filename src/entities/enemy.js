@@ -296,7 +296,7 @@ export class Enemy {
         // electric uppercut / air slam: the guard cracks open for a few seconds
         this.guardBroken = 3.2; this.setState('broken'); g.audio.play('shieldBreak', this.pos);
         g.sparks.burst(this.chestPos(), new THREE.Vector3(0, 1, 0), new THREE.Color(2.2, 1.6, 0.6), 30, 8);
-        const s = g.toScreen(this.chestPos()); if (s) g.ui.popup('KALKAN KIRILDI!', s.x, s.y - 30, '#ffd27a');
+        const s = g.toScreen(this.chestPos()); if (s) g.ui.popup('KALKAN KIRILDI!', s.x, s.y - 30, '#ffd27a'); g.ach?.unlock('kalkan');
         n *= 0.5;
       } else {
         // blocked: sparks off the plate, a little push, no damage

@@ -25,19 +25,26 @@ import { LEVELS, STORY } from './levels.js';
 import { asphaltTextures, pavementTextures, rustTextures, facadeTextures } from '../gfx/textures.js';
 import { damp } from '../core/math.js';
 import { getDiff, checkpointLayout, DIFF_ORDER } from './difficulty.js';
+import { Achievements } from './achievements.js';
 
 const SETTINGS_KEY = 'soncicek.settings.v1', SAVE_KEY = 'soncicek.save.v1';
 const _EYE = new THREE.Vector3(), _EYE2 = new THREE.Vector3(), _EYED = new THREE.Vector3(), _SPARK = new THREE.Color(), _SPARK2 = new THREE.Color(), _DOWN = new THREE.Vector3(0, -0.6, 0);
 const DEFAULT_SETTINGS = { quality: 'high', master: 0.8, music: 0.55, sfx: 0.8, sens: 1, invertY: false, shake: true, fps: false, touch: 'auto' };
+// storage can throw (Safari private mode, blocked cookies, quota) or hold garbage: never let it stop the game
+const lsGet = (k) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v && typeof v === 'object' ? v : null; } catch (e) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* keep in memory */ } };
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 
 export class Game {
   constructor() {
     this.params = new URLSearchParams(location.search);
-    this.settings = { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') };
+    const storedSettings = lsGet(SETTINGS_KEY);
+    this.settings = { ...DEFAULT_SETTINGS, ...(storedSettings || {}) };
     if (this.params.get('q')) this.settings.quality = this.params.get('q');
-    if (!localStorage.getItem(SETTINGS_KEY) && matchMedia('(pointer: coarse)').matches) this.settings.quality = 'low';
-    this.save = { unlocked: 0, best: {}, notes: [], lastLevel: 0, ...JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') };
+    if (!storedSettings && matchMedia('(pointer: coarse)').matches) this.settings.quality = 'low';
+    this.save = { unlocked: 0, best: {}, notes: [], lastLevel: 0, ...(lsGet(SAVE_KEY) || {}) };
+    if (!Array.isArray(this.save.notes)) this.save.notes = [];
+    if (!this.save.best || typeof this.save.best !== 'object') this.save.best = {};
     this.levels = LEVELS;
     this.state = 'loading'; this.time = 0; this.stopT = 0;
     this.renderer = new Renderer(document.getElementById('view'), this.settings.quality);
@@ -48,6 +55,7 @@ export class Game {
     this.input = new Input(this.renderer.canvas);
     this.audio = new AudioEngine();
     this.ui = new UI(this);
+    this.ach = new Achievements(this);
     this.applySettings();
     this.enemies = []; this.flowers = []; this.interactables = []; this.checkpoints = [];
     window.game = this; this._THREE = THREE; this._Enemy = Enemy;
@@ -105,7 +113,7 @@ export class Game {
   }
 
   // ---------------- settings / save ----------------
-  setSetting(k, v) { this.settings[k] = v; if (k === 'quality') this.settings.qualityUser = true; localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings)); this.applySettings(k); }
+  setSetting(k, v) { this.settings[k] = v; if (k === 'quality') this.settings.qualityUser = true; lsSet(SETTINGS_KEY, this.settings); this.applySettings(k); }
   // Adaptive quality: the desktop default (Yüksek) can be too heavy for integrated GPUs. Once the game
   // has settled, sample real frame times; if the median is slower than ~28 fps step one level down
   // (at most twice). Never overrides a quality the player picked (settings or ?q=), never goes up.
@@ -121,7 +129,7 @@ export class Game {
     const order = ['low', 'medium', 'high', 'ultra'], i = order.indexOf(this.settings.quality);
     if (med > 36 && i > 0) {
       const q = order[i - 1];
-      this.settings.quality = q; localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings)); this.applySettings('quality');
+      this.settings.quality = q; lsSet(SETTINGS_KEY, this.settings); this.applySettings('quality');
       this._aqMsg = `Grafik kalitesi otomatik olarak “${QUALITY[q].label}” yapıldı — Ayarlar'dan değiştirebilirsin`;
       if (this.state === 'play') { this.ui.toast(this._aqMsg, 4.5); this._aqMsg = null; } // else shown when play starts (toast lives in the HUD)
       this._aqSteps = (this._aqSteps || 0) + 1;
@@ -142,7 +150,7 @@ export class Game {
       this.splashes?.setRate(this.q.splash || 0); this.steam?.setRate(this.q.steam ?? 1);
     }
   }
-  writeSave() { localStorage.setItem(SAVE_KEY, JSON.stringify(this.save)); }
+  writeSave() { lsSet(SAVE_KEY, this.save); }
 
   // ---------------- level management ----------------
   clearLevel() {
@@ -274,7 +282,7 @@ export class Game {
     this.save.run = {
       level: this.levelIdx, cp: cpIdx, score: this.score, kills: this.kills, deaths: this.deaths, time: Math.round(this.levelTime), lore: this.loreFound,
       flowers: this.flowers.filter((f) => !f.alive && f.spawnIdx != null).map((f) => f.spawnIdx), dead: [...this.deadSpawns],
-      cine: [...this.cineDone], maxCombo: this.maxCombo, maxChain: this.maxChain, hp: Math.max(40, Math.round(p.hp)), diff: this.levelDiff,
+      cine: [...this.cineDone], maxCombo: this.maxCombo, maxChain: this.maxChain, hp: Math.max(40, Math.round(p.hp)), diff: this.levelDiff, dmg: this.damageTaken,
     };
     this.writeSave();
   }
@@ -284,7 +292,7 @@ export class Game {
     this.enemies = this.enemies.filter((e) => e.alive);
     const a = this.arena;
     if (a && a.enemies?.length && a.enemies.every((e) => e.dead)) { a.cleared = true; if (this.kokCage) { this.scene.remove(this.kokCage); disposeTree(this.kokCage); this.kokCage = null; } }
-    Object.assign(this, { score: r.score || 0, kills: r.kills || 0, deaths: r.deaths || 0, levelTime: r.time || 0, loreFound: r.lore || 0, maxCombo: r.maxCombo || 0, maxChain: r.maxChain || 0 });
+    Object.assign(this, { score: r.score || 0, kills: r.kills || 0, deaths: r.deaths || 0, levelTime: r.time || 0, loreFound: r.lore || 0, maxCombo: r.maxCombo || 0, maxChain: r.maxChain || 0, damageTaken: r.dmg ?? 1 });
     this.cineDone = new Set(r.cine || []);
     this.checkpoints.forEach((c, i) => { if (i <= r.cp) { c.activate(); this.cp = this.cpSpawn(c); } });
     const P = this.player; P.setPosition(this.cp.pos, this.cp.yaw); P.hp = Math.min(P.maxHp, r.hp || P.maxHp);
@@ -332,7 +340,8 @@ export class Game {
     if (first) { this.addScore(150, 'Not bulundu', this.player.pos.clone().setY(1.6)); this.foundLore(def.id); }
   }
   closeNote() { this.state = 'play'; this.ui.setRoot(null); this.input.requestLock(); }
-  foundLore(id) { this.loreFound++; if (!this.save.notes.includes(id)) { this.save.notes.push(id); this.writeSave(); } }
+  foundLore(id) { this.loreFound++; if (!this.save.notes.includes(id)) { this.save.notes.push(id); this.writeSave(); } this.ach.checkArchive(); }
+  foundSynergy(s) { this.ach.synergy(s); }
   nextLevel() { const n = this.levelIdx + 1; if (n < this.levels.length) this.startLevel(n); else this.toMenu(); }
   playRoll() {
     this.state = 'roll'; this.rollT = 0;
@@ -348,6 +357,7 @@ export class Game {
   addCombo(n = 1) {
     const before = this.comboMult();
     this.combo += n; this.comboT = 3; this.maxCombo = Math.max(this.maxCombo, this.combo);
+    if (this.combo >= 25) this.ach.unlock('kombo');
     if (this.comboMult() > before) { this.audio.play('combo', null, Math.round(this.comboMult() * 4)); this.ui.toast('KOMBO x' + this.comboMult().toFixed(1).replace('.0', ''), 1.2); }
   }
   addScore(n, label, worldPos, color = '#ffe9b8') {
@@ -413,6 +423,7 @@ export class Game {
     const chainBonus = this.maxChain >= 3 ? this.maxChain * 60 : 0;
     const base = this.score + timeBonus + flowerBonus + noDeath + comboBonus + chainBonus;
     const D = this.diff, total = Math.round(base * D.score);
+    this.ach.levelDone({ damage: this.damageTaken, flowersAll: this.flowersTotal > 0 && this.flowersGot >= this.flowersTotal, deaths: this.deaths, diff: this.levelDiff, boss: !!d.boss });
     const prev = this.save.best[d.id] || 0;
     const rec = total > prev;
     if (rec) this.save.best[d.id] = total;
@@ -660,6 +671,7 @@ export class Game {
     if (!T.goal) {
       this.chain = this.time - (this.lastFlowerT ?? -99) < 4.5 ? this.chain + 1 : 1; this.lastFlowerT = this.time;
       this.maxChain = Math.max(this.maxChain, this.chain);
+      if (this.chain >= 5) this.ach.unlock('zincir');
       if (this.chain >= 2) {
         const b = this.addScore(50 * (this.chain - 1), 'ZİNCİR x' + this.chain, pos.clone().setY(pos.y + 0.5), '#ffe08a');
         this.audio.play('chain', null, Math.min(12, this.chain * 2));

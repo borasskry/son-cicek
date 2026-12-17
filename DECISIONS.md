@@ -85,3 +85,4 @@
 - Kolay'da ek kontrol noktaları elle yerleştirilmedi; mevcut işaretlerin ortasında, aynı yükseklikte yürünebilir zemin + buhar/arena uzaklığı kontrolüyle otomatik bulunuyor (5 bölümün hepsinde yer buldu).
 - Zor'da yalnız son kontrol noktası kalır (boss/arena öncesi korunur); kayıtlı koşu zorluğu run.diff'te saklanır, çünkü kontrol noktası dizinleri düzene bağlı.
 - Zorluk puanı çarpar (Kolay ×0.8, Zor ×1.3): rekor tablosu tek, zorluk riski ödüllendirilsin.
+- Başarımlar ana kayıttan ayrı anahtarda (soncicek.ach.v1): bozulursa yalnız başarımlar sıfırlanır, ilerleme kaybolmaz. Açılma bandı HUD dışında, çünkü çoğu başarım sonuç ekranında açılıyor.

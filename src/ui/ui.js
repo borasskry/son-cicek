@@ -1,11 +1,12 @@
 // DOM overlay: menus, HUD, cinematic subtitles, notes, results.
+import { ACHIEVEMENTS } from '../game/achievements.js';
 const $ = (s, r = document) => r.querySelector(s);
 
 export class UI {
   constructor(game) {
     this.g = game; this.stack = [];
     this.el = {
-      loading: $('#loading'), menu: $('#menu'), chapters: $('#chapters'), archive: $('#archive'), settings: $('#settings'), controls: $('#controls'), credits: $('#credits'),
+      loading: $('#loading'), menu: $('#menu'), chapters: $('#chapters'), archive: $('#archive'), achievements: $('#achievements'), settings: $('#settings'), controls: $('#controls'), credits: $('#credits'),
       hud: $('#hud'), pause: $('#pause'), note: $('#note'), levelEnd: $('#levelEnd'), dead: $('#dead'), cine: $('#cine'), card: $('#chapterCard'), fade: $('#fade'), damage: $('#damage'),
     };
     this.hud = {
@@ -22,7 +23,7 @@ export class UI {
     this._scoreShown = 0;
   }
   show(name, on = true) { this.el[name].classList.toggle('show', on); }
-  only(name) { for (const k of ['menu', 'chapters', 'archive', 'settings', 'controls', 'credits', 'pause', 'note', 'levelEnd', 'dead']) this.show(k, k === name); }
+  only(name) { for (const k of ['menu', 'chapters', 'archive', 'achievements', 'settings', 'controls', 'credits', 'pause', 'note', 'levelEnd', 'dead']) this.show(k, k === name); }
   open(name) { this.stack.push(this.current); this.current = name; this.only(name); this.focusFirst(name); }
   back() { const prev = this.stack.pop(); this.current = prev; if (prev) { this.only(prev); this.focusFirst(prev); } else this.only(null); }
   setRoot(name) { this.stack = []; this.current = name; this.only(name); this.focusFirst(name); }
@@ -51,6 +52,7 @@ export class UI {
       case 'continue': g.continueGame(); break;
       case 'chapters': this.fillChapters(); this.open('chapters'); break;
       case 'archive': this.fillArchive(); this.open('archive'); break;
+      case 'achievements': this.fillAchievements(); this.open('achievements'); break;
       case 'settings': this.fillSettings(); this.open('settings'); break;
       case 'controls': this.open('controls'); break;
       case 'credits': this.open('credits'); break;
@@ -107,6 +109,31 @@ export class UI {
     });
     $('.arc-count').textContent = `${got}/${n}`;
     $('.arc-kicker').textContent = ''; $('.arc-title').textContent = ''; $('.arc-text').textContent = got ? 'Bir kayıt seç.' : 'Henüz kayıt bulunmadı. Bölümlerdeki notları ve hologram projektörlerini ara.';
+  }
+  fillAchievements() {
+    const A = this.g.ach, list = $('.ach-list'); list.innerHTML = '';
+    for (const a of ACHIEVEMENTS) {
+      const got = A.has(a.id), pr = A.progress(a.id);
+      const d = document.createElement('div'); d.className = 'ach-item' + (got ? ' got' : '');
+      const when = got ? new Date(A.data.got[a.id]).toLocaleDateString('tr-TR') : '';
+      d.innerHTML = `<span class="ach-ic">${a.icon}</span><span class="ach-tx"><b>${a.name}</b><span>${a.desc}</span></span><span class="ach-st">${got ? '✓ ' + when : pr || 'Kilitli'}</span>`;
+      list.appendChild(d);
+    }
+    $('.ach-count').textContent = `${A.count}/${ACHIEVEMENTS.length}`;
+  }
+  // unlock banner: lives outside the HUD so it also shows over the results screen
+  achievement(a) {
+    const el = $('#achPop'); if (!el) return;
+    (this._achQ || (this._achQ = [])).push(a);
+    if (this._achBusy) return;
+    const next = () => {
+      const x = this._achQ.shift(); if (!x) { this._achBusy = false; return; }
+      this._achBusy = true;
+      el.querySelector('.ap-ic').textContent = x.icon; el.querySelector('.ap-n').textContent = x.name;
+      el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+      setTimeout(() => { el.classList.remove('on'); setTimeout(next, 450); }, 3600);
+    };
+    next();
   }
   fillSettings() {
     const s = this.g.settings;
