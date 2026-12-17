@@ -27,10 +27,11 @@ import { asphaltTextures, pavementTextures, rustTextures, facadeTextures } from 
 import { damp } from '../core/math.js';
 import { getDiff, checkpointLayout, DIFF_ORDER } from './difficulty.js';
 import { Achievements, ACHIEVEMENTS } from './achievements.js';
+import { SpeedRun, fmtTime } from '../modes/speedrun.js';
 
 const SETTINGS_KEY = 'soncicek.settings.v1', SAVE_KEY = 'soncicek.save.v1';
 const _EYE = new THREE.Vector3(), _EYE2 = new THREE.Vector3(), _EYED = new THREE.Vector3(), _SPARK = new THREE.Color(), _SPARK2 = new THREE.Color(), _DOWN = new THREE.Vector3(0, -0.6, 0);
-const DEFAULT_SETTINGS = { quality: 'high', master: 0.8, music: 0.55, sfx: 0.8, sens: 1, invertY: false, shake: true, fps: false, touch: 'auto', touchLayout: 'right', haptics: true };
+const DEFAULT_SETTINGS = { quality: 'high', master: 0.8, music: 0.55, sfx: 0.8, sens: 1, invertY: false, shake: true, fps: false, touch: 'auto', touchLayout: 'right', haptics: true, timer: false };
 // storage can throw (Safari private mode, blocked cookies, quota) or hold garbage: never let it stop the game
 const lsGet = (k) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v && typeof v === 'object' ? v : null; } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* keep in memory */ } };
@@ -56,6 +57,7 @@ export class Game {
     this.input = new Input(this.renderer.canvas);
     this.audio = new AudioEngine();
     this.ui = new UI(this);
+    this.speed = new SpeedRun(this);
     this.ach = new Achievements(this);
     this.applySettings();
     this.enemies = []; this.flowers = []; this.interactables = []; this.checkpoints = [];
@@ -273,6 +275,7 @@ export class Game {
     // a menu-preloaded level was built for whatever difficulty was set then: rebuild if it changed
     if (resume || !(fromMenu && idx === this.levelIdx) || this.levelDiff !== (this.save.difficulty || 'normal')) this.loadLevel(idx);
     if (resume) this.applyRun(resume); else delete this.save.run;
+    this.speed.levelStart(idx, resume);
     this.save.lastLevel = idx; this.writeSave();
     this.audio.setMusic('explore', this.def.music || {});
     const intro = STORY[this.def.intro];
@@ -285,7 +288,7 @@ export class Game {
     this.save.run = {
       level: this.levelIdx, cp: cpIdx, score: this.score, kills: this.kills, deaths: this.deaths, time: Math.round(this.levelTime), lore: this.loreFound,
       flowers: this.flowers.filter((f) => !f.alive && f.spawnIdx != null).map((f) => f.spawnIdx), dead: [...this.deadSpawns],
-      cine: [...this.cineDone], maxCombo: this.maxCombo, maxChain: this.maxChain, hp: Math.max(40, Math.round(p.hp)), diff: this.levelDiff, dmg: this.damageTaken, sec: { b: !!this.secret?.broken, g: this.secretGot || 0 },
+      cine: [...this.cineDone], maxCombo: this.maxCombo, maxChain: this.maxChain, hp: Math.max(40, Math.round(p.hp)), diff: this.levelDiff, dmg: this.damageTaken, sec: { b: !!this.secret?.broken, g: this.secretGot || 0 }, sr: this.speed.snap(),
     };
     this.writeSave();
   }
@@ -363,7 +366,7 @@ export class Game {
     this.glow.burst(this.player.pos.clone().setY(this.player.pos.y + 1), new THREE.Color(1.2, 0.7, 2.2), 40, 3.5, 0.9, 0.12, -1);
     if (this.levels.filter((L) => L.secret).every((L) => sv.secrets.includes(L.id))) this.ach.unlock('gizli');
   }
-  nextLevel() { const n = this.levelIdx + 1; if (n < this.levels.length) this.startLevel(n); else this.toMenu(); }
+  nextLevel() { const n = this.levelIdx + 1; if (n < this.levels.length) { this.speed.mode = 'next'; this.startLevel(n); } else this.toMenu(); }
   playRoll() {
     this.state = 'roll'; this.rollT = 0;
     const total = Object.values(this.save.best).reduce((a, b) => a + b, 0);
@@ -371,7 +374,7 @@ export class Game {
     this.audio.setMusic('menu', { root: 62, prog: [[0, 4, 7, 11], [5, 9, 12, 16], [-3, 0, 4, 7], [7, 11, 14, 17]] });
   }
   endRoll() { this.ui.roll(false); this.toMenu(); }
-  retryLevel() { this.startLevel(this.levelIdx, { skipIntro: true }); }
+  retryLevel() { this.speed.mode = 'keep'; this.startLevel(this.levelIdx, { skipIntro: true }); }
 
   // ---------------- scoring ----------------
   comboMult() { return 1 + Math.min(3, Math.floor(this.combo / 5) * 0.5); }
@@ -452,11 +455,11 @@ export class Game {
     this.save.lastLevel = Math.min(this.levelIdx + 1, this.levels.length - 1);
     delete this.save.run;
     this.writeSave();
-    const mm = Math.floor(t / 60), ss = Math.floor(t % 60);
+    const SR = this.speed.levelDone(d, t, this.levelIdx === this.levels.length - 1);
     this.ui.showResults({
       kicker: d.boss ? 'NEONKENT YENİDEN NEFES ALIYOR' : d.name.toUpperCase() + ' TAMAMLANDI', title: d.title,
       rows: [['Puan', this.score.toLocaleString('tr-TR')], ['Çiçekler', `${this.flowersGot}/${this.flowersTotal}` + (flowerBonus ? ' (+1.500)' : '')], ['Etkisiz robotlar', this.kills], ['En uzun kombo', `${this.maxCombo} (+${comboBonus})`], ['En uzun çiçek zinciri', `${this.maxChain}` + (chainBonus ? ` (+${chainBonus})` : '')],
-        ['Süre', `${mm}:${String(ss).padStart(2, '0')} (+${timeBonus})`], ['Devre dışı kalma', this.deaths + (noDeath ? ' (+1.000)' : '')], ['Bulunan kayıtlar', this.loreFound],
+        ['Süre', `${fmtTime(t)} (+${timeBonus}) · ${SR.note}`], ...SR.rows, ['Devre dışı kalma', this.deaths + (noDeath ? ' (+1.000)' : '')], ['Bulunan kayıtlar', this.loreFound],
         ...(d.secret ? [['Bulunan gizli çiçek', `${this.secretGot || 0}/1 · toplam ${(this.save.secrets || []).length}/${this.levels.filter((L) => L.secret).length}`]] : []),
         ['Zorluk', D.label + (D.score !== 1 ? ` (puan ×${String(D.score).replace('.', ',')})` : '')],
         ...(this.levelAch?.length ? [['Yeni başarım', this.levelAch.map((id) => ACHIEVEMENTS.find((a) => a.id === id)?.name).join(', ')]] : [])],
@@ -521,6 +524,7 @@ export class Game {
     else if (this.state === 'cine') { this.cutscene?.update(dt); this.updateAmbient(dt); this.player.update(dt, inp, this.camera); }
     else if (this.state === 'menu') { this.updateMenuCam(dt); this.updateAmbient(dt); this.player.update(dt, inp, this.camera); }
     else if (this.state === 'results' || this.state === 'roll') { this.updateMenuCam(dt, true); this.updateAmbient(dt); }
+    this.speed.tick(dt);
     // world
     this.level.update(dt, this.time);
     this.distanceCull();

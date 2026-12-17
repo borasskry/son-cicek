@@ -95,3 +95,5 @@
 - Gamepad ayar gezintisi mevcut menü odağına [data-set] kontrollerini ekleyerek yapıldı (ayrı odak sistemi yerine); sol/sağ değer değiştirir, tekrar sayacı uygulama sonrası başlar ki yavaş kalite geçişi seçenek atlamasın.
 - Tur 3 mesajı 16:02'de geldi, istenen 11:20 bitişi geçmişti: iş ~75 dk'lık zaman kutusuyla (17:20'ye kadar) sınırlandı, öncelik Bölüm 2 gizli alanı → hız koşusu → Arena → bot düzeltmesi.
 - Bölüm 2 gizli alanı için ara geçit yerine Final'deki balkon yapısı kullanıldı: kanal bölümünde ileri kısımda başka ara geçit yok (yalnız bitişte z≈-139), balkon kodu hazır ve testli.
+- Hız koşusu süresi mevcut levelTime'dan (yalnız 'play' durumunda akar: ara sahne, duraklatma, not dışarıda) alındı; ayrı bir saat iki farklı "süre" gösterirdi. Rekorlar zorluk başına tutuluyor (Kolay'da düşman canı az, karşılaştırma adil olsun).
+- Yeni mod kodu src/modes/ altında, CSS'i de modes.css'te: paralel grafik turu style.css/game.js'i düzenlerken çakışma yalnız birkaç bağlantı satırıyla sınırlı kalsın.
