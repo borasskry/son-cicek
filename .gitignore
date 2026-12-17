@@ -4,3 +4,4 @@ docs/screens/*.png
 !docs/screens/latest-*.png
 *.log
 dist-test
+/combo.png
