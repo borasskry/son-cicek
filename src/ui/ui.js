@@ -5,7 +5,7 @@ export class UI {
   constructor(game) {
     this.g = game; this.stack = [];
     this.el = {
-      loading: $('#loading'), menu: $('#menu'), chapters: $('#chapters'), settings: $('#settings'), controls: $('#controls'), credits: $('#credits'),
+      loading: $('#loading'), menu: $('#menu'), chapters: $('#chapters'), archive: $('#archive'), settings: $('#settings'), controls: $('#controls'), credits: $('#credits'),
       hud: $('#hud'), pause: $('#pause'), note: $('#note'), levelEnd: $('#levelEnd'), dead: $('#dead'), cine: $('#cine'), card: $('#chapterCard'), fade: $('#fade'), damage: $('#damage'),
     };
     this.hud = {
@@ -19,7 +19,7 @@ export class UI {
     this._scoreShown = 0;
   }
   show(name, on = true) { this.el[name].classList.toggle('show', on); }
-  only(name) { for (const k of ['menu', 'chapters', 'settings', 'controls', 'credits', 'pause', 'note', 'levelEnd', 'dead']) this.show(k, k === name); }
+  only(name) { for (const k of ['menu', 'chapters', 'archive', 'settings', 'controls', 'credits', 'pause', 'note', 'levelEnd', 'dead']) this.show(k, k === name); }
   open(name) { this.stack.push(this.current); this.current = name; this.only(name); this.focusFirst(name); }
   back() { const prev = this.stack.pop(); this.current = prev; if (prev) { this.only(prev); this.focusFirst(prev); } else this.only(null); }
   setRoot(name) { this.stack = []; this.current = name; this.only(name); this.focusFirst(name); }
@@ -47,6 +47,7 @@ export class UI {
       case 'new': g.newGame(); break;
       case 'continue': g.continueGame(); break;
       case 'chapters': this.fillChapters(); this.open('chapters'); break;
+      case 'archive': this.fillArchive(); this.open('archive'); break;
       case 'settings': this.fillSettings(); this.open('settings'); break;
       case 'controls': this.open('controls'); break;
       case 'credits': this.open('credits'); break;
@@ -73,6 +74,34 @@ export class UI {
       b.addEventListener('click', (e) => { e.stopPropagation(); this.g.audio.play('uiOk'); this.action('chapter', b); });
       list.appendChild(b);
     });
+  }
+  // every note and hologram record in story order; found ones can be re-read from the menu
+  fillArchive() {
+    const list = $('.arc-list'); list.innerHTML = '';
+    const found = new Set(this.g.save.notes || []);
+    let n = 0, got = 0;
+    const show = (e, L) => {
+      const holo = !!e.lines;
+      $('.arc-kicker').textContent = `${L.name.toUpperCase()} · ${L.place.toUpperCase()} · ${holo ? (e.merkez ? 'MERKEZ KAYDI' : 'HOLOGRAM KAYDI') : 'NOT'}`;
+      $('.arc-title').textContent = holo ? e.speaker : e.title;
+      const t = $('.arc-text'); t.classList.toggle('merkez', !!e.merkez);
+      t.textContent = holo ? e.lines.map((l) => '“' + l + '”').join('\n\n') : e.text;
+      this.g.audio.play('holo');
+    };
+    this.g.levels.forEach((L) => {
+      const h = document.createElement('div'); h.className = 'arc-head'; h.textContent = `${L.name} — ${L.title}`; list.appendChild(h);
+      for (const e of [...(L.notes || []), ...(L.holos || [])]) {
+        n++; const ok = found.has(e.id); if (ok) got++;
+        const b = document.createElement('button'); b.className = 'arc-item' + (e.lines ? ' holo' : '') + (e.merkez ? ' merkez' : '');
+        b.innerHTML = ok ? `<span class="ai-ic">${e.lines ? '◉' : '▤'}</span>${e.lines ? e.speaker + ' · ' + e.id.toUpperCase() : e.title}` : '<span class="ai-ic">?</span>Bulunmadı';
+        if (!ok) b.disabled = true;
+        b.addEventListener('click', (ev) => { ev.stopPropagation(); list.querySelectorAll('.sel').forEach((x) => x.classList.remove('sel')); b.classList.add('sel'); show(e, L); });
+        b.addEventListener('focus', () => show(e, L));
+        list.appendChild(b);
+      }
+    });
+    $('.arc-count').textContent = `${got}/${n}`;
+    $('.arc-kicker').textContent = ''; $('.arc-title').textContent = ''; $('.arc-text').textContent = got ? 'Bir kayıt seç.' : 'Henüz kayıt bulunmadı. Bölümlerdeki notları ve hologram projektörlerini ara.';
   }
   fillSettings() {
     const s = this.g.settings;
@@ -120,7 +149,7 @@ export class UI {
   }
   flashDamage() { const d = this.el.damage; d.style.transition = 'none'; d.style.opacity = 0.9; requestAnimationFrame(() => { d.style.transition = 'opacity .5s'; d.style.opacity = ''; }); }
   fps(v) { this.hud.fps.textContent = v ? v + ' FPS' : ''; }
-  holoSub(speaker, text) { const h = this.hud.holo; if (!text) { h.classList.remove('on'); return; } h.innerHTML = `<b>${speaker}</b>${text}`; h.classList.add('on'); }
+  holoSub(speaker, text, red) { const h = this.hud.holo; if (!text) { h.classList.remove('on'); return; } h.innerHTML = `<b>${speaker}</b>${text}`; h.classList.toggle('merkez', !!red); h.classList.add('on'); }
   // ---------- cinematic ----------
   cine(on) { this.el.cine.classList.toggle('show', on); requestAnimationFrame(() => this.el.cine.classList.toggle('bars', on)); if (!on) this.subtitle(null); }
   subtitle(text, speaker) { const s = $('#cine .sub'); if (!text) { s.classList.remove('on'); return; } s.innerHTML = (speaker ? `<b>${speaker}</b>` : '') + text; s.classList.add('on'); }

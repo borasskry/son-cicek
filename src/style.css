@@ -194,3 +194,24 @@ kbd { font-family: var(--font); font-size: 0.82em; padding: 1px 6px; border: 1px
   .hud-tl { left: 12px; top: 8px; } .meter label { font-size: 9px; }
   .objective { top: 70px; font-size: 11px; }
 }
+
+/* archive */
+
+#archive h2 small { font-size: 14px; letter-spacing: 0.2em; color: var(--cyan); margin-left: 10px; }
+.arc-wrap { width: min(980px, 94vw); display: grid; grid-template-columns: minmax(220px, 1fr) 1.6fr; gap: 18px; max-height: 58vh; margin-bottom: 14px; }
+.arc-list { overflow-y: auto; padding-right: 6px; display: flex; flex-direction: column; gap: 4px; }
+.arc-head { font-size: 11px; letter-spacing: 0.25em; text-transform: uppercase; color: rgba(255,233,184,0.75); margin: 10px 0 2px; }
+.arc-head:first-child { margin-top: 0; }
+.arc-list .arc-item { text-align: left; font-size: 14px; padding: 7px 10px; letter-spacing: 0.03em; text-transform: none; background: rgba(255,255,255,0.03); border: 1px solid var(--line); color: #dfe9f2; transition: border-color .15s, background .15s; }
+.arc-list .arc-item:hover, .arc-list .arc-item.focus, .arc-list .arc-item.sel { border-color: var(--cyan); background: rgba(79,216,255,0.08); }
+.arc-list .arc-item[disabled] { opacity: 0.35; cursor: not-allowed; }
+.arc-item .ai-ic { display: inline-block; width: 20px; color: var(--cyan); }
+.arc-item.merkez .ai-ic, .arc-item.merkez { color: #ff8a94; }
+.arc-detail { overflow-y: auto; border-left: 1px solid rgba(127,232,255,0.25); padding-left: 18px; }
+.arc-kicker { font-size: 11px; letter-spacing: 0.25em; color: var(--cyan); margin-bottom: 6px; }
+.arc-title { margin: 0 0 10px; font-size: 22px; }
+.arc-text { white-space: pre-line; line-height: 1.6; font-size: 15px; color: #dfe9f2; }
+.arc-text.merkez { color: #ffb3ba; font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.04em; }
+.holo-sub.merkez { color: #ffc2c8; text-shadow: 0 0 10px rgba(255,60,80,0.85), 0 1px 2px #000; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.holo-sub.merkez b { color: #ff5a6a; }
+@media (max-width: 700px) { .arc-wrap { grid-template-columns: 1fr; max-height: 64vh; } .arc-detail { border-left: 0; padding-left: 0; border-top: 1px solid rgba(127,232,255,0.25); padding-top: 10px; } }

@@ -31,6 +31,16 @@ function humanFigure(mat) {
   return g;
 }
 
+// MERKEZ speaks as a floating red eye: a lens disc inside a slowly turning ring of data plates
+function merkezFigure(mat) {
+  const g = new THREE.Group();
+  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.32, 24, 16), mat); eye.position.y = 1.35; g.add(eye);
+  const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.12, 24), mat); pupil.position.set(0, 1.35, 0.33); g.add(pupil);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.02, 6, 40), mat); ring.position.y = 1.35; g.add(ring); g.userData.ring = ring;
+  for (let i = 0; i < 6; i++) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.24), mat); const a = (i / 6) * Math.PI * 2; pl.position.set(Math.cos(a) * 0.75, 1.35 + Math.sin(a * 2) * 0.1, Math.sin(a) * 0.75); pl.lookAt(0, 1.35, 0); ring.add(pl); pl.position.sub(ring.position).setY(pl.position.y - 1.35); }
+  return g;
+}
+
 export class NotePickup {
   constructor(game, def) {
     this.game = game; this.def = def; this.kind = 'note'; this.found = !!game.save.notes?.includes(def.id) && false;
@@ -75,33 +85,56 @@ export class HoloProjector {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.015, 6, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 1.5, 2.2) }));
     ring.rotation.x = Math.PI / 2; ring.position.y = 0.09; root.add(ring);
     this.mat = holoMat();
-    this.fig = humanFigure(this.mat); this.fig.position.y = 0.1; this.fig.scale.setScalar(0.95); root.add(this.fig);
+    if (def.merkez) { this.mat.uniforms.uColor.value.setRGB(1.0, 0.18, 0.22); ring.material.color.setRGB(2.4, 0.3, 0.35); }
+    this.fig = def.merkez ? merkezFigure(this.mat) : humanFigure(this.mat); this.fig.position.y = 0.1; this.fig.scale.setScalar(0.95); root.add(this.fig);
     this.fig.rotation.y = def.yaw ?? (def.x > 0 ? -Math.PI / 2 : Math.PI / 2);
-    this.em = game.pool.add(new THREE.Vector3(def.x, 1.3, def.z), '#4fd8ff', 7, 6);
+    this.em = game.pool.add(new THREE.Vector3(def.x, 1.3, def.z), def.merkez ? '#ff3344' : '#4fd8ff', 7, 6);
     game.scene.add(root); this.t = 0; this.line = -1; this.lineT = 0;
   }
-  prompt() { return this.playing ? '' : '<kbd>E</kbd> Hologram kaydını oynat'; }
+  prompt() { return this.playing ? '<kbd>E</kbd> Kaydı geç' : this.def.merkez ? '<kbd>E</kbd> MERKEZ kaydını oynat' : '<kbd>E</kbd> Hologram kaydını oynat'; }
   update(dt) {
     this.t += dt; this.mat.uniforms.uTime.value = this.t;
+    if (this.fig.userData.ring) { this.fig.userData.ring.rotation.y += dt * 0.6; this.fig.userData.ring.rotation.x = Math.sin(this.t * 0.7) * 0.3; }
     this.mat.uniforms.uA.value += ((this.playing ? 1.0 : 0.3) - this.mat.uniforms.uA.value) * Math.min(1, dt * 3);
     if (this.playing) {
       this.lineT -= dt;
       if (this.lineT <= 0) {
         this.line++;
         if (this.line >= this.def.lines.length) { this.playing = false; this.game.ui.holoSub(null); }
-        else { const l = this.def.lines[this.line]; this.lineT = 2.2 + l.length * 0.045; this.game.ui.holoSub(this.def.speaker + ' · KAYIT', l); }
+        else { const l = this.def.lines[this.line]; this.lineT = 2.2 + l.length * 0.045; this.game.ui.holoSub(`${this.def.speaker} · KAYIT ${this.line + 1}/${this.def.lines.length}`, l, this.def.merkez); }
       }
       const d = this.game.player.pos.distanceTo(this.pos);
       if (d > 14) { this.playing = false; this.game.ui.holoSub(null); }
     }
   }
   interact() {
-    if (this.playing) return;
+    if (this.playing) { this.lineT = 0; return; } // E again: next line
     const first = !this.found; this.found = true; this.playing = true; this.line = -1; this.lineT = 0;
     this.game.audio.play('holo');
     if (first) { this.game.addScore(250, 'Hologram kaydı', this.pos.clone().setY(1.6)); this.game.foundLore(this.def.id); }
   }
   dispose() { this.game.scene.remove(this.root); this.game.pool.remove(this.em); if (this.playing) this.game.ui.holoSub(null); disposeTree(this.root); }
+}
+
+// K-1: MERKEZ's failed first KOLOS body, slumped against the factory wall (bölüm 3 story prop)
+export class Wreck {
+  constructor(game, def, build) {
+    this.game = game;
+    const rig = build(); this.rig = rig; const root = (this.root = rig.root);
+    root.position.set(def.x, -0.2, def.z); root.rotation.set(-0.15, Math.PI / 2 * Math.sign(-def.x || 1), 0.35 * Math.sign(def.x || 1));
+    const P = rig.parts;
+    P.hips.position.y = 0.2; P.torso.rotation.x = -0.5; P.legL.hip.rotation.x = -1.5; P.legR.hip.rotation.x = -1.2; P.legR.knee.rotation.x = 0.6;
+    P.armL.sh.rotation.x = 0.3; P.armL.sh.rotation.z = 0.5; P.armR.sh.rotation.x = -0.4; P.armR.elbow.rotation.x = -0.6; P.head.rotation.set(0.5, 0.3, 0.4);
+    for (const e of P.eyeGroups) e.scale.y = 0.15;
+    rig.mats.eye.color.setRGB(0.15, 0.4, 0.08); rig.mats.glow.color.setRGB(0.12, 0.3, 0.06);
+    this.em = game.pool.add(new THREE.Vector3(def.x + Math.sign(-def.x || 1) * 1.6, 2.2, def.z + 0.8), '#7dff3a', 9, 7, { flicker: 0.5 });
+    game.scene.add(root); this.t = 0;
+  }
+  update(dt) {
+    this.t += dt;
+    if (Math.random() < dt * 0.8) { const c = this.root.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2, 1.5 + Math.random() * 2, (Math.random() - 0.5) * 2)); this.game.sparks.burst(c, new THREE.Vector3(0, -0.5, 0), new THREE.Color(1.8, 1.2, 0.5), 8, 2.5, 1); }
+  }
+  dispose() { this.game.scene.remove(this.root); this.game.pool.remove(this.em); disposeTree(this.root); }
 }
 
 export class Checkpoint {

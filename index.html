@@ -27,6 +27,7 @@
             <button data-act="continue" class="hidden">Devam Et</button>
             <button data-act="new">Yeni Oyun</button>
             <button data-act="chapters">Bölümler</button>
+            <button data-act="archive">Arşiv</button>
             <button data-act="settings">Ayarlar</button>
             <button data-act="controls">Kontroller</button>
             <button data-act="credits">Yapımcılar</button>
@@ -39,6 +40,15 @@
       <div id="chapters" class="screen panel">
         <h2>Bölümler</h2>
         <div class="chapter-list"></div>
+        <button data-act="back">Geri</button>
+      </div>
+
+      <div id="archive" class="screen panel wide">
+        <h2>Arşiv <small class="arc-count"></small></h2>
+        <div class="arc-wrap">
+          <div class="arc-list"></div>
+          <div class="arc-detail"><div class="arc-kicker"></div><h3 class="arc-title"></h3><div class="arc-text">Bir kayıt seç.</div></div>
+        </div>
         <button data-act="back">Geri</button>
       </div>
 

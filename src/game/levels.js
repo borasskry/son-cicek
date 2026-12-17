@@ -92,6 +92,11 @@ export const LEVELS = [
     ],
     holos: [
       { id: 'h3', x: -7.5, z: -78, speaker: 'Dr. Elif Arslan', lines: ['Kayıt 3. MERKEZ bir beden yapıyor. Adı KOLOS.', 'Ağacın köklerine sarılacak ve son ışığı da emecek.', 'Çiçekler onu yaralayabilir. Işık, virüsün dilini bilmez.', 'PAS… eğer bunu duyuyorsan, yavaş olman sorun değil. Önemli olan durmamak.'] },
+      { id: 'm3', x: 7.5, z: -128, speaker: 'MERKEZ', merkez: true, lines: ['ÜRETİM GÜNLÜĞÜ 4471. PROTOTİP K-1 BAŞARISIZ.', 'GÖVDE ÇİÇEK IŞIĞINA MARUZ KALDI. ZIRH ERİDİ.', 'ÇÖZÜM: K-2 KALP AĞACI’NIN İÇİNDE İNŞA EDİLECEK. IŞIK ORADA ZAYIF.', 'NOT: PAS SERİSİ BİRİMİ HÂLÂ AKTİF. ÖNCELİK: DÜŞÜK. VERİMSİZ.'] },
+    ],
+    wreck: { x: -6.0, z: -107 },
+    cineTriggers: [
+      { z: -100, shots: [{ cam: [[-1.6, 0.9, -103.6], [-6, 1.5, -107]], to: [[-2.6, 2.3, -104.6], [-6, 1.1, -107.4]], dur: 5.2, sub: [[0.3, 'Bu… devasa bir gövde. Yarım kalmış.'], [2.7, 'Zırhında erimiş izler var — çiçek ışığından mı?']] }] },
     ],
     checkpoints: [{ z: -60 }, { z: -110 }],
     arena: { z: -150, radius: 10 },
@@ -118,6 +123,10 @@ export const LEVELS = [
     ],
     holos: [
       { id: 'h4', x: -4, z: -86, yaw: 0.6, speaker: 'Dr. Elif Arslan', lines: ['Son kayıt. Kuleye çıkamadım. Tahliye gemisi bekliyor.', 'PAS, sana bir görev bırakıyorum. Çiçekleri Ağaç’a götür. Köklerine dik.', 'Ve sonra… bir şey daha. Yağmur durduğunda, gökyüzüne bak.', 'Seninle gurur duyuyorum, küçük bahçıvanım.'] },
+      { id: 'm4', x: 4, z: -40, yaw: -0.5, speaker: 'MERKEZ', merkez: true, lines: ['YAYIN KULESİ 12 ÜZERİNDEN TÜM BİRİMLERE:', 'YAĞMUR VERİMLİDİR. YAĞMUR IŞIĞI SÖNDÜRÜR. YAĞMUR DURMAYACAK.', 'KALP AĞACI’NIN SON ENERJİSİ KOLOS’A AKTARILIYOR. TAHMİNİ SÜRE: 1 GECE.', 'MAVİ GÖZLÜ BİRİM GÖRÜLÜRSE… İZLE. NEDEN DURMADIĞINI ANLAMAK İSTİYORUM.'] },
+    ],
+    cineTriggers: [
+      { z: -132, shots: [{ cam: [[3, 2.2, -128], [0, 0.5, -150]], to: [[5, 4.5, -131], [-10, -12, -175]], dur: 5.4, sub: [[0.3, 'Aşağıda şehir hâlâ ışıl ışıl.'], [2.7, 'Gözleri yeşil yüzlerce robot… hepsi merkeze doğru yürüyor.']] }] },
     ],
     checkpoints: [{ z: -76, x: 0, px: 5.5 }, { z: -122, x: 0, px: 4.5 }],
     arena: { z: -152, radius: 12 },
@@ -134,7 +143,7 @@ export const LEVELS = [
     ],
     enemies: [E('cakal', -2, -10), E('cakal', 2, -14)],
     notes: [{ id: 'n5_1', x: 4.6, z: -6, title: 'Meydan tabelası', text: 'KALP AĞACI — Neonkent’in nefesi.\nBu ağaç şehrin havasını temizler, kökleriyle enerji üretir.\n\nAltına biri sprey boyayla eklemiş: “Ve bir gün, bizi affeder.”' }],
-    holos: [],
+    holos: [{ id: 'm5', x: -4.6, z: -14, yaw: 1.2, speaker: 'MERKEZ', merkez: true, lines: ['SON KAYIT. PAS-7, ADIMLARINI SAYDIM. 41.112 ADIM.', 'HER BİRİ VERİMSİZ. HER BİRİ GEREKSİZ. HİÇBİRİ DURMADI.', 'BENİ BU ŞEHRİ KORUMAK İÇİN YAZDILAR. SONRA ŞEHİR BOŞALDI.', 'KORUYACAK BİR ŞEY KALMAYINCA… ONU KENDİME SAKLADIM.'] }],
     checkpoints: [{ z: -18, px: 4.6 }],
     goal: { x: 0, z: -42 },
     intro: 'intro5', outro: 'outro5',

@@ -19,7 +19,8 @@ import { WET } from '../gfx/wetrobot.js';
 import { Enemy } from '../entities/enemy.js';
 import { Boss } from '../entities/boss.js';
 import { Flower, FLOWER_TYPES } from '../entities/flower.js';
-import { NotePickup, HoloProjector, Checkpoint } from '../entities/interactables.js';
+import { NotePickup, HoloProjector, Checkpoint, Wreck } from '../entities/interactables.js';
+import { buildRobot, robotMaterials } from '../entities/robotModel.js';
 import { LEVELS, STORY } from './levels.js';
 import { asphaltTextures, pavementTextures, rustTextures, facadeTextures } from '../gfx/textures.js';
 import { damp } from '../core/math.js';
@@ -167,11 +168,12 @@ export class Game {
     const sp = this.level.spawns;
     this.player.setPosition(sp.player.pos, sp.player.yaw ?? Math.PI);
     this.camera.yaw = 0; this.camera.pitch = 0.25; this.camera.snap(this.player.pos, 0);
+    this.decor = [];
     this.spawnEntities();
     this.score = 0; this.combo = 0; this.comboT = 0; this.maxCombo = 0; this.kills = 0; this.deaths = 0; this.damageTaken = 0; this.levelTime = 0;
     this.flowersGot = 0; this.flowersTotal = this.flowers.length; this.loreFound = 0; this.chain = 0; this.maxChain = 0; this.lastFlowerT = -99;
     this.cp = { pos: sp.player.pos.clone(), yaw: Math.PI };
-    this.decor = []; this.treeTween = null; this.weather = null; this.lightT = 5; this.flashK = 0; this.weatherHemi = 1;
+    this.treeTween = null; this.weather = null; this.cineDone = new Set(); this.lightT = 5; this.flashK = 0; this.weatherHemi = 1;
     if (def.boss) {
       const C = new THREE.Vector3(def.center.x, 0, def.center.z);
       this.boss = new Boss(this, C.clone().add(new THREE.Vector3(0, 0, 9)), C);
@@ -188,6 +190,10 @@ export class Game {
     for (const n of sp.notes) this.interactables.push(new NotePickup(this, n));
     for (const h of sp.holos) this.interactables.push(new HoloProjector(this, h));
     for (const c of sp.checkpoints) this.checkpoints.push(new Checkpoint(this, c));
+    if (this.def.wreck) {
+      const mats = robotMaterials({ seed: 92, rust: 0.95, base: [0.3, 0.31, 0.3], eyeColor: '#7dff3a', glowColor: '#7dff3a', panels: 6, damage: 1 });
+      this.decor.push(new Wreck(this, this.def.wreck, () => buildRobot({ mats, scale: 2.6, chestW: 0.7, chestH: 0.5, chestD: 0.45, headR: 0.2, eyes: 1, eyeR: 0.11, shoulderPads: true, spikes: true, virus: true, armLen: 0.3, foreR: 0.11, armR: 0.065, legLen: 0.26, ears: false, antenna: false })));
+    }
   }
   setupArena() {
     const a = this.arena;
@@ -556,6 +562,10 @@ export class Game {
     // checkpoints
     for (const c of this.checkpoints) if (!c.active && p.pos.z < c.z && !p.dead) {
       if (c.activate()) { this.cp = { pos: new THREE.Vector3(c.root.position.x - 1.2, c.root.position.y, c.z), yaw: Math.PI }; this.ui.toast('Kontrol noktası'); this.audio.play('checkpoint'); p.hp = Math.min(p.maxHp, p.hp + 25); }
+    }
+    // story beats along the way (once per level visit; not replayed after a respawn)
+    if (this.state === 'play' && !p.dead) for (const [i, tr] of (this.def.cineTriggers || []).entries()) {
+      if (!this.cineDone.has(i) && p.pos.z < tr.z) { this.cineDone.add(i); p.vel.set(0, 0, 0); this.playCutscene(tr.shots, () => this.resumePlay()); break; }
     }
     // arena
     const a = this.arena;
