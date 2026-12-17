@@ -78,6 +78,7 @@ export class UI {
       case 'new': g.newGame(); break;
       case 'continue': g.continueGame(); break;
       case 'chapters': this.fillChapters(); this.open('chapters'); break;
+      case 'arena': g.arenaMode.start(); break;
       case 'archive': this.fillArchive(); this.open('archive'); break;
       case 'achievements': this.fillAchievements(); this.open('achievements'); break;
       case 'settings': this.fillSettings(); this.open('settings'); break;
@@ -229,6 +230,7 @@ export class UI {
     this.setRoot('levelEnd');
   }
   setMenuInfo(save, levels) {
+    this.g.arenaMode?.refreshMenu();
     const cont = $('#menu [data-act=continue]');
     cont.classList.toggle('hidden', !(save.unlocked > 0 || save.lastLevel > 0 || save.run));
     const r = save.run, L = levels[Math.min(save.lastLevel ?? 0, levels.length - 1)];

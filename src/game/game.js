@@ -28,6 +28,7 @@ import { damp } from '../core/math.js';
 import { getDiff, checkpointLayout, DIFF_ORDER } from './difficulty.js';
 import { Achievements, ACHIEVEMENTS } from './achievements.js';
 import { SpeedRun, fmtTime } from '../modes/speedrun.js';
+import { ArenaMode } from '../modes/arena.js';
 
 const SETTINGS_KEY = 'soncicek.settings.v1', SAVE_KEY = 'soncicek.save.v1';
 const _EYE = new THREE.Vector3(), _EYE2 = new THREE.Vector3(), _EYED = new THREE.Vector3(), _SPARK = new THREE.Color(), _SPARK2 = new THREE.Color(), _DOWN = new THREE.Vector3(0, -0.6, 0);
@@ -58,6 +59,7 @@ export class Game {
     this.audio = new AudioEngine();
     this.ui = new UI(this);
     this.speed = new SpeedRun(this);
+    this.arenaMode = new ArenaMode(this);
     this.ach = new Achievements(this);
     this.applySettings();
     this.enemies = []; this.flowers = []; this.interactables = []; this.checkpoints = [];
@@ -173,7 +175,7 @@ export class Game {
     this.timers = [];
     this.clearLevel();
     this.levelIdx = idx;
-    const def = this.levels[idx];
+    const def = this.arenaMode?.active ? this.arenaMode.def : this.levels[idx];
     this.def = def;
     this.envCache = this.envCache || {};
     this.level = new Level(def, { scene: this.scene, refl: this.renderer.reflection, pool: this.pool, quality: this.q, renderer: this.renderer.renderer, envCache: this.envCache }).build();
@@ -254,6 +256,7 @@ export class Game {
 
   // ---------------- flow ----------------
   toMenu(first = false) {
+    this.arenaMode?.stop();
     this.input.releaseLock();
     if (this.levelIdx !== 0 || !first) this.loadLevel(0);
     this.state = 'menu'; this.cutscene = null;
@@ -270,6 +273,7 @@ export class Game {
     else this.startLevel(idx);
   }
   startLevel(idx, { skipIntro = false, fromMenu = false, resume = null } = {}) {
+    this.arenaMode?.stop();
     this.ui.setRoot(null);
     this._runDiff = resume ? (resume.diff || 'normal') : null;
     // a menu-preloaded level was built for whatever difficulty was set then: rebuild if it changed
@@ -374,7 +378,7 @@ export class Game {
     this.audio.setMusic('menu', { root: 62, prog: [[0, 4, 7, 11], [5, 9, 12, 16], [-3, 0, 4, 7], [7, 11, 14, 17]] });
   }
   endRoll() { this.ui.roll(false); this.toMenu(); }
-  retryLevel() { this.speed.mode = 'keep'; this.startLevel(this.levelIdx, { skipIntro: true }); }
+  retryLevel() { if (this.arenaMode?.active) return this.arenaMode.restart(); this.speed.mode = 'keep'; this.startLevel(this.levelIdx, { skipIntro: true }); }
 
   // ---------------- scoring ----------------
   comboMult() { return 1 + Math.min(3, Math.floor(this.combo / 5) * 0.5); }
@@ -417,6 +421,7 @@ export class Game {
     p.setPosition(p.safePos.clone().add(new THREE.Vector3(0, 0.5, 0))); p.vel.set(0, 0, 0);
   }
   respawn() {
+    if (this.arenaMode?.active) return this.player.dead ? this.arenaMode.finish() : this.arenaMode.restart(); // one life
     const p = this.player;
     p.reset(); p.setPosition(this.cp.pos, this.cp.yaw);
     this.camera.snap(p.pos, this.camera.yaw);
@@ -525,6 +530,7 @@ export class Game {
     else if (this.state === 'menu') { this.updateMenuCam(dt); this.updateAmbient(dt); this.player.update(dt, inp, this.camera); }
     else if (this.state === 'results' || this.state === 'roll') { this.updateMenuCam(dt, true); this.updateAmbient(dt); }
     this.speed.tick(dt);
+    this.arenaMode.update(dt);
     // world
     this.level.update(dt, this.time);
     this.distanceCull();

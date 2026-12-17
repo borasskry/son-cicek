@@ -5,3 +5,8 @@
 .sr-timer span { font-size: 11px; letter-spacing: 0.12em; color: #9fb3c8; text-transform: uppercase; }
 .sr-timer.behind b { color: #ffb59a; }
 @media (max-height: 420px) { .sr-timer { top: 6px; } .sr-timer b { font-size: 17px; } }
+.arena-hud { position: absolute; top: 58px; left: 50%; transform: translateX(-50%); display: none; pointer-events: none; font-size: 13px; letter-spacing: 0.22em; color: #c8ffd0; text-shadow: 0 0 10px rgba(120,255,140,0.55), 0 0 4px #000; white-space: nowrap; }
+.arena-hud.on { display: block; }
+.menu-nav .arena-sub { display: block; font-size: 11px; letter-spacing: 0.1em; color: #8fa6bd; text-transform: none; }
+@media (max-height: 420px) { .arena-hud { top: 40px; font-size: 11px; } }
+#hud.arena-on .flowers { display: none; }

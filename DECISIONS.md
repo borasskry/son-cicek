@@ -97,3 +97,6 @@
 - Bölüm 2 gizli alanı için ara geçit yerine Final'deki balkon yapısı kullanıldı: kanal bölümünde ileri kısımda başka ara geçit yok (yalnız bitişte z≈-139), balkon kodu hazır ve testli.
 - Hız koşusu süresi mevcut levelTime'dan (yalnız 'play' durumunda akar: ara sahne, duraklatma, not dışarıda) alındı; ayrı bir saat iki farklı "süre" gösterirdi. Rekorlar zorluk başına tutuluyor (Kolay'da düşman canı az, karşılaştırma adil olsun).
 - Yeni mod kodu src/modes/ altında, CSS'i de modes.css'te: paralel grafik turu style.css/game.js'i düzenlerken çakışma yalnız birkaç bağlantı satırıyla sınırlı kalsın.
+- Arena için yeni harita yerine Final meydanı (boss/hikâye/toplanabilir çıkarılmış kopya) kullanıldı: geniş, düz, kapalı alan hazır ve testli; grafik turu meydanı güzelleştirdikçe arena da güzelleşir, yeni sahne kodu gerekmez.
+- Dalga arası çiçek seçimi menü paneli değil dünyada üç çiçek: oyun durmuyor, dokunmatik/gamepad/klavyede ek arayüz gerektirmiyor, mevcut çiçek etkileri aynen çalışıyor.
+- Arena tek canlı: kontrol noktası olmayan modda yeniden doğmak rekoru anlamsızlaştırırdı; zorluk seçimi can/hasar dengesini zaten ayarlıyor.
