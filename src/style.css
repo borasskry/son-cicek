@@ -215,3 +215,6 @@ kbd { font-family: var(--font); font-size: 0.82em; padding: 1px 6px; border: 1px
 .holo-sub.merkez { color: #ffc2c8; text-shadow: 0 0 10px rgba(255,60,80,0.85), 0 1px 2px #000; font-family: ui-monospace, Menlo, Consolas, monospace; }
 .holo-sub.merkez b { color: #ff5a6a; }
 @media (max-width: 700px) { .arc-wrap { grid-template-columns: 1fr; max-height: 64vh; } .arc-detail { border-left: 0; padding-left: 0; border-top: 1px solid rgba(127,232,255,0.25); padding-top: 10px; } }
+
+.cont-sub { display: block; font-size: 11px; letter-spacing: 0.18em; color: rgba(127,232,255,0.75); margin-top: 2px; text-transform: none; }
+#menu .menu-nav button { text-align: left; }

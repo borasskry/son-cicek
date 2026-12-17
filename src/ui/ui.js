@@ -54,6 +54,7 @@ export class UI {
       case 'back': this.back(); break;
       case 'resume': g.resume(); break;
       case 'restartCp': g.resume(); g.respawn(); break;
+      case 'restartLevel': g.retryLevel(); break;
       case 'quit': g.toMenu(); break;
       case 'closeNote': g.closeNote(); break;
       case 'next': g.nextLevel(); break;
@@ -168,7 +169,10 @@ export class UI {
     this.setRoot('levelEnd');
   }
   setMenuInfo(save, levels) {
-    $('#menu [data-act=continue]').classList.toggle('hidden', !(save.unlocked > 0 || save.lastLevel > 0));
+    const cont = $('#menu [data-act=continue]');
+    cont.classList.toggle('hidden', !(save.unlocked > 0 || save.lastLevel > 0 || save.run));
+    const r = save.run, L = levels[Math.min(save.lastLevel ?? 0, levels.length - 1)];
+    cont.innerHTML = 'Devam Et' + (L ? `<small class="cont-sub">${L.name} · ${L.title}${r && r.level === levels.indexOf(L) ? ` — kontrol noktası ${r.cp + 1}` : ''}</small>` : '');
     const total = Object.values(save.best).reduce((a, b) => a + b, 0);
     $('.hiscore').textContent = total ? `EN YÜKSEK TOPLAM SKOR · ${total.toLocaleString('tr-TR')}` : '';
   }

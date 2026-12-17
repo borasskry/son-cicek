@@ -171,7 +171,7 @@ export class Game {
     this.decor = [];
     this.spawnEntities();
     this.score = 0; this.combo = 0; this.comboT = 0; this.maxCombo = 0; this.kills = 0; this.deaths = 0; this.damageTaken = 0; this.levelTime = 0;
-    this.flowersGot = 0; this.flowersTotal = this.flowers.length; this.loreFound = 0; this.chain = 0; this.maxChain = 0; this.lastFlowerT = -99;
+    this.flowersGot = 0; this.flowersTotal = this.flowers.length; this.loreFound = 0; this.chain = 0; this.maxChain = 0; this.lastFlowerT = -99; this.deadSpawns = new Set();
     this.cp = { pos: sp.player.pos.clone(), yaw: Math.PI };
     this.treeTween = null; this.weather = null; this.cineDone = new Set(); this.lightT = 5; this.flashK = 0; this.weatherHemi = 1;
     if (def.boss) {
@@ -185,8 +185,8 @@ export class Game {
   }
   spawnEntities() {
     const sp = this.level.spawns;
-    for (const f of sp.flowers) this.flowers.push(new Flower(this, f.type, new THREE.Vector3(f.x, f.y || 0, f.z), { scale: f.scale }));
-    for (const e of sp.enemies) this.enemies.push(new Enemy(this, e.type, new THREE.Vector3(e.x, e.y || 0, e.z), { patrol: e.patrol, yaw: e.yaw ?? 0, dormant: e.dormant }));
+    sp.flowers.forEach((f, i) => { const fl = new Flower(this, f.type, new THREE.Vector3(f.x, f.y || 0, f.z), { scale: f.scale }); fl.spawnIdx = i; this.flowers.push(fl); });
+    sp.enemies.forEach((e, i) => { const en = new Enemy(this, e.type, new THREE.Vector3(e.x, e.y || 0, e.z), { patrol: e.patrol, yaw: e.yaw ?? 0, dormant: e.dormant }); en.spawnIdx = i; this.enemies.push(en); });
     for (const n of sp.notes) this.interactables.push(new NotePickup(this, n));
     for (const h of sp.holos) this.interactables.push(new HoloProjector(this, h));
     for (const c of sp.checkpoints) this.checkpoints.push(new Checkpoint(this, c));
@@ -238,16 +238,44 @@ export class Game {
     this.audio.setMusic('menu', { root: 57 }); this.audio.setIntensity(0);
   }
   newGame() { this.startLevel(0, { fromMenu: this.levelIdx === 0 }); }
-  continueGame() { this.startLevel(Math.min(this.save.lastLevel ?? this.save.unlocked, this.levels.length - 1)); }
-  startLevel(idx, { skipIntro = false, fromMenu = false } = {}) {
+  continueGame() {
+    const idx = Math.min(this.save.lastLevel ?? this.save.unlocked, this.levels.length - 1), run = this.save.run;
+    if (run && run.level === idx && this.levels[idx]) this.startLevel(idx, { skipIntro: true, resume: run });
+    else this.startLevel(idx);
+  }
+  startLevel(idx, { skipIntro = false, fromMenu = false, resume = null } = {}) {
     this.ui.setRoot(null);
-    if (!(fromMenu && idx === this.levelIdx)) this.loadLevel(idx);
+    if (resume || !(fromMenu && idx === this.levelIdx)) this.loadLevel(idx);
+    if (resume) this.applyRun(resume); else delete this.save.run;
     this.save.lastLevel = idx; this.writeSave();
     this.audio.setMusic('explore', this.def.music || {});
     const intro = STORY[this.def.intro];
     if (intro && !skipIntro) this.playCutscene(intro, () => this.beginPlay());
-    else this.beginPlay();
+    else { this.beginPlay(); if (resume) this.ui.toast(`Kontrol noktası ${resume.cp + 1} — kaldığın yerden devam`, 3); }
   }
+  // persistent checkpoint: what the level looked like when the beacon was lit
+  saveRun(cpIdx) {
+    const p = this.player;
+    this.save.run = {
+      level: this.levelIdx, cp: cpIdx, score: this.score, kills: this.kills, deaths: this.deaths, time: Math.round(this.levelTime), lore: this.loreFound,
+      flowers: this.flowers.filter((f) => !f.alive && f.spawnIdx != null).map((f) => f.spawnIdx), dead: [...this.deadSpawns],
+      cine: [...this.cineDone], maxCombo: this.maxCombo, maxChain: this.maxChain, hp: Math.max(40, Math.round(p.hp)),
+    };
+    this.writeSave();
+  }
+  applyRun(r) {
+    for (const f of this.flowers) if (r.flowers?.includes(f.spawnIdx)) { f.dispose(); this.flowersGot++; }
+    for (const e of this.enemies) if (r.dead?.includes(e.spawnIdx)) { e.dead = true; e.alive = false; e.dispose(); this.deadSpawns.add(e.spawnIdx); }
+    this.enemies = this.enemies.filter((e) => e.alive);
+    const a = this.arena;
+    if (a && a.enemies?.length && a.enemies.every((e) => e.dead)) { a.cleared = true; if (this.kokCage) { this.scene.remove(this.kokCage); disposeTree(this.kokCage); this.kokCage = null; } }
+    Object.assign(this, { score: r.score || 0, kills: r.kills || 0, deaths: r.deaths || 0, levelTime: r.time || 0, loreFound: r.lore || 0, maxCombo: r.maxCombo || 0, maxChain: r.maxChain || 0 });
+    this.cineDone = new Set(r.cine || []);
+    this.checkpoints.forEach((c, i) => { if (i <= r.cp) { c.activate(); this.cp = this.cpSpawn(c); } });
+    const P = this.player; P.setPosition(this.cp.pos, this.cp.yaw); P.hp = Math.min(P.maxHp, r.hp || P.maxHp);
+    this.ui._scoreShown = this.score;
+  }
+  cpSpawn(c) { return { pos: new THREE.Vector3(c.root.position.x - 1.2, c.root.position.y, c.z), yaw: Math.PI }; }
   beginPlay() {
     this.state = 'play'; this.cutscene = null;
     this.player.kneel = false; this.player.frozen = false;
@@ -322,6 +350,7 @@ export class Game {
 
   // ---------------- events ----------------
   onEnemyKilled(e) {
+    if (e.spawnIdx != null) this.deadSpawns?.add(e.spawnIdx);
     this.kills++; this.addCombo(2);
     this.addScore(e.T ? e.T.points : 500, e.T ? e.T.name : '', e.chestPos(), '#ff9ab0');
     this.hitStop(0.09);
@@ -373,6 +402,7 @@ export class Game {
     if (rec) this.save.best[d.id] = total;
     this.save.unlocked = Math.max(this.save.unlocked, Math.min(this.levelIdx + 1, this.levels.length - 1));
     this.save.lastLevel = Math.min(this.levelIdx + 1, this.levels.length - 1);
+    delete this.save.run;
     this.writeSave();
     const mm = Math.floor(t / 60), ss = Math.floor(t % 60);
     this.ui.showResults({
@@ -561,7 +591,11 @@ export class Game {
     if (near && this.state === 'play' && inp.pressed('interact')) near.interact();
     // checkpoints
     for (const c of this.checkpoints) if (!c.active && p.pos.z < c.z && !p.dead) {
-      if (c.activate()) { this.cp = { pos: new THREE.Vector3(c.root.position.x - 1.2, c.root.position.y, c.z), yaw: Math.PI }; this.ui.toast('Kontrol noktası'); this.audio.play('checkpoint'); p.hp = Math.min(p.maxHp, p.hp + 25); }
+      if (c.activate()) {
+        this.cp = this.cpSpawn(c); this.ui.toast('Kontrol noktası — ilerleme kaydedildi'); this.audio.play('checkpoint'); p.hp = Math.min(p.maxHp, p.hp + 25);
+        this.glow.burst(c.root.position.clone().setY(1.6), new THREE.Color(0.4, 1.2, 2), 40, 3.5, 0.9, 0.12, -1);
+        this.saveRun(this.checkpoints.indexOf(c));
+      }
     }
     // story beats along the way (once per level visit; not replayed after a respawn)
     if (this.state === 'play' && !p.dead) for (const [i, tr] of (this.def.cineTriggers || []).entries()) {
