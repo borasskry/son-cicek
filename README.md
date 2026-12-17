@@ -40,6 +40,8 @@ npm run build
 npm run preview
 ```
 
+Otomatik testler (önce `npm run build` ve `npx vite preview --port 4173`): `node tools/playtest.cjs <bölüm>`, `node tools/bosstest.cjs`, `node tools/aitest.cjs` (düşman YZ), `node tools/combotest.cjs` (çiçek güçleri/kombo), `node tools/savetest.cjs` (kalıcı kontrol noktası).
+
 Geliştirici URL parametreleri: `?level=3` (doğrudan bölüm), `&skip` (giriş sahnesini atla), `&q=low|medium|high|ultra` (grafik kalitesi).
 
 ## Kontroller
@@ -51,8 +53,9 @@ Geliştirici URL parametreleri: `?level=3` (doğrudan bölüm), `&skip` (giriş 
 | Zıpla (erken bırakınca kısa zıplar) | Boşluk | A | ⤒ |
 | Atılma (dash) | Shift | LB / LT | » |
 | Yumruk / elektrik kombosu (3. vuruş şok) | Sol tık / J | X / RB | ✊ |
+| Havada: yere ezme · Atılırken: atılma yumruğu | Sol tık / J | X / RB | ✊ |
 | Enerji atışı | Sağ tık / K / F | B / RT | ✦ |
-| Etkileşim (not, hologram) | E | Y | E |
+| Etkileşim (not, hologram; kayıt oynarken sonraki satır) | E | Y | E |
 | Kamerayı arkaya al | Q | Sağ çubuk tık | — |
 | Duraklat | Esc / P | Start | II |
 | Ara sahneyi atla | Boşluk / Enter | A | dokun |
@@ -69,11 +72,17 @@ PAS-7'nin sırtındaki batarya aynı zamanda can göstergesidir.
   3. **Pas Fabrikası**: turuncu-kızıl sis, konteynerler, buhar tehlikeleri
   4. **Gökdelen Çatıları**: çatılar arası zıplama, şimşekler, aşağıda şehrin ışıkları
   5. **Final: Kalp Ağacı**: merkez meydan ve boss **KOLOS**
-- Çiçek türleri: Işık (puan), Yıldız (nadir, çok puan), Şifa (can), Volt (geçici aşırı yük: bedava enerji atışı), Kalkan (geçici koruma), Kök Çiçeği (bölüm hedefi)
-- 3 zombi robot tipi: **Hantal** (yavaş, dayanıklı), **Çakal** (hızlı saldırgan), **Gözcü** (uzaktan ateş); devriye → fark etme → kovalama yapay zekâsı
+- Çiçek türleri: Işık (puan), Yıldız (nadir, çok puan), Şifa (can), Volt (geçici aşırı yük: bedava enerji atışı), Kalkan (geçici koruma), **Rüzgâr** (hız + havada ikinci zıplama), Kök Çiçeği (bölüm hedefi)
+- **Güç sinerjileri**: iki güç aynı anda açıkken — Volt+Kalkan = *Fırtına Kalkanı* (yakındaki robotları otomatik çarpar), Volt+Rüzgâr = *Yıldırım Adımı* (atılırken geçtiğin robotlar çarpılır), Kalkan+Rüzgâr = *Kasırga* (dokunduğun robotlar savrulur)
+- **Çiçek zinciri**: 4,5 sn içinde art arda toplanan çiçekler artan bonus verir; sonuç ekranında en uzun zincir ödülü
+- Dövüş: 3 vuruşluk yumruk kombosu (3. vuruş elektrikli aparkat), havadan **yere ezme**, **atılma yumruğu**, enerji atışı, küre sektirme
+- 4 zombi robot tipi: **Hantal** (yavaş, dayanıklı; ezmeden önce yerde kırmızı uyarı), **Çakal** (yandan sarar, kürelerden kaçar), **Gözcü** (uzaktan ateş; atıştan önce kırmızı nişan çizgisi), **Siper** (Bölüm 3–4: önden kalkanla bloklar — arkasından vur ya da aparkat/yere ezme ile kalkanını kır)
+- Yapay zekâ: devriye → fark etme → grup alarmı → kovalama → oyuncuyu kaybedince son görülen yerde **arama**; aynı anda en fazla 2 yakın dövüşçü saldırır, diğerleri çevrede döner
+- **KOLOS**: 3 faz, faz geçişlerinde kısa ara sahne ve destek çiçekleri; ezme, süpürme, mermi yağmuru, **kök dikenleri** (yerde uyarı halkası), lazer (önce nişan ışını), minyon çağırma
 - Hit-stop, ekran sarsıntısı, kıvılcımlar, kombo ve skor sistemi, bölüm sonu skor ekranı, localStorage en yüksek skor
-- Checkpoint'ler, ölüm/yeniden doğma, ana menü, duraklatma, ayarlar (grafik kalitesi, ses seviyeleri, hassasiyet, Y ekseni, sarsıntı, FPS)
-- Ara sahneler (sinema bantları + altyazı), bulunabilir notlar ve Dr. Elif Arslan'ın hologram kayıtları, final sinematiği ve jenerik
+- **Kalıcı kontrol noktaları**: yakılan işaret ilerlemeyi kaydeder; ana menüdeki *Devam Et* son kontrol noktasından açar. Duraklatmada *Kontrol noktasından başla* ve *Bölümü yeniden başlat*. Ayarlar: grafik kalitesi, ses seviyeleri, hassasiyet, Y ekseni, sarsıntı, FPS
+- Ara sahneler (sinema bantları + altyazı): bölüm giriş/çıkışları, bölüm içinde tetiklenen sahneler (ör. Bölüm 3'te yarım kalmış KOLOS prototipi), boss faz geçişleri, final sinematiği ve jenerik
+- Bulunabilir notlar, Dr. Elif Arslan'ın hologram kayıtları ve kırmızı **MERKEZ** kayıtları; ana menüdeki **Arşiv**'den bulunanlar yeniden okunabilir
 - Prosedürel Web Audio: yağmur katmanları, adımlar, vuruşlar, çiçek sesleri, synth müzik (keşif + dövüş yoğunluk katmanı, boss teması)
 
 ## Görsel teknik

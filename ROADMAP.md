@@ -58,6 +58,16 @@ Durum: `[ ]` yapılacak · `[~]` sürüyor · `[x]` bitti
 - [x] Grafik kalitesi: Düşük / Orta / Yüksek / Ultra
 - [x] CC0 model kaynakları ağdan erişilemedi → tamamen prosedürel
 
+## M14 — Oynanış derinliği turu
+- [x] Düşman YZ 2.0: arama durumu, grup alarmı, saldırı sırası (en fazla 2), saldırı uyarıları, Çakal kaçış/yandan sarma
+- [x] Yeni düşman Siper (önden kalkan; aparkat / yere ezme kırar)
+- [x] Rüzgâr Çiçeği, çiçek zinciri, güç sinerjileri, yere ezme, atılma yumruğu
+- [x] KOLOS: faz geçiş sahneleri, kök dikenleri, ezme/lazer uyarıları, faz destek çiçekleri, faz 3'te Siper çağırma
+- [x] MERKEZ hologram kayıtları (Bölüm 3, 4, Final), bölüm içi ara sahne tetikleri, K-1 prototip enkazı
+- [x] Ana menüde Arşiv ekranı
+- [x] Kalıcı kontrol noktası + Devam Et, bölümü yeniden başlat
+- [ ] Sonraki fikirler: Bölüm 4'te Rüzgâr ile ulaşılan isteğe bağlı yüksek rota, Siper için özel ses/animasyon, arşivde hologram seslendirme efekti
+
 ## M13+ — Cila turları
 - [x] Bellek: bölüm geçişlerinde GPU geometri/materyal sızıntısı giderildi
 - [x] Robot gözleri kafaya oturtuldu, Işık Çiçeği referans paleti, taneli ıslak asfalt, sıcak vitrinler, kablo demetleri

@@ -34,3 +34,11 @@
 - Bellek sızıntısı düzeltildi: bölümler arası geçişte varlık geometri/materyalleri serbest bırakılıyor; tekrar yüklemede GPU geometri/doku sayıları sabit (sızıntı testi: 1→5 iki tur).
 - Grafik turu 3: robot gözleri kafaya oturtuldu (artık tam yuvarlak, referanstaki gibi), lens/hale düzeltmesi, ıslak metal saten, çiçek yaprakları, çatlak kenarları, küçük yağmur halkaları.
 - Grafik turu 4: asfalt ayna yerine taneli ıslak parlama, Işık Çiçeği referans zambağı paletinde, menü kamerası yakın, gökyüzü pusu, yoğun kablo demetleri, kamera önünde sıçrama bokeh'i yok, vitrinler sıcak amber (referans paleti). Hata: bölüm sonunda kalkan balonu sonuç ekranında kalıyordu → düzeltildi. README'ye referansla yan yana görsel (`docs/screens/latest-compare.png`).
+- **Oynanış derinliği turu (2026-12-17)** — dal `claude/wizardly-hypatia-audc9k`:
+  - Düşman YZ 2.0 (arama, grup alarmı, saldırı sırası, uyarılar, Çakal kaçışı) + yeni kalkanlı düşman **Siper** (Bölüm 3–4). Test: `node tools/aitest.cjs`.
+  - Rüzgâr Çiçeği, çiçek zinciri, güç sinerjileri (Fırtına Kalkanı / Yıldırım Adımı / Kasırga), yere ezme, atılma yumruğu. Test: `node tools/combotest.cjs`.
+  - KOLOS faz geçiş sinematikleri, kök diken saldırısı, uyarı halkaları, faz destek çiçekleri. Test: `node tools/bosstest.cjs`.
+  - MERKEZ kayıtları (kırmızı göz hologramı), bölüm içi ara sahneler, Bölüm 3'te K-1 enkazı, ana menüde Arşiv.
+  - Kalıcı kontrol noktası + Devam Et etiketi, duraklatmada bölümü yeniden başlat. Test: `node tools/savetest.cjs`.
+  - Tüm bölümler `playtest` ile uçtan uca geçti, konsol hatası yok. Not: headless SwiftShader'da oyun zamanı çok yavaş aktığı için testler zaman yerine durum değişikliklerini doğrudan kontrol ediyor.
+  - Ekran görüntüleri: `docs/screens/latest-siper.png`, `latest-roots.png`, `latest-archive.png`.
