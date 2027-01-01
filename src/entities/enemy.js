@@ -131,6 +131,7 @@ export class Enemy {
   update(dt) {
     const g = this.game, T = this.T, P = g.player, col = g.level.col;
     this.t += dt; this.cd -= dt; this.flash = Math.max(0, this.flash - dt * 4); this.stagger = Math.max(0, this.stagger - dt);
+    if (this.ctlT > 0 && !this.dead) { this.controlled(dt); return; }
     const d = Math.hypot(P.pos.x - this.pos.x, P.pos.z - this.pos.z);
     this.attackP = 0; let attackType = T.attack;
     const mark = this.state === 'alert' ? '!' : this.state === 'search' ? '?' : null;
@@ -289,10 +290,29 @@ export class Enemy {
     // jitter (glitchy infected motion)
     if (!this.dead && Math.random() < 0.02) this.rig.parts.head.rotation.z += (Math.random() - 0.5) * 0.6;
   }
+  // bombs take over the body for a while: frozen solid, stunned, dragged or thrown. Physics only, no AI.
+  control(sec, frozen) {
+    if (this.dead) return;
+    this.ctlT = Math.max(this.ctlT || 0, sec); this.frozen = this.frozen || frozen; this.hitTaken = true;
+    if (this.state !== 'hurt') this.setState('hurt'); this.didHit = false; this.alert.visible = false; if (this.aimLine?.visible) this.updateAimLine(false); this.rig.parts.muzzle?.scale.setScalar(1);
+  }
+  controlled(dt) {
+    const g = this.game, col = g.level.col, T = this.T, prevY = this.pos.y, air = this.vel.y !== 0;
+    this.ctlT -= dt; const k = Math.exp(-(this.frozen ? 6 : air ? 0.6 : 4) * dt); this.vel.x *= k; this.vel.z *= k;
+    this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; col.resolve(this.pos, this.radius, T.height);
+    this.vel.y -= 22 * dt; this.pos.y += this.vel.y * dt;
+    const gr = col.groundAt(this.pos.x, this.pos.z, Math.max(prevY, this.pos.y), this.radius * 0.5); if (this.pos.y <= gr) { this.pos.y = gr; this.vel.y = 0; }
+    if (this.pos.y < col.killY) { this.hp = 0; this.die(); this.explode(); return; }
+    if (this.frozen) this.mats.body.emissive.setRGB(0.05, 0.22 + this.flash * 0.5, 0.4 + this.flash * 0.5);
+    else { if (air) this.yaw += dt * 9; this.mats.body.emissive.setRGB(this.flash, this.flash * 0.28, this.flash * 0.16); this.anim.update(dt, { speed: 0, onGround: !air, hurt: true, attack: 0, tilt: Math.sin(g.time * 22) * 0.16 }); }
+    this.sync();
+    if (this.ctlT <= 0) { this.ctlT = 0; this.frozen = false; this.setState('hurt'); }
+  }
   damage(n, dir, knock = 3, info = {}) {
     if (this.dead) return;
     const g = this.game;
-    if (this.guarding() && this.frontal(dir)) {
+    if (this.frozen) { n *= 1.5; knock = 0; }
+    if (this.guarding() && !this.frozen && this.frontal(dir)) {
       if (info.breaker) {
         // electric uppercut / air slam: the guard cracks open for a few seconds
         this.guardBroken = 3.2; this.setState('broken'); g.audio.play('shieldBreak', this.pos);
@@ -315,7 +335,7 @@ export class Enemy {
     this.bar.visible = true; this.barFill.scale.x = Math.max(0.001, this.hp / this.maxHp); this.barFill.position.x = -0.39 * (1 - this.barFill.scale.x);
     const k = knock / this.T.mass;
     if (dir) { this.vel.x += dir.x * k; this.vel.z += dir.z * k; }
-    if (this.state === 'broken') { /* stays open */ }
+    if (this.state === 'broken' || info.dot) { /* stays open; burning does not interrupt */ }
     else if (this.state !== 'strike' || this.T.mass < 2) { if (this.state !== 'dormant') this.setState('hurt'); else { this.setState('alert'); this.shout(); } }
     if (this.hp <= 0) this.die();
   }

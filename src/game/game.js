@@ -11,6 +11,7 @@ import { GlowParticles, Sparks, RainSplashes } from '../gfx/fx.js';
 import { SteamPlumes } from '../gfx/steam.js';
 import { disposeTree } from '../core/dispose.js';
 import { Combat } from './combat.js';
+import { Bombs } from './bombs.js';
 import { FollowCamera } from './camera.js';
 import { Cutscene } from './cutscene.js';
 import { Player, PLAYER_LOOK } from '../entities/player.js';
@@ -108,7 +109,7 @@ export class Game {
     this.sparks = new Sparks(this.scene, 1200);
     this.splashes = new RainSplashes(this.scene); this.splashes.setRate(this.q.splash || 0);
     this.steam = new SteamPlumes(this.scene); this.steam.setRate(this.q.steam ?? 1);
-    this.combat = new Combat(this);
+    this.combat = new Combat(this); this.bombs = new Bombs(this);
     // GLB characters (models.js): loaded before the entities exist; a failed or slow file leaves the
     // procedural robot in place (preloadModels never throws, each file has its own timeout)
     this.ui.setLoading(0.85, 'Robotlar uyanıyor…'); await nextFrame();
@@ -187,7 +188,7 @@ export class Game {
     this.boss?.dispose?.(); this.boss = null;
     for (const f of this.decor || []) f.dispose(); this.decor = [];
     this.enemies = []; this.flowers = []; this.interactables = []; this.checkpoints = [];
-    this.combat?.clear(); this.glow?.clear(); this.sparks?.clear(); this.splashes?.clear();
+    this.combat?.clear(); this.bombs?.clear(); this.glow?.clear(); this.sparks?.clear(); this.splashes?.clear();
     this.arenaWalls?.forEach((w) => { this.scene.remove(w.mesh); disposeTree(w.mesh); }); this.arenaWalls = [];
     if (this.kokCage) { this.scene.remove(this.kokCage); disposeTree(this.kokCage); } this.kokCage = null;
     if (this.level) this.level.dispose();
@@ -218,6 +219,7 @@ export class Game {
     this.camera.yaw = 0; this.camera.pitch = 0.25; this.camera.snap(this.player.pos, 0);
     this.decor = [];
     this.spawnEntities();
+    this.bombs.restore(null);
     this.score = 0; this.combo = 0; this.comboT = 0; this.maxCombo = 0; this.kills = 0; this.deaths = 0; this.damageTaken = 0; this.levelTime = 0;
     this.flowersGot = 0; this.flowersTotal = this.flowers.filter((f) => !f.extra).length; this.secretGot = 0; this.loreFound = 0; this.chain = 0; this.maxChain = 0; this.lastFlowerT = -99; this.deadSpawns = new Set();
     this.cp = { pos: sp.player.pos.clone(), yaw: Math.PI };
@@ -324,7 +326,7 @@ export class Game {
     this.save.run = {
       level: this.levelIdx, cp: cpIdx, score: this.score, carry: this.scoreCarry, kills: this.kills, deaths: this.deaths, time: Math.round(this.levelTime), lore: this.loreFound,
       flowers: this.flowers.filter((f) => !f.alive && f.spawnIdx != null).map((f) => f.spawnIdx), dead: [...this.deadSpawns],
-      cine: [...this.cineDone], maxCombo: this.maxCombo, maxChain: this.maxChain, hp: Math.max(40, Math.round(p.hp)), diff: this.levelDiff, dmg: this.damageTaken, sec: { b: !!this.secret?.broken, g: this.secretGot || 0 }, sr: this.speed.snap(), world: this.world?.snap(),
+      cine: [...this.cineDone], maxCombo: this.maxCombo, maxChain: this.maxChain, hp: Math.max(40, Math.round(p.hp)), diff: this.levelDiff, dmg: this.damageTaken, sec: { b: !!this.secret?.broken, g: this.secretGot || 0 }, sr: this.speed.snap(), bombs: this.bombs.snap(), world: this.world?.snap(),
     };
     this.writeSave();
   }
@@ -335,7 +337,7 @@ export class Game {
     const a = this.arena;
     if (a && a.enemies?.length && a.enemies.every((e) => e.dead)) { a.cleared = true; if (this.kokCage) { this.scene.remove(this.kokCage); disposeTree(this.kokCage); this.kokCage = null; } }
     Object.assign(this, { score: r.score || 0, kills: r.kills || 0, deaths: r.deaths || 0, levelTime: r.time || 0, loreFound: r.lore || 0, maxCombo: r.maxCombo || 0, maxChain: r.maxChain || 0, damageTaken: r.dmg ?? 1 });
-    this.cineDone = new Set(r.cine || []);
+    this.bombs.restore(r.bombs); this.cineDone = new Set(r.cine || []);
     if (this.world) { this.world.restore(r.world || {}); this.secretGot = r.sec?.g || 0; }
     else if (this.secret && r.sec) {
       if (r.sec.b) this.secret.breakBarricade(true);
@@ -459,7 +461,7 @@ export class Game {
     p.reset(); p.setPosition(this.cp.pos, this.cp.yaw);
     this.camera.snap(p.pos, this.world ? this.cp.yaw + Math.PI : this.camera.yaw);
     for (const e of this.enemies) if (!e.dead) { e.pos.copy(e.home); e.hp = e.maxHp; e.setState('patrol'); e.hitTaken = false; e.bar.visible = false; e.vel.set(0, 0, 0); }
-    this.combat.clear();
+    this.combat.clear(); this.bombs.clear();
     if (this.arena && this.arena.locked) { if (this.world && this.arena.key) this.world.unlock(this.arena, false); else this.unlockArena(false); }
     this.boss?.reset?.();
     this.ui.show('dead', false); this.state = 'play';
@@ -569,7 +571,7 @@ export class Game {
     this.glow.update(sim); this.sparks.update(sim, this.level.def.groundY ?? 0);
     Object.assign(this.audio.listener, { x: this.player.pos.x, z: this.player.pos.z, yaw: this.camera.yaw + Math.PI });
     WET.time.value = this.time;
-    this.updateFocus();
+    this.updateFocus(); this.bombs.hud();
   }
   // shorting lamp/neon: shower of sparks + flash + crackle (only near the camera)
   ambientSpark(p, k = 1) {
@@ -680,7 +682,7 @@ export class Game {
     this.bossNear = bossNear; if (bossNear || this.boss?.dead) this.boss.update(dt);
     this.camera.distBoost = damp(this.camera.distBoost, bossOn ? 2.4 : 0, 1.5, rawDt);
     this.camera.lookUp = damp(this.camera.lookUp, bossOn ? 0.9 : 0, 1.5, rawDt);
-    this.combat.update(dt);
+    this.combat.update(dt); this.bombs.update(dt);
     this.updateAmbient(dt);
     if (this.state === 'dead') {
       this.deadTimer -= rawDt;
@@ -748,10 +750,13 @@ export class Game {
     this.addCombo(1);
     const pos = f.pos.clone().setY(f.pos.y + 0.8);
     this.addScore(T.points, T.name, pos, '#' + new THREE.Color(T.glow).getHexString());
-    if (T.heal) { p.hp = Math.min(p.maxHp, p.hp + T.heal); this.ui.toast('Gövde onarıldı +' + T.heal); }
-    if (T.power === 'overcharge') { p.overcharge = 12; p.energy = p.maxEnergy; this.ui.toast('VOLT! 12 sn sınırsız enerji'); }
-    if (T.power === 'shield') { p.shield = 10; this.ui.toast('KALKAN! 10 sn koruma'); }
-    if (T.power === 'wind') { p.wind = 12; this.ui.toast('RÜZGÂR! 12 sn hız ve havada <b>ikinci zıplama</b>'); }
+    const say = [], bomb = this.bombs.gain(f.type, f.arenaChoice ? 2 : 1);
+    if (T.heal) { p.hp = Math.min(p.maxHp, p.hp + T.heal); say.push('Gövde onarıldı +' + T.heal); }
+    if (T.power === 'overcharge') { p.overcharge = 12; p.energy = p.maxEnergy; say.push('VOLT! 12 sn sınırsız enerji'); }
+    if (T.power === 'shield') { p.shield = 10; say.push('KALKAN! 10 sn koruma'); }
+    if (T.power === 'wind') { p.wind = 12; say.push('RÜZGÂR! 12 sn hız ve ikinci zıplama'); }
+    if (bomb) say.push(bomb);
+    if (say.length && !f.secret) this.ui.toast(say.join('<br>'), bomb.includes('<b>') ? 3.4 : 2);
     // flower chain: pick flowers in quick succession for a growing bonus
     if (!T.goal) {
       this.chain = this.time - (this.lastFlowerT ?? -99) < 4.5 ? this.chain + 1 : 1; this.lastFlowerT = this.time;
@@ -793,7 +798,7 @@ export class Game {
   // KOLOS crosses 66% / 33%: brief beat with MERKEZ's voice, then helper flowers sprout at the arena edge
   onBossPhase(ph) {
     const b = this.boss, C = b.center, bp = b.pos;
-    this.combat.clear();
+    this.combat.clear(); this.bombs.clear();
     const lines = ph === 2
       ? [[0.2, 'HASAR TESPİT EDİLDİ. KÖK AĞI DEVREDE.', 'MERKEZ'], [2.2, 'Kökleri silah gibi kullanıyor. Yerdeki yeşil halkalardan uzak durmalıyım.', 'PAS-7']]
       : [[0.2, 'NEDEN DİRENİYORSUN? SEN BİR ARAÇSIN.', 'MERKEZ'], [2.2, 'Ben bir bahçıvanım. Bahçıvanlar yabani otları temizler.', 'PAS-7']];

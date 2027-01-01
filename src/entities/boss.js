@@ -75,7 +75,7 @@ export class Boss {
     this.cd -= dt;
     const ph = this.phase, spd = ph === 3 ? 2.6 : 1.8;
     // crossing a phase threshold: short cinematic beat, then a new move set (between attacks only)
-    if (ph > this.lastPhase && (this.state === 'idle' || this.state === 'stunned')) {
+    if (ph > this.lastPhase && !P.dead && (this.state === 'idle' || this.state === 'stunned')) {
       this.lastPhase = ph; this.beam.visible = false; this._did = false; this.vel.set(0, 0, 0);
       this.setState('idle'); this.cd = 1.5; g.onBossPhase(ph); return;
     }
