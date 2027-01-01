@@ -8,7 +8,9 @@ const url = process.argv[2] || 'http://localhost:4173/', dir = process.argv[3];
   let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log((c ? 'OK   ' : 'FAIL ') + n, x === '' ? '' : JSON.stringify(x)); };
   const boot = async () => { await p.goto(url + '?q=low', { waitUntil: 'load' }); await p.waitForFunction(() => window.game && game.state === 'menu', null, { timeout: 90000 });
     await p.evaluate(() => { const g = game; g._step = g.step.bind(g); window.run = (s) => { for (let i = 0; i < s * 30; i++) { if (g.state === 'cine') g.cutscene?.skip(); g._step(1 / 30); } }; window.at = (x, z, y = 0.2) => { g.player.setPosition(new g._THREE.Vector3(x, y, z)); run(0.1); }; window.sv = () => JSON.parse(localStorage.getItem('soncicek.save.v1')); }); };
+  await p.addInitScript(() => { if (!localStorage.getItem('soncicek.save.v1')) localStorage.setItem('soncicek.save.v1', JSON.stringify({ run: { level: 2, cp: 0, flowers: [0], dead: [], score: 10 }, best: {}, notes: [], unlocked: 2 })); });
   await boot();
+  ok('a checkpoint from the old corridors is dropped', await p.evaluate(() => { const g = game, r = !g.save.run; g.continueGame(); return r && g.levelIdx === g.cityIdx; }));
   const a = await p.evaluate(() => {
     const g = game; g.newGame(); run(1); g.player.damage = () => {};
     const y = g.world.yards.find((q) => q.key === 'canal'); at(y.x, y.z + y.rz - 4); run(0.3); const locked = y.locked, walls = g.arenaWalls.length;

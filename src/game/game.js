@@ -116,6 +116,7 @@ export class Game {
     this.player = new Player(this);
     this.ui.setLoading(0.9, 'Yağmur başlıyor…'); await nextFrame();
     const lv = this.params.get('level');
+    if (!lv && this.save.run && this.save.run.level !== this.cityIdx) delete this.save.run; // a checkpoint from the old corridors: start in the city
     this.loadLevel(lv ? Math.max(0, Math.min(this.levels.length - 1, +lv - 1)) : this.cityIdx);
     // compile the scene's shaders while the loading screen is still up (parallel where the GPU driver
     // supports it), instead of freezing on the first visible frame. The eye spot is created first so

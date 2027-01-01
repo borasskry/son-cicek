@@ -55,7 +55,7 @@ Sonra ayrı bir terminalde (Playwright + headless Chromium):
 | `node tools/worldtest.cjs` · `worldsave` | Haritada her şeye yürünebilir mi, harita dışına çıkılabiliyor mu; kayıt, devam, ölüm, meydan savaşı |
 | `node tools/playthrough.cjs http://localhost:4173/ 1,2,3,4,5 normal` | Eski düz test sokakları (`?level=1..5`) |
 | `node tools/arenatest.cjs` · `speedtest` · `parkourtest` · `secrettest` | Arena, hız koşusu, parkur, gizli alanlar |
-| `node tools/difftest.cjs` · `achtest` · `combotest` · `aitest` · `savetest` | Zorluk, başarımlar, çiçek güçleri/kombo, düşman YZ, kontrol noktası kaydı |
+| `node tools/difftest.cjs` · `achtest` · `combotest` · `aitest` | Zorluk, başarımlar, çiçek güçleri/kombo, düşman YZ |
 | `node tools/touchtest.cjs` · `padnavtest` | Dokunmatik kontroller, gamepad ile menü/ayarlar |
 | `node tools/audiotest.cjs` | Tüm ses efektleri, müzik modları, boss fazları, kırpılma yok |
 | `node tools/glbtest.cjs` | GLB karakter altyapısı: varsayılan prosedürel, meshopt + Draco test modeli, animasyon durumları, eksik dosyada geri dönüş, düşman/boss GLB |
