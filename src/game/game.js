@@ -39,7 +39,7 @@ import { Parkour } from '../world/parkour.js';
 
 const SETTINGS_KEY = 'soncicek.settings.v1', SAVE_KEY = 'soncicek.save.v1';
 const _EYE = new THREE.Vector3(), _EYE2 = new THREE.Vector3(), _EYED = new THREE.Vector3(), _SPARK = new THREE.Color(), _SPARK2 = new THREE.Color(), _DOWN = new THREE.Vector3(0, -0.6, 0);
-const DEFAULT_SETTINGS = { quality: 'high', bright: 1, master: 0.8, music: 0.55, sfx: 0.8, sens: 1, invertY: false, shake: true, fps: false, touch: 'auto', touchLayout: 'right', haptics: true, timer: false };
+const DEFAULT_SETTINGS = { quality: 'high', bright: 1, master: 0.8, music: 0.55, sfx: 0.8, sens: 1, invertY: false, shake: true, fps: false, touch: 'auto', touchLayout: 'right', touchSize: 1, haptics: true, timer: false };
 // storage can throw (Safari private mode, blocked cookies, quota) or hold garbage: never let it stop the game
 const lsGet = (k) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v && typeof v === 'object' ? v : null; } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* keep in memory */ } };
@@ -166,7 +166,7 @@ export class Game {
     const s = this.settings;
     this.audio.setVolumes({ master: s.master, music: s.music, sfx: s.sfx });
     this.input.sensitivity = s.sens; this.input.invertY = s.invertY;
-    this.input.setTouchMode?.(s.touch); this.input.setTouchLayout?.(s.touchLayout); this.input.haptics = s.haptics !== false;
+    this.input.setTouchMode?.(s.touch); this.input.setTouchLayout?.(s.touchLayout); this.input.setTouchSize?.(s.touchSize); this.input.haptics = s.haptics !== false;
     this.camera.shakeEnabled = s.shake; this.renderer.setBrightness(s.bright ?? 1);
     if (!s.fps) this.ui.fps('');
     if (changed === 'quality') {
@@ -288,7 +288,7 @@ export class Game {
   toMenu(first = false) {
     this.arenaMode?.stop();
     this.scoreCarry = 0; this.ui.fade(false);
-    this.input.releaseLock();
+    this.input.releaseLock(); this.camera.resetLens();
     if (this.levelIdx !== this.cityIdx || !first) this.loadLevel(this.cityIdx);
     this.state = 'menu'; this.cutscene = null;
     this.ui.setHUD(false); this.ui.cine(false); this.ui.setRoot('menu'); this.ui.setMenuInfo(this.save, this.levels);
@@ -361,7 +361,7 @@ export class Game {
   }
   playCutscene(shots, done) {
     this.state = 'cine'; this.ui.setHUD(false); this.ui.cine(true); this.ui.setRoot(null);
-    this.camera.cine = true; this.input.releaseLock();
+    this.camera.cine = true; this.camera.resetLens(); this.input.releaseLock();
     document.getElementById('touch').classList.remove('play');
     this.cutscene = new Cutscene(this, shots, () => { this.camera.cine = null; done && done(); });
   }
@@ -538,7 +538,7 @@ export class Game {
     const tEl = this._touchEl || (this._touchEl = document.getElementById('touch'));
     if (tEl.classList.contains('play') !== tp) { tEl.classList.toggle('play', tp); if (!tp) this.input.resetTouch?.(); }
     const inp = this.input;
-    inp.update();
+    inp.update(dt);
     // menus
     if (['menu', 'paused', 'note', 'results'].includes(this.state)) this.ui.navigate(inp);
     if (this.state === 'play' && inp.pressed('pause')) this.pause();
