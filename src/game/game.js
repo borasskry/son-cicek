@@ -38,7 +38,7 @@ import { Parkour } from '../world/parkour.js';
 
 const SETTINGS_KEY = 'soncicek.settings.v1', SAVE_KEY = 'soncicek.save.v1';
 const _EYE = new THREE.Vector3(), _EYE2 = new THREE.Vector3(), _EYED = new THREE.Vector3(), _SPARK = new THREE.Color(), _SPARK2 = new THREE.Color(), _DOWN = new THREE.Vector3(0, -0.6, 0);
-const DEFAULT_SETTINGS = { quality: 'high', master: 0.8, music: 0.55, sfx: 0.8, sens: 1, invertY: false, shake: true, fps: false, touch: 'auto', touchLayout: 'right', haptics: true, timer: false };
+const DEFAULT_SETTINGS = { quality: 'high', bright: 1, master: 0.8, music: 0.55, sfx: 0.8, sens: 1, invertY: false, shake: true, fps: false, touch: 'auto', touchLayout: 'right', haptics: true, timer: false };
 // storage can throw (Safari private mode, blocked cookies, quota) or hold garbage: never let it stop the game
 const lsGet = (k) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v && typeof v === 'object' ? v : null; } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* keep in memory */ } };
@@ -93,7 +93,7 @@ export class Game {
     const steps = [
       ['Asfalt dökülüyor…', () => asphaltTextures(this.q.texSize)],
       ['Kaldırımlar ıslanıyor…', () => pavementTextures(512, 11)],
-      ['Pas tutuyor…', () => { rustTextures(512, 3, robotRustParams(PLAYER_LOOK)); rustTextures(512, 3, { rust: 0.45 }); rustTextures(256, 8, { rust: 0.35, base: [0.18, 0.19, 0.21], rustCol: [0.3, 0.14, 0.06] }); }],
+      ['Pas tutuyor…', () => { rustTextures(512, 3, robotRustParams(PLAYER_LOOK)); rustTextures(512, 3, { rust: 0.45 }); rustTextures(256, 8, { rust: 0.35, base: [0.36, 0.38, 0.42], rustCol: [0.42, 0.22, 0.12] }); }],
       ['Pencereler yanıyor…', () => { for (let v = 0; v < 4; v++) facadeTextures(v, 1); }],
       ['Neonlar titriyor…', () => { facadeTextures(0, 7); facadeTextures(2, 7); }],
     ];
@@ -161,7 +161,7 @@ export class Game {
     this.audio.setVolumes({ master: s.master, music: s.music, sfx: s.sfx });
     this.input.sensitivity = s.sens; this.input.invertY = s.invertY;
     this.input.setTouchMode?.(s.touch); this.input.setTouchLayout?.(s.touchLayout); this.input.haptics = s.haptics !== false;
-    this.camera.shakeEnabled = s.shake;
+    this.camera.shakeEnabled = s.shake; this.renderer.setBrightness(s.bright ?? 1);
     if (!s.fps) this.ui.fps('');
     if (changed === 'quality') {
       this.renderer.setQuality(s.quality);
@@ -819,7 +819,7 @@ export class Game {
     }
     this.flashK = Math.max(0, this.flashK - dt * 6);
     L.hemi.intensity = L.theme.hemiInt * (this.weatherHemi || 1) + this.flashK * 3.5;
-    L.moon.intensity = 0.55 + this.flashK * 4;
+    L.moon.intensity = L.theme.moonInt + this.flashK * 3;
     // tree revival tween
     if (this.treeTween && L.tree) {
       const tw = this.treeTween; tw.t += dt; const k = Math.min(1, tw.t / tw.dur);
@@ -831,10 +831,10 @@ export class Game {
     if (this.weather?.kind === 'clear') {
       const w = this.weather; w.t += dt; const k = Math.min(1, w.t / 6);
       this.rain.uniforms.uIntensity.value = (1 - k) * (this.def.rain ?? 1);
-      this.scene.fog.color.copy(w.fog0).lerp(new THREE.Color('#3a3346'), k);
+      this.scene.fog.color.copy(w.fog0).lerp(new THREE.Color('#a08a96'), k);
       this.scene.fog.density = w.den0 * (1 - k * 0.55);
-      this.scene.background.copy(w.bg0).lerp(new THREE.Color('#5a4a6a'), k);
-      this.weatherHemi = 1 + k * 1.6;
+      this.scene.background.copy(w.bg0).lerp(new THREE.Color('#8a86b0'), k);
+      this.weatherHemi = 1 + k * 0.3;
       L.hemi.color.copy(new THREE.Color(L.theme.hemiSky)).lerp(new THREE.Color('#ffc8a0'), k);
     }
   }
