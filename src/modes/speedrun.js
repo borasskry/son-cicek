@@ -29,7 +29,7 @@ export class SpeedRun {
   levelStart(idx, resume) {
     const m = this.mode; this.mode = null;
     if (resume) { this._added = 0; this.carried = resume.sr?.c || 0; this.fromStart = !!resume.sr?.s; return; }
-    // retry from the results screen: the replayed level's time must not count twice
+    // restarting a finished level: its time must not count twice
     if (m === 'keep') this.carried = Math.max(0, this.carried - this._added);
     this._added = 0;
     if (m === 'next' || m === 'keep') return;
@@ -37,19 +37,16 @@ export class SpeedRun {
   }
   snap() { return { c: Math.round(this.carried * 100) / 100, s: this.fromStart }; }
 
-  // showResults hook → note for the Süre row + extra rows for the results table
+  // finishLevel hook: store best level time and, after the finale, the best full-game time
   levelDone(def, t, last) {
-    const k = this.key(def.id), prev = this.data.best[k] || 0, rec = !prev || t < prev;
-    if (rec) this.data.best[k] = t;
-    const note = rec && prev ? '★ yeni en iyi süre' : `en iyi ${fmtTime(rec ? t : prev)}`, rows = [];
+    const k = this.key(def.id), prev = this.data.best[k] || 0;
+    if (!prev || t < prev) this.data.best[k] = t;
     this.carried += t; this._added = t;
     if (last && this.fromStart) {
-      const dk = this.g.levelDiff || 'normal', pt = this.data.total[dk] || 0, trec = !pt || this.carried < pt;
-      if (trec) this.data.total[dk] = this.carried;
-      rows.push(['Toplam süre (tüm oyun)', fmtTime(this.carried) + (trec && pt ? ' · ★ yeni en iyi' : ` · en iyi ${fmtTime(trec ? this.carried : pt)}`)]);
+      const dk = this.g.levelDiff || 'normal', pt = this.data.total[dk] || 0;
+      if (!pt || this.carried < pt) this.data.total[dk] = this.carried;
     }
     this.save();
-    return { rec, prev, note, rows };
   }
 
   // per frame: the on-screen timer, refreshed ~12 times a second

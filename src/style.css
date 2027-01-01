@@ -125,7 +125,6 @@ body.touch-ui #cine .skip .kb { display: none; }
 body.touch-ui #cine .skip .tc { display: inline-block; padding: 12px 18px; border: 1px solid rgba(255,255,255,0.3); border-radius: 22px; background: rgba(0,0,0,0.35); font-size: 14px; color: rgba(255,255,255,0.8); }
 #chapterCard { position: absolute; left: 7vw; top: 40%; opacity: 0; transition: opacity 1s; pointer-events: none; }
 #chapterCard.on { opacity: 1; }
-.cc-num { font-size: 13px; letter-spacing: 0.5em; color: var(--gold); text-shadow: 0 0 10px var(--gold); }
 .cc-title { font-family: var(--disp); font-size: clamp(30px, 5vw, 60px); letter-spacing: 0.12em; font-weight: 700; text-shadow: 0 0 20px rgba(79,216,255,0.6); }
 .cc-place { font-size: 14px; letter-spacing: 0.35em; color: #b8c6dc; text-transform: uppercase; }
 

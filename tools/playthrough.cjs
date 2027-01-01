@@ -1,4 +1,4 @@
-// Full playthrough bot: plays each level from its intro to the results screen through the real game
+// Full playthrough bot: plays each level from its intro until the game flows into the next part (credits after the last) through the real game
 // simulation (game.step, no rendering, fixed 1/30 s ticks) with simulated input only — no teleports.
 // It walks the route, fights, collects nearby flowers, reads lore, jumps gaps, and fights KOLOS.
 // usage: node tools/playthrough.cjs [url] [levels=1,2,3,4,5] [difficulty=normal]
@@ -18,7 +18,7 @@ const diff = process.argv[4] || 'normal';
       start(lv, diff) {
         g.save.difficulty = diff; g.startLevel(lv, {});
         if (!g._pauseWrapped) { const op = g.pause.bind(g); g._pauseWrapped = true; g.pause = () => { __bot.log.push('pause() ' + new Error().stack.split('\n').slice(2, 4).map((l) => l.trim().split(' ')[1]).join('<-')); op(); }; }
-        this.t = 0; this.best = 1e9; this.bestT = 0; this.unstick = 0; this.detour = 0; this.dF = null; this.side = 1; this.atkT = 0; this.log = []; this.lastState = ''; this.read = new Set();
+        this.lv = lv; this.t = 0; this.best = 1e9; this.bestT = 0; this.unstick = 0; this.detour = 0; this.dF = null; this.side = 1; this.atkT = 0; this.log = []; this.lastState = ''; this.read = new Set();
       },
       dirTo(x, z) { const P = g.player; const dx = x - P.pos.x, dz = z - P.pos.z, l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l, l]; },
       press(k) { g.input.keys[k] = true; },
@@ -124,8 +124,9 @@ const diff = process.argv[4] || 'normal';
         }
         g.step(dt); inp.endFrame();
       },
-      run(n, dt) { for (let i = 0; i < n; i++) { this.tick(dt); if (g.state === 'results') break; } return this.status(); },
-      status() { const P = g.player; return { t: +this.t.toFixed(0), state: g.state, z: +P.pos.z.toFixed(1), x: +P.pos.x.toFixed(1), hp: Math.round(P.hp), deaths: g.deaths, kills: g.kills, flowers: `${g.flowersGot}/${g.flowersTotal}`, lore: g.loreFound, boss: g.boss ? Math.round(g.boss.hp) : null }; },
+      run(n, dt) { for (let i = 0; i < n; i++) { this.tick(dt); if (this.done()) break; } return this.status(); },
+      done() { return g.levelIdx !== this.lv || g.state === 'roll'; },
+      status() { const P = g.player; return { done: this.done(), t: +this.t.toFixed(0), state: g.state, z: +P.pos.z.toFixed(1), x: +P.pos.x.toFixed(1), hp: Math.round(P.hp), deaths: g.deaths, kills: g.kills, flowers: `${g.flowersGot}/${g.flowersTotal}`, lore: g.loreFound, boss: g.boss ? Math.round(g.boss.hp) : null }; },
     };
   });
   for (const lv of levels) {
@@ -133,11 +134,11 @@ const diff = process.argv[4] || 'normal';
     let st, wall = Date.now();
     for (let k = 0; k < 120; k++) {
       st = await p.evaluate(() => __bot.run(450, 1 / 30));
-      if (st.state === 'results' || st.t > 1200) break;
+      if (st.done || st.t > 1200) break;
     }
     const log = await p.evaluate(() => __bot.log.slice(-14));
     const counts = await p.evaluate(() => ({ detours: __bot.log.filter((l) => / detour /.test(l)).length, gaveUp: __bot.log.filter((l) => /gave up/.test(l)).length, longFights: __bot.log.filter((l) => /LONG FIGHT/.test(l)).length }));
-    console.log(`L${lv + 1} ${st.state === 'results' ? 'DONE' : 'NOT DONE'} ${JSON.stringify(st)} wall ${((Date.now() - wall) / 1000).toFixed(0)}s ${JSON.stringify(counts)}`);
+    console.log(`L${lv + 1} ${st.done ? 'DONE' : 'NOT DONE'} ${JSON.stringify(st)} wall ${((Date.now() - wall) / 1000).toFixed(0)}s ${JSON.stringify(counts)}`);
     console.log('   ' + log.join(' | '));
   }
   console.log('errors', errs.length ? [...new Set(errs)].slice(0, 10) : 'none');

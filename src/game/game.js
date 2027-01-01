@@ -27,8 +27,8 @@ import { LEVELS, STORY } from './levels.js';
 import { asphaltTextures, pavementTextures, rustTextures, facadeTextures } from '../gfx/textures.js';
 import { damp } from '../core/math.js';
 import { getDiff, checkpointLayout, DIFF_ORDER } from './difficulty.js';
-import { Achievements, ACHIEVEMENTS } from './achievements.js';
-import { SpeedRun, fmtTime } from '../modes/speedrun.js';
+import { Achievements } from './achievements.js';
+import { SpeedRun } from '../modes/speedrun.js';
 import { ArenaMode } from '../modes/arena.js';
 import { Parkour } from '../world/parkour.js';
 
@@ -206,7 +206,7 @@ export class Game {
     this.decor = [];
     this.spawnEntities();
     this.score = 0; this.combo = 0; this.comboT = 0; this.maxCombo = 0; this.kills = 0; this.deaths = 0; this.damageTaken = 0; this.levelTime = 0;
-    this.flowersGot = 0; this.flowersTotal = this.flowers.filter((f) => !f.extra).length; this.secretGot = 0; this.levelAch = []; this.loreFound = 0; this.chain = 0; this.maxChain = 0; this.lastFlowerT = -99; this.deadSpawns = new Set();
+    this.flowersGot = 0; this.flowersTotal = this.flowers.filter((f) => !f.extra).length; this.secretGot = 0; this.loreFound = 0; this.chain = 0; this.maxChain = 0; this.lastFlowerT = -99; this.deadSpawns = new Set();
     this.cp = { pos: sp.player.pos.clone(), yaw: Math.PI };
     this.treeTween = null; this.weather = null; this.cineDone = new Set(); this.lightT = 5; this.flashK = 0; this.weatherHemi = 1;
     if (def.boss) {
@@ -267,6 +267,7 @@ export class Game {
   // ---------------- flow ----------------
   toMenu(first = false) {
     this.arenaMode?.stop();
+    this.scoreCarry = 0; this.ui.fade(false);
     this.input.releaseLock();
     if (this.levelIdx !== 0 || !first) this.loadLevel(0);
     this.state = 'menu'; this.cutscene = null;
@@ -285,6 +286,9 @@ export class Game {
   startLevel(idx, { skipIntro = false, fromMenu = false, resume = null } = {}) {
     this.arenaMode?.stop();
     this.ui.setRoot(null);
+    // the HUD score keeps counting from one part to the next (best scores stay per part)
+    const flow = this.speed.mode;
+    if (flow === 'next') this.scoreCarry += this.score; else if (flow !== 'keep') this.scoreCarry = resume?.carry || 0;
     this._runDiff = resume ? (resume.diff || 'normal') : null;
     // a menu-preloaded level was built for whatever difficulty was set then: rebuild if it changed
     if (resume || !(fromMenu && idx === this.levelIdx) || this.levelDiff !== (this.save.difficulty || 'normal')) this.loadLevel(idx);
@@ -300,7 +304,7 @@ export class Game {
   saveRun(cpIdx) {
     const p = this.player;
     this.save.run = {
-      level: this.levelIdx, cp: cpIdx, score: this.score, kills: this.kills, deaths: this.deaths, time: Math.round(this.levelTime), lore: this.loreFound,
+      level: this.levelIdx, cp: cpIdx, score: this.score, carry: this.scoreCarry, kills: this.kills, deaths: this.deaths, time: Math.round(this.levelTime), lore: this.loreFound,
       flowers: this.flowers.filter((f) => !f.alive && f.spawnIdx != null).map((f) => f.spawnIdx), dead: [...this.deadSpawns],
       cine: [...this.cineDone], maxCombo: this.maxCombo, maxChain: this.maxChain, hp: Math.max(40, Math.round(p.hp)), diff: this.levelDiff, dmg: this.damageTaken, sec: { b: !!this.secret?.broken, g: this.secretGot || 0 }, sr: this.speed.snap(),
     };
@@ -320,7 +324,7 @@ export class Game {
     }
     this.checkpoints.forEach((c, i) => { if (i <= r.cp) { c.activate(); this.cp = this.cpSpawn(c); } });
     const P = this.player; P.setPosition(this.cp.pos, this.cp.yaw); P.hp = Math.min(P.maxHp, r.hp || P.maxHp);
-    this.ui._scoreShown = this.score;
+    this.ui._scoreShown = this.score + this.scoreCarry;
   }
   cpSpawn(c) { return { pos: new THREE.Vector3(c.root.position.x - 1.2, c.root.position.y, c.z), yaw: Math.PI }; }
   beginPlay() {
@@ -448,39 +452,31 @@ export class Game {
     const P = this.player; P.shield = 0; P.overcharge = 0; P.wind = 0; P.shieldMesh.visible = false;
     if (this.boss && this.boss.dead) this.boss.vanish();
     const outro = STORY[this.def.outro];
-    const finish = () => this.showResults();
+    const finish = () => { this.finishLevel(); this.advance(); };
     if (outro) this.playCutscene(outro, finish); else finish();
   }
-  showResults() {
-    this.state = 'results'; this.input.releaseLock(); this.ui.setHUD(false); this.ui.cine(false);
+  // silent bookkeeping at the end of a part: best score, times, achievements, progress (no results screen)
+  finishLevel() {
     const d = this.def, t = this.levelTime;
     const par = d.par || 300;
     const timeBonus = Math.max(0, Math.round((par - t) * 8));
-    const flowerBonus = this.flowersGot >= this.flowersTotal ? 1500 : 0;
-    const noDeath = this.deaths === 0 ? 1000 : 0;
-    const comboBonus = this.maxCombo * 20;
-    const chainBonus = this.maxChain >= 3 ? this.maxChain * 60 : 0;
-    const base = this.score + timeBonus + flowerBonus + noDeath + comboBonus + chainBonus;
-    const D = this.diff, total = Math.round(base * D.score);
-    this.ach.levelDone({ damage: this.damageTaken, flowersAll: this.flowersTotal > 0 && this.flowersGot >= this.flowersTotal, deaths: this.deaths, diff: this.levelDiff, boss: !!d.boss });
-    const prev = this.save.best[d.id] || 0;
-    const rec = total > prev;
-    if (rec) this.save.best[d.id] = total;
-    this.save.unlocked = Math.max(this.save.unlocked, Math.min(this.levelIdx + 1, this.levels.length - 1));
-    this.save.lastLevel = Math.min(this.levelIdx + 1, this.levels.length - 1);
+    const flowersAll = this.flowersTotal > 0 && this.flowersGot >= this.flowersTotal;
+    const base = this.score + timeBonus + (this.flowersGot >= this.flowersTotal ? 1500 : 0) + (this.deaths === 0 ? 1000 : 0)
+      + this.maxCombo * 20 + (this.maxChain >= 3 ? this.maxChain * 60 : 0);
+    const total = Math.round(base * this.diff.score), last = this.levels.length - 1;
+    this.ach.levelDone({ damage: this.damageTaken, flowersAll, deaths: this.deaths, diff: this.levelDiff, boss: !!d.boss });
+    if (total > (this.save.best[d.id] || 0)) this.save.best[d.id] = total;
+    this.save.unlocked = Math.max(this.save.unlocked, Math.min(this.levelIdx + 1, last));
+    this.save.lastLevel = Math.min(this.levelIdx + 1, last);
     delete this.save.run;
     this.writeSave();
-    const SR = this.speed.levelDone(d, t, this.levelIdx === this.levels.length - 1);
-    this.ui.showResults({
-      kicker: d.boss ? 'NEONKENT YENİDEN NEFES ALIYOR' : d.name.toUpperCase() + ' TAMAMLANDI', title: d.title,
-      rows: [['Puan', this.score.toLocaleString('tr-TR')], ['Çiçekler', `${this.flowersGot}/${this.flowersTotal}` + (flowerBonus ? ' (+1.500)' : '')], ['Etkisiz robotlar', this.kills], ['En uzun kombo', `${this.maxCombo} (+${comboBonus})`], ['En uzun çiçek zinciri', `${this.maxChain}` + (chainBonus ? ` (+${chainBonus})` : '')],
-        ['Süre', `${fmtTime(t)} (+${timeBonus}) · ${SR.note}`], ...SR.rows, ['Devre dışı kalma', this.deaths + (noDeath ? ' (+1.000)' : '')], ['Bulunan kayıtlar', this.loreFound],
-        ...(d.secret ? [['Bulunan gizli çiçek', `${this.secretGot || 0}/1 · toplam ${(this.save.secrets || []).length}/${this.levels.filter((L) => L.secret).length}`]] : []),
-        ['Zorluk', D.label + (D.score !== 1 ? ` (puan ×${String(D.score).replace('.', ',')})` : '')],
-        ...(this.levelAch?.length ? [['Yeni başarım', this.levelAch.map((id) => ACHIEVEMENTS.find((a) => a.id === id)?.name).join(', ')]] : [])],
-      total, best: rec ? '★ Yeni rekor!' : `En iyi: ${prev.toLocaleString('tr-TR')}`, hasNext: this.levelIdx + 1 < this.levels.length, final: !!d.boss,
-    });
-    this.audio.setMusic('menu', { root: (d.music?.root ?? 57) });
+    this.speed.levelDone(d, t, this.levelIdx === last);
+  }
+  // flow straight on: the next part loads behind a short fade to black; after the finale, the credits
+  advance() {
+    if (this.levelIdx + 1 >= this.levels.length) { this.ui.cine(false); this.ui.setHUD(false); this.playRoll(); return; }
+    this.state = 'cine'; this.ui.fade(true);
+    this.after(0.65, () => { this.nextLevel(); this.after(0.15, () => this.ui.fade(false)); }); // let the new scene draw first
   }
 
   // hide detail that the fog already swallows (draw calls are counted twice: main + reflection pass)

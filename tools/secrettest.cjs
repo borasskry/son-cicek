@@ -1,5 +1,5 @@
 // Secret areas: for every level drive the player (simulated input, real physics) into the secret and collect
-// its flower. Alleys must be sealed until the barricade is hit. Prints results + per-level screenshots.
+// its flower. Alleys must be sealed until the barricade is hit. Prints per-level screenshots.
 const { chromium } = require('playwright');
 const shotDir = process.argv[3] || '/tmp';
 (async () => {
@@ -49,9 +49,6 @@ const shotDir = process.argv[3] || '/tmp';
   }
   const ach = await p.evaluate(() => game.ach.has('gizli'));
   console.log('achievement gizli', ach ? 'OK' : 'FAIL');
-  // results row
-  const row = await p.evaluate(() => { game.showResults(); return [...document.querySelectorAll('#levelEnd .rows div, #levelEnd tr, #levelEnd .row')].map((e) => e.textContent).filter((t) => /gizli/i.test(t)); });
-  console.log('results row', JSON.stringify(row));
   console.log('errors', errs.length ? errs : 'none');
   await b.close();
 })();

@@ -91,8 +91,6 @@ export class UI {
       case 'restartLevel': g.retryLevel(); break;
       case 'quit': g.toMenu(); break;
       case 'closeNote': g.closeNote(); break;
-      case 'next': g.nextLevel(); break;
-      case 'roll': g.playRoll(); break;
       case 'retry': g.retryLevel(); break;
       case 'chapter': g.startLevel(+btn.dataset.idx); break;
     }
@@ -181,7 +179,8 @@ export class UI {
     h.en.style.transform = `scaleX(${p.energy / p.maxEnergy})`;
     this.el.damage.classList.toggle('low', hpk < 0.3 && !p.dead);
     // score roll
-    this._scoreShown += (g.score - this._scoreShown) * 0.2; if (Math.abs(g.score - this._scoreShown) < 1) this._scoreShown = g.score;
+    const score = g.score + (g.scoreCarry || 0);
+    this._scoreShown += (score - this._scoreShown) * 0.2; if (Math.abs(score - this._scoreShown) < 1) this._scoreShown = score;
     h.score.textContent = Math.round(this._scoreShown).toLocaleString('tr-TR');
     const cm = g.comboMult();
     h.combo.classList.toggle('on', g.combo >= 2);
@@ -215,7 +214,7 @@ export class UI {
   // ---------- cinematic ----------
   cine(on) { this.el.cine.classList.toggle('show', on); requestAnimationFrame(() => this.el.cine.classList.toggle('bars', on)); if (!on) this.subtitle(null); }
   subtitle(text, speaker) { const s = $('#cine .sub'); if (!text) { s.classList.remove('on'); return; } s.innerHTML = (speaker ? `<b>${speaker}</b>` : '') + text; s.classList.add('on'); }
-  chapterCard(L, on) { if (on) { $('.cc-num').textContent = L.name.toUpperCase(); $('.cc-title').textContent = L.title; $('.cc-place').textContent = L.place; } this.el.card.classList.toggle('on', on); }
+  chapterCard(L, on) { if (on) { $('.cc-title').textContent = L.title; $('.cc-place').textContent = L.place; } this.el.card.classList.toggle('on', on); }
   fade(on) { this.el.fade.classList.toggle('on', on); }
   setLoading(k, txt) { $('.loadbar i').style.width = Math.round(k * 100) + '%'; if (txt) $('.loadtxt').textContent = txt; }
   // ---------- note & results ----------
@@ -225,8 +224,6 @@ export class UI {
     $('.le-rows').innerHTML = r.rows.map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('');
     $('.le-total').textContent = r.total.toLocaleString('tr-TR');
     $('.le-best').textContent = r.best;
-    $('#levelEnd [data-act=next]').classList.toggle('hidden', !r.hasNext);
-    $('#levelEnd [data-act=roll]').classList.toggle('hidden', !r.final);
     this.setRoot('levelEnd');
   }
   setMenuInfo(save, levels) {
