@@ -9,6 +9,7 @@ import { asphaltTextures, pavementTextures, facadeTextures, rustTextures, shutte
 import * as P from './props.js';
 import { makeNeonEnv } from '../gfx/envmap.js';
 import { buildRoofs, buildPlaza } from './builders.js';
+import { buildCity } from './city.js';
 
 let MATS = null;
 function shopGlowTex() {
@@ -168,6 +169,7 @@ export class Level {
     if (this.def.layout === 'street') this.buildStreet(B);
     else if (this.def.layout === 'roofs') buildRoofs(this, B);
     else if (this.def.layout === 'plaza') buildPlaza(this, B);
+    else if (this.def.layout === 'city') buildCity(this, B);
     if (this.def.layout !== 'street') this.setSpawns();
     const meshes = B.batch.build(this.group);
     B.cones.build(this.group);
@@ -180,6 +182,19 @@ export class Level {
   _reserved(x, z, r = 2.2) {
     for (const list of [this.def.flowers, this.def.enemies, this.def.notes, this.def.holos]) for (const s of list || []) if (Math.hypot(s.x - x, s.z - z) < r) return true;
     return false;
+  }
+
+  // the city: same idea, plus beacons, the start and everything climbable
+  keepClear(x, z, r = 2.2) {
+    const d = this.def;
+    if (!this._clear) {
+      const ds = Object.values(d.districts || {}), c = (this._clear = [...(d.beacons || []), d.start, d.heroCrack].filter(Boolean).flatMap((q) => [q, { x: q.x - 1.2, z: q.z }]));
+      for (const b of [...(d.parkour?.boxes || []), ...ds.flatMap((q) => q.secret?.boxes || [])]) c.push({ x: b[0], z: b[2] });
+      for (const a of d.alleys || []) c.push({ x: a.s * a.bx - a.s * 1.5, z: a.z });
+      for (const p of d.props || []) c.push(p, { x: p.x, z: p.z + 3 }, { x: p.x, z: p.z - 3 });
+      if (d.start) for (let k = 0; k < 16; k += 2) c.push({ x: d.start.x, z: d.start.z - k });
+    }
+    return this._clear.some((q) => Math.hypot(q.x - x, q.z - z) < r + 0.6) || this._reserved(x, z, r);
   }
 
   buildStreet(B) {

@@ -1,0 +1,222 @@
+// Free-roam rules for the one-map city: where you are, what guards what, and what is left to find.
+// Nothing here moves the player. Beacons light by proximity, each district's guards close their yard only
+// while you are inside it, Kök Çiçekleri can be taken in any order and KOLOS wakes once all four are home.
+import * as THREE from 'three';
+import { THEMES } from '../world/themes.js';
+import { DISTRICTS, districtAt, districtWeights, cullChunks } from '../world/city.js';
+import { makeNeonEnv } from '../gfx/envmap.js';
+import { disposeTree } from '../core/dispose.js';
+
+const KEYS = ['market', 'canal', 'factory', 'roofs'];
+const ACTIVE_R = 58; // enemies, flowers and pickups further than this sleep
+const BOSS_R = 27;
+const _c = new THREE.Color();
+
+export class OpenWorld {
+  constructor(game) {
+    this.g = game; this.w = {}; this.key = null; this.visited = new Set(); this.target = null; this.cardT = 0;
+    const g = game, def = g.def, L = g.level;
+    // one yard per district: its guards, its cage, its flower
+    this.yards = KEYS.map((key) => {
+      const D = def.districts[key], a = D.arena, rx = a.rx ?? a.r, rz = a.rz ?? a.r, y = a.y ?? 0.15;
+      const yard = { key, x: a.x, z: a.z, rx, rz, y, roof: a.y !== undefined, locked: false, cleared: false, taken: false, hits: 0 };
+      yard.enemies = g.enemies.filter((e) => this.inside(yard, e.home, 0));
+      yard.kok = g.flowers.find((f) => f.t.goal && this.inside(yard, f.pos, 0));
+      const cage = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 2.6, 24, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 1.4, 0.2), transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, wireframe: true }));
+      cage.position.copy(yard.kok.pos).setY(yard.kok.pos.y + 1.3); g.scene.add(cage); yard.cage = cage;
+      yard.beam = this.beam(yard.kok.pos, '#ffcf7a');
+      return yard;
+    });
+    this.treeBeam = this.beam(new THREE.Vector3(0, 9, 0), '#b6ff8a'); this.treeBeam.visible = false;
+    // air of the city: fog, sky and ambient light are mixed from the district themes around the player
+    this.mix = {};
+    for (const k of Object.keys(DISTRICTS)) {
+      const th = THEMES[DISTRICTS[k].theme], col = {}, num = {};
+      for (const [n, v] of Object.entries(th)) { if (typeof v === 'string' && v[0] === '#') col[n] = new THREE.Color(v); else if (typeof v === 'number') num[n] = v; }
+      this.mix[k] = { col, num, th };
+      if (g.envCache[DISTRICTS[k].theme] === undefined) g.envCache[DISTRICTS[k].theme] = makeNeonEnv(g.renderer.renderer, th);
+    }
+    L.theme = { ...L.theme }; this.air = {}; // colours as THREE.Color, blended in place
+    this.envK = 1; this.envBase = g.scene.environmentIntensity;
+    this.atmosphere(g.player.pos);
+    this.update2(0);
+  }
+
+  // ---------------------------------------------------------------- places
+  inside(y, p, margin = 0) { return Math.abs(p.x - y.x) < y.rx - margin && Math.abs(p.z - y.z) < y.rz - margin && Math.abs(p.y - y.y) < 2.5; }
+  get taken() { return this.yards.filter((y) => y.taken).length; }
+  get ready() { return this.taken === this.yards.length; }
+  goalOf(key) { return key === 'plaza' ? new THREE.Vector3(0, 0, 0) : this.yards.find((y) => y.key === key).kok.pos; }
+  // the marked destination: the player's pick on the map, otherwise the closest flower still out there
+  get goal() {
+    if (this.ready) return 'plaza';
+    if (this.target && this.target !== 'plaza' && !this.yards.find((y) => y.key === this.target).taken) return this.target;
+    if (this.target === 'plaza') return 'plaza';
+    const p = this.g.player.pos; let best = null, bd = 1e9;
+    for (const y of this.yards) if (!y.taken) { const d = Math.hypot(y.x - p.x, y.z - p.z); if (d < bd) { bd = d; best = y.key; } }
+    return best || 'plaza';
+  }
+  setTarget(key) { this.target = key; this.g.updateObjective(); }
+  storm() { return (this.w.roofs || 0) > 0.5; }
+
+  beam(pos, color) {
+    const h = 60, m = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.28, h, 12, 1, true), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uC: { value: new THREE.Color(color) }, uT: { value: 0 } },
+      vertexShader: 'varying float vH; varying float vF; void main(){ vH = uv.y; vec4 mv = modelViewMatrix * vec4(position, 1.0); vF = abs(dot(normalize(normalMatrix * normal), normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'uniform vec3 uC; uniform float uT; varying float vH; varying float vF; void main(){ float a = pow(1.0 - vH, 1.4) * vF * vF * (0.42 + 0.08 * sin(uT * 2.0 - vH * 30.0)); gl_FragColor = vec4(uC * a, a); }',
+    }));
+    m.position.set(pos.x, pos.y + h / 2, pos.z); this.g.scene.add(m); return m;
+  }
+  dropBeam(b) { if (b) { this.g.scene.remove(b); disposeTree(b); } }
+
+  // ---------------------------------------------------------------- yards
+  wall(cx, cz, len, alongX, y, h = 6) {
+    const g = this.g, wide = len > 8, mh = wide ? 2.4 : h - 1; // long fences stay low and faint: they must not veil the fight
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(len, mh), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 1.2, 0.15), transparent: true, opacity: wide ? 0.1 : 0.16, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
+    mesh.position.set(cx, y + mh / 2, cz); if (!alongX) mesh.rotation.y = Math.PI / 2; g.scene.add(mesh);
+    const box = g.level.col.addCentered(cx, y, cz, alongX ? len : 0.6, h, alongX ? 0.6 : len, { cam: false, walk: false });
+    return { mesh, box };
+  }
+  ring(x, z, rx, rz, lenX, lenZ, y) { return [this.wall(x, z - rz, lenX, true, y), this.wall(x, z + rz, lenX, true, y), this.wall(x - rx, z, lenZ, false, y), this.wall(x + rx, z, lenZ, false, y)]; }
+  lock(y) {
+    const g = this.g; y.locked = true; y.hits = g.damageTaken; g.arena = y;
+    g.arenaWalls = y.roof ? this.ring(y.x, y.z, y.rx, y.rz, y.rx * 2, y.rz * 2, y.y) : this.ring(y.x, y.z, y.rx + 0.6, y.rz + 0.6, 6, 6, 0);
+    g.ui.toast('VİRÜS BARİYERİ! Bölgeyi temizle'); g.audio.play('gate');
+  }
+  unlock(y, cleared) {
+    const g = this.g;
+    for (const w of g.arenaWalls || []) { g.scene.remove(w.mesh); disposeTree(w.mesh); w.box.active = false; }
+    g.arenaWalls = []; y.locked = false; g.arena = null;
+    if (!cleared) return;
+    this.open(y); g.ui.toast('Bariyer çöktü. Kök Çiçeği serbest!'); g.audio.play('checkpoint');
+    if (g.damageTaken === y.hits) g.ach.unlock('kusursuz');
+    g.saveRun();
+  }
+  open(y) { y.cleared = true; if (y.cage) { this.g.scene.remove(y.cage); disposeTree(y.cage); y.cage = null; } }
+  canTake(f) { const y = this.yards.find((q) => q.kok === f); return !y || y.cleared; }
+  onKok(f) {
+    const g = this.g, y = this.yards.find((q) => q.kok === f); if (!y) return;
+    y.taken = true; this.dropBeam(y.beam); y.beam = null; if (this.target === y.key) this.target = null;
+    const n = this.taken, D = g.def.districts[y.key];
+    g.ui.toast(`<b>Kök Çiçeği ${n}/4</b>`, 3.2); g.audio.play('grow'); g.camera.addShake(0.25);
+    g.glow.burst(f.pos.clone().setY(f.pos.y + 1), new THREE.Color(1.8, 1.4, 0.6), 90, 6, 1.4, 0.18, -1);
+    this.say(n === 4 ? 'Dördü de bende. Şehrin ortasındaki Kalp Ağacı’na dönme vakti.' : D.kokLine, 'PAS-7', 5);
+    if (n === 4) this.treeBeam.visible = true;
+    this.checkDistrict(y.key); g.saveRun();
+  }
+  checkFlower(f) { this.checkFlowers(f.district); this.dirty = (this.dirty || 0) + 1; if (this.dirty >= 4) { this.dirty = 0; this.g.saveRun(); } }
+  checkFlowers(key) { const g = this.g; if (key && !g.flowers.some((f) => f.alive && !f.extra && f.district === key)) g.ach.unlock('bahcivan'); }
+  // achievements are earned per district now that there are no stages
+  checkDistrict(key) {
+    const g = this.g; this.checkFlowers(key);
+    if (g.levelDiff === 'zor' && g.deaths === 0) g.ach.unlock('paslanmaz');
+  }
+  say(text, who = 'PAS-7', dur = 4.5) { this.g.ui.holoSub(who, text); this.sayT = dur; }
+
+  // ---------------------------------------------------------------- air
+  atmosphere(p) {
+    const g = this.g, L = g.level, w = districtWeights(p.x, p.z, this.w), A = this.air;
+    const ks = Object.keys(w).filter((k) => w[k] > 0.001);
+    for (const n of Object.keys(this.mix.market.col)) { const c = A[n] || (A[n] = new THREE.Color()); let s = 0; c.setRGB(0, 0, 0); for (const k of ks) { const v = this.mix[k].col[n]; if (v) { c.add(_c.copy(v).multiplyScalar(w[k])); s += w[k]; } } if (s > 0) c.multiplyScalar(1 / s); }
+    const names = new Set(ks.flatMap((k) => Object.keys(this.mix[k].num)));
+    for (const n of names) { let v = 0, s = 0; for (const k of ks) { const q = this.mix[k].num[n]; if (q !== undefined) { v += q * w[k]; s += w[k]; } } L.theme[n] = v / s; }
+    if (g.weather?.kind === 'clear') return; // the finale owns the sky
+    g.scene.fog.color.copy(A.fog); g.scene.fog.density = L.theme.fogDensity; g.scene.background.copy(A.bg);
+    L.hemi.color.copy(A.hemiSky); L.hemi.groundColor.copy(A.hemiGround); L.moon.color.copy(A.moon);
+    L.mats.fogCard.uniforms.uColor.value.copy(A.mist);
+    const u = L.sky?.material.uniforms; if (u?.uGlow) u.uGlow.value.copy(A.sky || A.mist); if (u?.uGain && L.theme.skyGain) u.uGain.value = L.theme.skyGain;
+    if (g.steam) g.steam.uniforms.uFogDensity.value = g.scene.fog.density;
+    let rain = 0; for (const k of ks) rain += w[k] * (g.def.districts[k].rain ?? 1);
+    g.rain.uniforms.uIntensity.value = rain;
+  }
+  enter(key, dt) {
+    const g = this.g, first = !this.visited.has(key), D = DISTRICTS[key], data = g.def.districts[key], L = g.level;
+    this.key = key; this.visited.add(key); g.distKey = key;
+    this.envNext = g.envCache[D.theme];
+    g.renderer.setVolume(g.pool, THEMES[D.theme].vol || {}); g.audio.setRain(data.rain ?? 1);
+    if (dt === 0 || g.state !== 'play') { g.scene.environment = this.envNext; this.envNext = null; if (g.state !== 'play') { this.key = null; this.visited.delete(key); } return; }
+    g.ui.chapterCard({ title: D.title, place: key === 'plaza' ? `Kök Çiçeği ${this.taken}/4` : this.yards.find((y) => y.key === key).taken ? 'Kök Çiçeği alındı' : 'Neonkent' }, true); this.cardT = first ? 3 : 1.8;
+    if (first) this.say(data.line, 'PAS-7', 5);
+    void L;
+  }
+
+  // ---------------------------------------------------------------- per frame
+  // runs in every state (menu, cinematics, play): scenery culling and air
+  update2(dt) {
+    const g = this.g, c = g.camera.cam.position, p = g.state === 'play' || g.state === 'dead' ? g.player.pos : c;
+    this.viewDist = Math.max(70, Math.min(150, 2.5 / Math.max(0.012, g.scene.fog.density)));
+    cullChunks(g.level, c.x, c.z, this.viewDist);
+    this.atmosphere(p);
+    if (this.envNext) { this.envK -= dt * 2.5; if (this.envK <= 0.25) { g.scene.environment = this.envNext; this.envNext = null; } } else this.envK = Math.min(1, this.envK + dt * 1.5);
+    g.scene.environmentIntensity = this.envBase * this.envK;
+    for (const y of this.yards) { if (y.beam) y.beam.material.uniforms.uT.value = g.time; if (y.cage) y.cage.rotation.y += dt; }
+    this.treeBeam.material.uniforms.uT.value = g.time;
+    const vis = g.state !== 'menu'; for (const y of this.yards) if (y.beam) y.beam.visible = vis;
+  }
+  awake(pos, r = ACTIVE_R) { const p = this.g.player.pos, dx = pos.x - p.x, dz = pos.z - p.z; return dx * dx + dz * dz < r * r; }
+
+  update(dt) {
+    const g = this.g, p = g.player;
+    const key = districtAt(p.pos.x, p.pos.z).key;
+    if (key !== this.key && g.state === 'play') { // a few metres of slack so a border does not flicker
+      this.pend = this.pend === key ? this.pend : (this.pendT = 0, key); this.pendT += dt;
+      if (this.key === null || this.pendT > 0.5) { this.enter(key, 1); this.pend = null; }
+    } else this.pend = null;
+    if (this.cardT > 0 && (this.cardT -= dt) <= 0) g.ui.chapterCard(null, false);
+    if (this.sayT > 0 && (this.sayT -= dt) <= 0 && !g.interactables.some((i) => i.playing)) g.ui.holoSub(null);
+    if (p.dead) return;
+    // beacons
+    for (const c of g.checkpoints) {
+      const d = Math.hypot(c.root.position.x - p.pos.x, c.root.position.z - p.pos.z); if (d > 4.5 || Math.abs(c.root.position.y - p.pos.y) > 2) continue;
+      if (c.activate()) {
+        g.cp = g.cpSpawn(c); g.ui.toast('Kontrol noktası: ilerleme kaydedildi'); g.audio.play('checkpoint'); p.hp = Math.min(p.maxHp, p.hp + g.diff.cpHeal);
+        g.glow.burst(c.root.position.clone().setY(c.root.position.y + 1.6), new THREE.Color(0.4, 1.2, 2), 40, 3.5, 0.9, 0.12, -1);
+        this.cpIdx = g.checkpoints.indexOf(c); g.saveRun();
+      } else if (d < 3) this.restAt(c);
+    }
+    // guarded yards
+    for (const y of this.yards) {
+      if (y.cleared) continue;
+      const alive = y.enemies.some((e) => !e.dead);
+      if (!alive) { if (!y.locked) { y.hits = -1; g.arena = y; } this.unlock(y, true); continue; }
+      if (!y.locked && this.inside(y, p.pos, 1.5)) this.lock(y);
+      else if (y.locked && !this.inside(y, p.pos, -3)) this.unlock(y, false); // knocked off the roof: walk back in when ready
+    }
+    // the heart of the city
+    const b = g.boss, near = Math.max(Math.abs(p.pos.x), Math.abs(p.pos.z));
+    if (b && !b.active && !b.dead) {
+      if (this.ready && near < BOSS_R - 3) g.bossIntro();
+      else if (!this.ready && near < 15 && !(this.hintT > g.time)) { this.hintT = g.time + 25; this.say(`Gri Çürüme köklere sarılmış. Dört Kök Çiçeği olmadan uyandırmamalıyım. (${this.taken}/4)`, 'PAS-7', 5); }
+    }
+    const fight = b && b.active && !b.dead && near < 60;
+    if (fight) g.audio.setMusic('boss', { root: 50 }); else if (this.key && !(b && b.dead)) g.audio.setMusic('explore', { root: g.def.districts[this.key].root });
+  }
+  bossWalls() { return this.ring(0, 0, BOSS_R + 2, BOSS_R + 2, (BOSS_R + 2) * 2, (BOSS_R + 2) * 2, 0); }
+  objective() {
+    const k = this.goal, D = DISTRICTS[k];
+    if (this.ready) return 'Dört Kök Çiçeği sende. <b>Merkez Meydanı</b>’na, Kalp Ağacı’na git';
+    return `Kök Çiçekleri <b>${this.taken}/4</b> · istediğin mahalleden başla<br>İşaretli: <b>${D.title}</b>`;
+  }
+
+  // ---------------------------------------------------------------- save
+  restAt(c) { const i = this.g.checkpoints.indexOf(c); if (i < 0 || i === this.cpIdx) return; this.cpIdx = i; this.g.cp = this.g.cpSpawn(c); this.g.saveRun(); }
+  // the fight for the square starts again from the square, not from wherever the last beacon was lit
+  atHeart() { const c = this.g.checkpoints.reduce((a, b) => (b.root.position.length() < a.root.position.length() ? b : a)); c.activate(); this.restAt(c); }
+  snap() { return { t: this.yards.filter((y) => y.taken).map((y) => y.key), v: [...this.visited], g: this.target, cp: this.cpIdx ?? -1, on: this.g.checkpoints.flatMap((c, i) => (c.active ? [c.def.id] : [])), sec: this.g.secrets.map((s) => ({ b: !!s.broken, g: !s.flower?.alive })), park: !!(this.g.parkour && !this.g.parkour.flower.alive) }; }
+  restore(s) {
+    const g = this.g;
+    for (const y of this.yards) {
+      if (y.enemies.every((e) => e.dead)) this.open(y);
+      if (s.t?.includes(y.key)) { y.taken = true; this.open(y); this.dropBeam(y.beam); y.beam = null; }
+    }
+    this.treeBeam.visible = this.ready;
+    this.visited = new Set(s.v || []); this.target = s.g || null;
+    g.checkpoints.forEach((c, i) => { if (s.on?.includes(c.def.id)) c.activate(); if (i === s.cp) { this.cpIdx = i; g.cp = g.cpSpawn(c); } });
+    g.secrets.forEach((q, i) => { const r = s.sec?.[i]; if (!r) return; if (r.b) q.breakBarricade(true); if (r.g && q.flower?.alive) q.flower.dispose(); });
+    if (s.park && g.parkour) { g.parkour.flower.dispose(); g.parkour.done = true; }
+  }
+  dispose() {
+    for (const y of this.yards) { this.dropBeam(y.beam); if (y.cage) { this.g.scene.remove(y.cage); disposeTree(y.cage); } }
+    this.dropBeam(this.treeBeam); this.g.ui.chapterCard(null, false); this.g.scene.environmentIntensity = this.envBase;
+  }
+}

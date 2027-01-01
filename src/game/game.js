@@ -24,9 +24,13 @@ import { SecretArea } from '../entities/secret.js';
 import { buildRobot, robotMaterials } from '../entities/robotModel.js';
 import { preloadModels } from '../entities/glbRig.js';
 import { LEVELS, STORY } from './levels.js';
+import { CITY } from './world.js';
+import { OpenWorld } from './openworld.js';
+import { MiniMap } from '../ui/minimap.js';
 import { asphaltTextures, pavementTextures, rustTextures, facadeTextures } from '../gfx/textures.js';
 import { damp } from '../core/math.js';
-import { getDiff, checkpointLayout, DIFF_ORDER } from './difficulty.js';
+import { getDiff, checkpointLayout, beaconLayout, DIFF_ORDER } from './difficulty.js';
+import { DISTRICTS } from '../world/city.js';
 import { Achievements } from './achievements.js';
 import { SpeedRun } from '../modes/speedrun.js';
 import { ArenaMode } from '../modes/arena.js';
@@ -50,7 +54,8 @@ export class Game {
     this.save = { unlocked: 0, best: {}, notes: [], lastLevel: 0, ...(lsGet(SAVE_KEY) || {}) };
     if (!Array.isArray(this.save.notes)) this.save.notes = [];
     if (!this.save.best || typeof this.save.best !== 'object') this.save.best = {};
-    this.levels = LEVELS;
+    // the story is the city; the older straight levels stay as test benches (?level=1..5) and the arena's square
+    this.levels = [...LEVELS, CITY]; this.cityIdx = LEVELS.length; this.city = CITY; this.secrets = [];
     this.state = 'loading'; this.time = 0; this.stopT = 0;
     this.renderer = new Renderer(document.getElementById('view'), this.settings.quality);
     this.scene = new THREE.Scene();
@@ -60,6 +65,7 @@ export class Game {
     this.input = new Input(this.renderer.canvas);
     this.audio = new AudioEngine();
     this.ui = new UI(this);
+    this.map = new MiniMap(this);
     this.speed = new SpeedRun(this);
     this.arenaMode = new ArenaMode(this);
     this.ach = new Achievements(this);
@@ -72,6 +78,7 @@ export class Game {
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.state === 'play') this.pause(); });
   }
 
+  get secret() { return this.secrets[0] || null; }
   get q() { return QUALITY[this.settings.quality] || QUALITY.high; }
   // difficulty in effect for the loaded level (a resumed run keeps its own); menu choice lives in the save
   get diff() { return getDiff(this.levelDiff || this.save.difficulty); }
@@ -104,7 +111,8 @@ export class Game {
     this.models = await preloadModels();
     this.player = new Player(this);
     this.ui.setLoading(0.9, 'Yağmur başlıyor…'); await nextFrame();
-    this.loadLevel(0);
+    const lv = this.params.get('level');
+    this.loadLevel(lv ? Math.max(0, Math.min(this.levels.length - 1, +lv - 1)) : this.cityIdx);
     // compile the scene's shaders while the loading screen is still up (parallel where the GPU driver
     // supports it), instead of freezing on the first visible frame. The eye spot is created first so
     // the light count (part of every program's key) doesn't change right after.
@@ -118,7 +126,6 @@ export class Game {
     this.last = performance.now();
     this._hideLoadingAfterFrame = true; // hidden once the first frame (post chain compile) is on screen
     requestAnimationFrame((t) => this.loop(t));
-    const lv = this.params.get('level');
     if (lv) { this.startLevel(Math.max(0, Math.min(this.levels.length - 1, +lv - 1)), { skipIntro: this.params.has('skip') }); }
     else this.toMenu(true);
   }
@@ -167,7 +174,8 @@ export class Game {
 
   // ---------------- level management ----------------
   clearLevel() {
-    this.secret?.dispose(); this.secret = null;
+    this.world?.dispose(); this.world = null;
+    for (const s of this.secrets) s.dispose(); this.secrets = [];
     this.parkour?.dispose(); this.parkour = null;
     for (const e of this.enemies) e.dispose(); for (const f of this.flowers) f.dispose();
     for (const i of this.interactables) i.dispose(); for (const c of this.checkpoints) c.dispose();
@@ -216,21 +224,26 @@ export class Game {
     }
     this.arena = def.arena ? { ...def.arena, locked: false, cleared: false } : null;
     if (this.arena) this.setupArena();
+    if (def.world) this.world = new OpenWorld(this);
     this.renderer.setScene(this.scene, this.camera.cam);
   }
+  // spawn height: given, or whatever one stands on there
+  spawnY(s) { if (s.y !== undefined || !this.def.world) return s.y || 0; const y = this.level.col.groundAt(s.x, s.z, 1.2, 0.2); return isFinite(y) ? y : 0; }
   spawnEntities() {
     const sp = this.level.spawns;
-    sp.flowers.forEach((f, i) => { const fl = new Flower(this, f.type, new THREE.Vector3(f.x, f.y || 0, f.z), { scale: f.scale }); fl.spawnIdx = i; this.flowers.push(fl); });
-    sp.enemies.forEach((e, i) => { const en = new Enemy(this, e.type, new THREE.Vector3(e.x, e.y || 0, e.z), { patrol: e.patrol, yaw: e.yaw ?? 0, dormant: e.dormant }); en.spawnIdx = i; this.enemies.push(en); });
-    for (const n of sp.notes) this.interactables.push(new NotePickup(this, n));
-    for (const h of sp.holos) this.interactables.push(new HoloProjector(this, h));
-    const cps = checkpointLayout(sp.checkpoints, this.diff.cp, { startZ: sp.player.pos.z, col: this.level.col, hazards: this.level.hazards, arena: this.def.arena });
+    sp.flowers.forEach((f, i) => { const fl = new Flower(this, f.type, new THREE.Vector3(f.x, this.spawnY(f), f.z), { scale: f.scale }); fl.spawnIdx = i; fl.district = f.district; this.flowers.push(fl); });
+    sp.enemies.forEach((e, i) => { const en = new Enemy(this, e.type, new THREE.Vector3(e.x, this.spawnY(e), e.z), { patrol: e.patrol, yaw: e.yaw ?? 0, dormant: e.dormant }); en.spawnIdx = i; this.enemies.push(en); });
+    for (const n of sp.notes) this.interactables.push(new NotePickup(this, { ...n, y: this.spawnY(n) }));
+    for (const h of sp.holos) this.interactables.push(new HoloProjector(this, { ...h, y: this.spawnY(h) }));
+    const cps = this.def.world ? beaconLayout(this.def.beacons, this.diff.cp).map((b) => ({ ...b, px: b.x, y: this.spawnY(b) })) : checkpointLayout(sp.checkpoints, this.diff.cp, { startZ: sp.player.pos.z, col: this.level.col, hazards: this.level.hazards, arena: this.def.arena });
     for (const c of cps) this.checkpoints.push(new Checkpoint(this, c));
     if (this.def.parkour) this.parkour = new Parkour(this, this.def.parkour);
-    if (this.def.secret) { this.secret = new SecretArea(this, this.def.secret); this.secret.spawnFlower(); }
-    if (this.def.wreck) {
+    const secrets = this.def.world ? Object.entries(this.def.districts).map(([k, d]) => [DISTRICTS[k].id, d.secret]) : this.def.secret ? [[this.def.id, this.def.secret]] : [];
+    for (const [id, sd] of secrets) { const s = new SecretArea(this, sd); s.spawnFlower().secretId = id; this.secrets.push(s); }
+    const wreck = this.def.wreck || this.def.districts?.factory.wreck;
+    if (wreck) {
       const mats = robotMaterials({ seed: 92, rust: 0.95, base: [0.3, 0.31, 0.3], eyeColor: '#7dff3a', glowColor: '#7dff3a', panels: 6, damage: 1 });
-      this.decor.push(new Wreck(this, this.def.wreck, () => buildRobot({ mats, scale: 2.6, chestW: 0.7, chestH: 0.5, chestD: 0.45, headR: 0.2, eyes: 1, eyeR: 0.11, shoulderPads: true, spikes: true, virus: true, armLen: 0.3, foreR: 0.11, armR: 0.065, legLen: 0.26, ears: false, antenna: false })));
+      this.decor.push(new Wreck(this, wreck, () => buildRobot({ mats, scale: 2.6, chestW: 0.7, chestH: 0.5, chestD: 0.45, headR: 0.2, eyes: 1, eyeR: 0.11, shoulderPads: true, spikes: true, virus: true, armLen: 0.3, foreR: 0.11, armR: 0.065, legLen: 0.26, ears: false, antenna: false })));
     }
   }
   setupArena() {
@@ -269,7 +282,7 @@ export class Game {
     this.arenaMode?.stop();
     this.scoreCarry = 0; this.ui.fade(false);
     this.input.releaseLock();
-    if (this.levelIdx !== 0 || !first) this.loadLevel(0);
+    if (this.levelIdx !== this.cityIdx || !first) this.loadLevel(this.cityIdx);
     this.state = 'menu'; this.cutscene = null;
     this.ui.setHUD(false); this.ui.cine(false); this.ui.setRoot('menu'); this.ui.setMenuInfo(this.save, this.levels);
     document.getElementById('touch').classList.remove('play');
@@ -277,11 +290,11 @@ export class Game {
     this.menuT = 0;
     this.audio.setMusic('menu', { root: 57 }); this.audio.setIntensity(0);
   }
-  newGame() { this.startLevel(0, { fromMenu: this.levelIdx === 0 }); }
+  newGame() { this.startLevel(this.cityIdx, { fromMenu: this.levelIdx === this.cityIdx }); }
   continueGame() {
-    const idx = Math.min(this.save.lastLevel ?? this.save.unlocked, this.levels.length - 1), run = this.save.run;
-    if (run && run.level === idx && this.levels[idx]) this.startLevel(idx, { skipIntro: true, resume: run });
-    else this.startLevel(idx);
+    const run = this.save.run;
+    if (run && this.levels[run.level]) this.startLevel(run.level, { skipIntro: true, resume: run });
+    else this.newGame();
   }
   startLevel(idx, { skipIntro = false, fromMenu = false, resume = null } = {}) {
     this.arenaMode?.stop();
@@ -298,15 +311,15 @@ export class Game {
     this.audio.setMusic('explore', this.def.music || {});
     const intro = STORY[this.def.intro];
     if (intro && !skipIntro) this.playCutscene(intro, () => this.beginPlay());
-    else { this.beginPlay(); if (resume) this.ui.toast(`Kontrol noktası ${resume.cp + 1} — kaldığın yerden devam`, 3); }
+    else { this.beginPlay(); if (resume) this.ui.toast(this.world ? 'Kaldığın yerden devam' : `Kontrol noktası ${resume.cp + 1} — kaldığın yerden devam`, 3); }
   }
   // persistent checkpoint: what the level looked like when the beacon was lit
-  saveRun(cpIdx) {
-    const p = this.player;
+  saveRun(cpIdx = this.world?.cpIdx ?? -1) {
+    const p = this.player; if (this.arenaMode?.active) return;
     this.save.run = {
       level: this.levelIdx, cp: cpIdx, score: this.score, carry: this.scoreCarry, kills: this.kills, deaths: this.deaths, time: Math.round(this.levelTime), lore: this.loreFound,
       flowers: this.flowers.filter((f) => !f.alive && f.spawnIdx != null).map((f) => f.spawnIdx), dead: [...this.deadSpawns],
-      cine: [...this.cineDone], maxCombo: this.maxCombo, maxChain: this.maxChain, hp: Math.max(40, Math.round(p.hp)), diff: this.levelDiff, dmg: this.damageTaken, sec: { b: !!this.secret?.broken, g: this.secretGot || 0 }, sr: this.speed.snap(),
+      cine: [...this.cineDone], maxCombo: this.maxCombo, maxChain: this.maxChain, hp: Math.max(40, Math.round(p.hp)), diff: this.levelDiff, dmg: this.damageTaken, sec: { b: !!this.secret?.broken, g: this.secretGot || 0 }, sr: this.speed.snap(), world: this.world?.snap(),
     };
     this.writeSave();
   }
@@ -318,23 +331,24 @@ export class Game {
     if (a && a.enemies?.length && a.enemies.every((e) => e.dead)) { a.cleared = true; if (this.kokCage) { this.scene.remove(this.kokCage); disposeTree(this.kokCage); this.kokCage = null; } }
     Object.assign(this, { score: r.score || 0, kills: r.kills || 0, deaths: r.deaths || 0, levelTime: r.time || 0, loreFound: r.lore || 0, maxCombo: r.maxCombo || 0, maxChain: r.maxChain || 0, damageTaken: r.dmg ?? 1 });
     this.cineDone = new Set(r.cine || []);
-    if (this.secret && r.sec) {
+    if (this.world) { this.world.restore(r.world || {}); this.secretGot = r.sec?.g || 0; }
+    else if (this.secret && r.sec) {
       if (r.sec.b) this.secret.breakBarricade(true);
       if (r.sec.g && this.secret.flower?.alive) { this.secret.flower.dispose(); this.secretGot = 1; }
     }
-    this.checkpoints.forEach((c, i) => { if (i <= r.cp) { c.activate(); this.cp = this.cpSpawn(c); } });
+    if (!this.world) this.checkpoints.forEach((c, i) => { if (i <= r.cp) { c.activate(); this.cp = this.cpSpawn(c); } });
     const P = this.player; P.setPosition(this.cp.pos, this.cp.yaw); P.hp = Math.min(P.maxHp, r.hp || P.maxHp);
     this.ui._scoreShown = this.score + this.scoreCarry;
   }
-  cpSpawn(c) { return { pos: new THREE.Vector3(c.root.position.x - 1.2, c.root.position.y, c.z), yaw: Math.PI }; }
+  cpSpawn(c) { const x = c.root.position.x - 1.2; return { pos: new THREE.Vector3(x, c.root.position.y, c.z), yaw: this.world ? Math.atan2(-x, -c.z) : Math.PI }; }
   beginPlay() {
     this.state = 'play'; this.cutscene = null;
     this.player.kneel = false; this.player.frozen = false;
     this.ui.cine(false); this.ui.setHUD(true); this.ui.setRoot(null);
     document.getElementById('touch').classList.add('play');
-    this.camera.cine = null; this.camera.yaw = 0; this.camera.pitch = 0.25; this.camera.snap(this.player.pos);
+    this.camera.cine = null; this.camera.yaw = this.world ? this.player.yaw + Math.PI : 0; this.camera.pitch = 0.25; this.camera.snap(this.player.pos);
     this.input.requestLock();
-    this.ui.chapterCard(this.def, true); setTimeout(() => this.ui.chapterCard(this.def, false), 3500);
+    if (!this.world) { this.ui.chapterCard(this.def, true); setTimeout(() => this.ui.chapterCard(this.def, false), 3500); } // the city announces its districts itself
     if (this._aqMsg) { this.ui.toast(this._aqMsg, 4.5); this._aqMsg = null; }
     this.updateObjective();
   }
@@ -358,9 +372,9 @@ export class Game {
   cineEvent(ev) { this.cineEventHandler(ev); }
   pause() {
     if (this.state !== 'play') return;
-    this.state = 'paused'; this.input.releaseLock(); this.ui.setRoot('pause');
+    this.state = 'paused'; this.input.releaseLock(); this.ui.setRoot('pause'); this.map.drawFull();
     const m = Math.floor(this.levelTime / 60), s = Math.floor(this.levelTime % 60);
-    this.ui.pauseStats(`${this.def.name} · ${this.def.title} — ${m}:${String(s).padStart(2, '0')} · Çiçek ${this.flowersGot}/${this.flowersTotal}${this.secretGot ? ' · ❁ gizli çiçek' : ''} · ${this.diff.label}`);
+    this.ui.pauseStats(`${this.world ? '' : `${this.def.name} · ${this.def.title} — `}${m}:${String(s).padStart(2, '0')} · Çiçek ${this.flowersGot}/${this.flowersTotal}${this.secretGot ? ' · ❁ gizli çiçek' : ''} · ${this.diff.label}`);
   }
   resume() { if (this.state !== 'paused') return; this.state = 'play'; this.ui.setRoot(null); this.input.requestLock(); }
   openNote(def, first) {
@@ -374,17 +388,17 @@ export class Game {
     this.ach.checkArchive();
   }
   foundSynergy(s) { this.ach.synergy(s); }
-  foundSecret() {
-    this.secretGot = 1;
-    const sv = this.save, id = this.def.id;
+  foundSecret(id = this.def.id) {
+    this.secretGot++;
+    const sv = this.save;
     if (!Array.isArray(sv.secrets)) sv.secrets = [];
     if (!sv.secrets.includes(id)) { sv.secrets.push(id); this.writeSave(); }
-    const n = this.levels.filter((L) => L.secret).length;
+    const ids = Object.values(DISTRICTS).map((d) => d.id), n = ids.length;
     this.ui.toast(`<b>Gizli çiçek bulundu!</b> (${sv.secrets.length}/${n})`, 3.2);
     this.glow.burst(this.player.pos.clone().setY(this.player.pos.y + 1), new THREE.Color(1.2, 0.7, 2.2), 40, 3.5, 0.9, 0.12, -1);
-    if (this.levels.filter((L) => L.secret).every((L) => sv.secrets.includes(L.id))) this.ach.unlock('gizli');
+    if (ids.every((i) => sv.secrets.includes(i))) this.ach.unlock('gizli');
   }
-  nextLevel() { const n = this.levelIdx + 1; if (n < this.levels.length) { this.speed.mode = 'next'; this.startLevel(n); } else this.toMenu(); }
+  nextLevel() { const n = this.levelIdx + 1; if (n < this.cityIdx) { this.speed.mode = 'next'; this.startLevel(n); } else this.toMenu(); }
   playRoll() {
     this.state = 'roll'; this.rollT = 0;
     const total = Object.values(this.save.best).reduce((a, b) => a + b, 0);
@@ -438,10 +452,10 @@ export class Game {
     if (this.arenaMode?.active) return this.player.dead ? this.arenaMode.finish() : this.arenaMode.restart(); // one life
     const p = this.player;
     p.reset(); p.setPosition(this.cp.pos, this.cp.yaw);
-    this.camera.snap(p.pos, this.camera.yaw);
+    this.camera.snap(p.pos, this.world ? this.cp.yaw + Math.PI : this.camera.yaw);
     for (const e of this.enemies) if (!e.dead) { e.pos.copy(e.home); e.hp = e.maxHp; e.setState('patrol'); e.hitTaken = false; e.bar.visible = false; e.vel.set(0, 0, 0); }
     this.combat.clear();
-    if (this.arena && this.arena.locked) this.unlockArena(false);
+    if (this.arena && this.arena.locked) { if (this.world && this.arena.key) this.world.unlock(this.arena, false); else this.unlockArena(false); }
     this.boss?.reset?.();
     this.ui.show('dead', false); this.state = 'play';
     this.ui.toast('Kontrol noktasından devam');
@@ -463,18 +477,17 @@ export class Game {
     const flowersAll = this.flowersTotal > 0 && this.flowersGot >= this.flowersTotal;
     const base = this.score + timeBonus + (this.flowersGot >= this.flowersTotal ? 1500 : 0) + (this.deaths === 0 ? 1000 : 0)
       + this.maxCombo * 20 + (this.maxChain >= 3 ? this.maxChain * 60 : 0);
-    const total = Math.round(base * this.diff.score), last = this.levels.length - 1;
-    this.ach.levelDone({ damage: this.damageTaken, flowersAll, deaths: this.deaths, diff: this.levelDiff, boss: !!d.boss });
+    const total = Math.round(base * this.diff.score), last = this.cityIdx - 1;
+    if (this.world) this.ach.unlock('kolos'); else this.ach.levelDone({ damage: this.damageTaken, flowersAll, deaths: this.deaths, diff: this.levelDiff, boss: !!d.boss });
     if (total > (this.save.best[d.id] || 0)) this.save.best[d.id] = total;
-    this.save.unlocked = Math.max(this.save.unlocked, Math.min(this.levelIdx + 1, last));
-    this.save.lastLevel = Math.min(this.levelIdx + 1, last);
+    if (!this.world) { this.save.unlocked = Math.max(this.save.unlocked, Math.min(this.levelIdx + 1, last)); this.save.lastLevel = Math.min(this.levelIdx + 1, last); }
     delete this.save.run;
     this.writeSave();
-    this.speed.levelDone(d, t, this.levelIdx === last);
+    this.speed.levelDone(d, t, this.levelIdx >= last);
   }
   // flow straight on: the next part loads behind a short fade to black; after the finale, the credits
   advance() {
-    if (this.levelIdx + 1 >= this.levels.length) { this.ui.cine(false); this.ui.setHUD(false); this.playRoll(); return; }
+    if (this.levelIdx + 1 >= this.cityIdx) { this.ui.cine(false); this.ui.setHUD(false); this.playRoll(); return; }
     this.state = 'cine'; this.ui.fade(true);
     this.after(0.65, () => { this.nextLevel(); this.after(0.15, () => this.ui.fade(false)); }); // let the new scene draw first
   }
@@ -540,6 +553,7 @@ export class Game {
     this.arenaMode.update(dt);
     // world
     this.level.update(dt, this.time);
+    this.world?.update2(dt); this.map.update(dt);
     this.distanceCull();
     const camPos = this.camera.cam.position;
     this.rain.update(dt, camPos, this.time);
@@ -628,10 +642,11 @@ export class Game {
     else this.renderer.setFocus(d, 16, 1.1);
   }
   updateAmbient(dt) {
-    for (const f of this.flowers) f.update(dt);
-    for (const i of this.interactables) i.update(dt);
-    for (const c of this.checkpoints) c.update(dt);
-    this.secret?.update(dt);
+    const W = this.world, near = (o) => !W || (o.root.visible = W.awake(o.pos)); // the far side of the city sleeps
+    for (const f of this.flowers) if (!f.alive || near(f)) f.update(dt);
+    for (const i of this.interactables) if (near(i) || i.playing) i.update(dt);
+    for (const c of this.checkpoints) if (near(c)) c.update(dt);
+    for (const s of this.secrets) s.update(dt);
     this.parkour?.update(dt);
     if (this.kokCage) this.kokCage.rotation.y += dt;
     for (const f of this.decor || []) f.update(dt);
@@ -653,10 +668,11 @@ export class Game {
     if (this.state === 'play') this.levelTime += rawDt;
     p.update(dt, inp, this.camera);
     this.camera.update(rawDt, p, inp, this.level.col);
-    for (const e of this.enemies) e.update(dt);
+    const W = this.world;
+    for (const e of this.enemies) if (!W || e.dead || W.awake(e.pos)) e.update(dt);
     this.enemies = this.enemies.filter((e) => e.alive);
-    this.boss?.update(dt);
-    const bossOn = this.boss && this.boss.active && !this.boss.dead;
+    const bossNear = this.boss && (!W || W.awake(this.boss.pos, 52)), bossOn = bossNear && this.boss.active && !this.boss.dead; // walk away and KOLOS stays with the tree
+    this.bossNear = bossNear; if (bossNear || this.boss?.dead) this.boss.update(dt);
     this.camera.distBoost = damp(this.camera.distBoost, bossOn ? 2.4 : 0, 1.5, rawDt);
     this.camera.lookUp = damp(this.camera.lookUp, bossOn ? 0.9 : 0, 1.5, rawDt);
     this.combat.update(dt);
@@ -679,8 +695,9 @@ export class Game {
     this.ui.prompt(near && this.state === 'play' ? near.prompt() : '');
     this.ui.touchReady(!!(near && this.state === 'play'));
     if (near && this.state === 'play' && inp.pressed('interact')) near.interact();
+    if (W) W.update(rawDt); // open world: beacons, yards and the heart of the city work by place, in any order
     // checkpoints
-    for (const c of this.checkpoints) if (!c.active && p.pos.z < c.z && !p.dead) {
+    if (!W) for (const c of this.checkpoints) if (!c.active && p.pos.z < c.z && !p.dead) {
       if (c.activate()) {
         this.cp = this.cpSpawn(c); this.ui.toast('Kontrol noktası — ilerleme kaydedildi'); this.audio.play('checkpoint'); p.hp = Math.min(p.maxHp, p.hp + this.diff.cpHeal);
         this.glow.burst(c.root.position.clone().setY(1.6), new THREE.Color(0.4, 1.2, 2), 40, 3.5, 0.9, 0.12, -1);
@@ -693,7 +710,7 @@ export class Game {
     }
     // arena
     const a = this.arena;
-    if (a && !a.cleared) {
+    if (a && !W && !a.cleared) {
       const alive = a.enemies.filter((e) => !e.dead).length;
       if (!a.locked && p.pos.z < a.z + a.radius && alive > 0 && !p.dead) this.lockArena();
       if (alive === 0 && a.enemies.length) this.unlockArena(true);
@@ -709,19 +726,19 @@ export class Game {
       if (on && !p.dead && Math.hypot(p.pos.x - h.pos.x, p.pos.z - h.pos.z) < 0.9 && p.pos.y < 2.5) p.damage(12, h.pos);
     }
     // final boss trigger
-    if (this.boss && !this.boss.active && !this.boss.dead && p.pos.z < this.def.center.z + this.def.radius + 1) this.bossIntro();
+    if (!W && this.boss && !this.boss.active && !this.boss.dead && p.pos.z < this.def.center.z + this.def.radius + 1) this.bossIntro();
     // music intensity
     const chasing = this.enemies.some((e) => !e.dead && ['chase', 'windup', 'strike', 'alert', 'recover', 'hurt'].includes(e.state));
-    this.audio.setIntensity(chasing || (a && a.locked) || (this.boss && this.boss.active && !this.boss.dead) ? 1 : 0);
+    this.audio.setIntensity(chasing || (a && a.locked) || bossOn ? 1 : 0);
     if (this.boss && this.boss.active && !this.boss.dead) this.audio.setBossPhase(this.boss.phase);
     this.updateObjective();
     this.ui.updateHUD(this);
   }
   collectFlower(f) {
     const T = f.t, p = this.player;
-    if (T.goal && this.arena && !this.arena.cleared) { if (!this._cageMsgT || this.time - this._cageMsgT > 3) { this._cageMsgT = this.time; this.ui.toast('Virüs kafesi! Önce bölgeyi temizle'); } return; }
+    if (T.goal && (this.world ? !this.world.canTake(f) : this.arena && !this.arena.cleared)) { if (!this._cageMsgT || this.time - this._cageMsgT > 3) { this._cageMsgT = this.time; this.ui.toast('Virüs kafesi! Önce bölgeyi temizle'); } return; }
     f.collect(); if (!f.extra) this.flowersGot++;
-    if (f.secret) this.foundSecret();
+    if (f.secret) this.foundSecret(f.secretId);
     this.audio.play('pickup', null, f.type);
     this.addCombo(1);
     const pos = f.pos.clone().setY(f.pos.y + 0.8);
@@ -743,15 +760,19 @@ export class Game {
       }
     }
     p.energy = Math.min(p.maxEnergy, p.energy + 15);
+    if (this.world) { if (T.goal) this.world.onKok(f); else if (!f.extra) this.world.checkFlower(f); return; } // pick it and walk on
     if (T.goal) { this.ui.prompt(''); this.after(0.6, () => this.levelComplete()); this.state = 'cine'; this.player.frozen = true; }
   }
   bossIntro() {
     const b = this.boss, C = b.center, d = this.def;
-    const z = C.z + d.radius + 3;
+    const z = C.z + d.radius + 3, W = this.world;
     this.arena = { locked: true, cleared: false, enemies: [] };
+    if (W) { W.atHeart(); this.arenaWalls = W.bossWalls(); }
+    else {
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(14, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 1.2, 0.15), transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
     mesh.position.set(0, 4, z); this.scene.add(mesh);
     this.arenaWalls = [{ mesh, box: this.level.col.add(-7, 0, z - 0.3, 7, 9, z + 0.3, { cam: false, walk: false }) }];
+    }
     this.audio.setMusic('boss', { root: 50 });
     const bp = b.pos;
     this.playCutscene([
@@ -791,7 +812,7 @@ export class Game {
   updateWeather(dt) {
     const L = this.level;
     // lightning
-    if (this.def.lightning && this.weather?.kind !== 'clear') {
+    if ((this.world ? this.world.storm() : this.def.lightning) && this.weather?.kind !== 'clear') {
       this.lightT -= dt;
       if (this.lightT <= 0) { this.lightT = 6 + Math.random() * 9; this.flashK = 1; this._flash2 = 0.18; setTimeout(() => this.audio.play('thunder'), 300 + Math.random() * 900); }
       if (this._flash2 > 0) { this._flash2 -= dt; if (this._flash2 <= 0) this.flashK = 0.8; }
@@ -836,8 +857,9 @@ export class Game {
   updateObjective() {
     let t;
     const a = this.arena;
-    if (this.boss && this.boss.active && !this.boss.dead) t = `KOLOS’u durdur — şok dalgalarının üstünden <b>zıpla</b>, sersemlediğinde <b>çekirdeğine</b> vur`;
+    if (this.boss && this.boss.active && !this.boss.dead && this.bossNear !== false) t = `KOLOS’u durdur — şok dalgalarının üstünden <b>zıpla</b>, sersemlediğinde <b>çekirdeğine</b> vur`;
     else if (a && a.locked) t = `Virüslü robotları temizle — <b>${a.enemies.filter((e) => !e.dead).length}</b> kaldı`;
+    else if (this.world) t = this.world.objective();
     else if (this.def.objective) t = this.def.objective(this);
     else if (this.boss && this.boss.active && !this.boss.dead) t = `KOLOS’u durdur — şok dalgalarının üstünden <b>zıpla</b>, sersemlediğinde <b>çekirdeğine</b> vur`;
     else if (this.def.boss) t = 'Meydana ilerle: <b>Kalp Ağacı</b>';

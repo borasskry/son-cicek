@@ -52,7 +52,7 @@ export class Combat {
       g.glow.burst(hp, atk.zap ? new THREE.Color(0.5, 1.0, 2.0) : new THREE.Color(1.5, 1.0, 0.5), 8, 2.5, 0.25, 0.3, 0);
       if (atk.zap) this.arc(pl.pos.clone().setY(pl.pos.y + 0.9), e.chestPos(), new THREE.Color(0.6, 1.2, 3));
     }
-    if (g.secret?.hit(pl.pos.clone().addScaledVector(f, 0.6), atk.range)) hits++;
+    for (const s of g.secrets) if (s.hit(pl.pos.clone().addScaledVector(f, 0.6), atk.range)) hits++;
     // deflect projectiles
     for (const p of this.projectiles) {
       if (p.owner !== 'enemy') continue;
@@ -80,7 +80,7 @@ export class Combat {
       if (e.vel && !e.dead && e.T?.mass < 2.5) e.vel.y = 4;
       hits++;
     }
-    if (g.secret?.hit(c, atk.range)) hits++;
+    for (const s of g.secrets) if (s.hit(c, atk.range)) hits++;
     const col = new THREE.Color(0.25, 0.7, 1.8);
     const mesh = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(0.9), transparent: true, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
     mesh.rotation.x = -Math.PI / 2; mesh.position.copy(c).setY(c.y + 0.08); g.scene.add(mesh);

@@ -4,15 +4,15 @@ const KEY = 'soncicek.ach.v1';
 
 export const ACHIEVEMENTS = [
   { id: 'arsivci', icon: '◉', name: 'Arşivci', desc: 'Tüm notları ve hologram kayıtlarını bul.' },
-  { id: 'kusursuz', icon: '◆', name: 'Kusursuz Gövde', desc: 'Bir bölümü hiç hasar almadan bitir.' },
+  { id: 'kusursuz', icon: '◆', name: 'Kusursuz Gövde', desc: 'Bir Kök Çiçeğinin bekçilerini hiç hasar almadan temizle.' },
   { id: 'rezonans', icon: '✦', name: 'Tam Rezonans', desc: 'Üç güç sinerjisinin hepsini keşfet: Fırtına Kalkanı, Yıldırım Adımı, Kasırga.' },
-  { id: 'bahcivan', icon: '✿', name: 'Bahçıvan', desc: 'Bir bölümdeki bütün çiçekleri topla.' },
+  { id: 'bahcivan', icon: '✿', name: 'Bahçıvan', desc: 'Bir mahalledeki bütün çiçekleri topla.' },
   { id: 'zincir', icon: '❀', name: 'Çiçek Zinciri', desc: '5 çiçeği art arda, zinciri koparmadan topla.' },
   { id: 'kombo', icon: '✊', name: 'Kombo Ustası', desc: '25 vuruşluk kombo yap.' },
   { id: 'kalkan', icon: '⛨', name: 'Kalkan Kırıcı', desc: 'Bir Siper\'in kalkanını yere ezme ya da aşırı yük vuruşuyla kır.' },
-  { id: 'gizli', icon: '❁', name: 'Kayıp Bahçe', desc: 'Her bölümdeki gizli çiçeği bul.' },
+  { id: 'gizli', icon: '❁', name: 'Kayıp Bahçe', desc: 'Her mahalledeki gizli çiçeği bul.' },
   { id: 'kolos', icon: '☀', name: 'Son Çiçek', desc: 'KOLOS\'u yen ve Kalp Ağacını çiçeklendir.' },
-  { id: 'paslanmaz', icon: '⚙', name: 'Paslanmaz', desc: 'Zor zorlukta bir bölümü hiç devre dışı kalmadan bitir.' },
+  { id: 'paslanmaz', icon: '⚙', name: 'Paslanmaz', desc: 'Zor zorlukta bir Kök Çiçeğini hiç devre dışı kalmadan al.' },
 ];
 const SYNS = ['storm', 'bolt', 'gale'];
 
@@ -42,13 +42,14 @@ export class Achievements {
   progress(id) {
     const g = this.g;
     if (id === 'rezonans') return `${this.data.syn.length}/3`;
-    if (id === 'arsivci') { const all = g.levels.flatMap((L) => [...(L.notes || []), ...(L.holos || [])].map((e) => e.id)); const f = new Set(g.save.notes || []); return `${all.filter((i) => f.has(i)).length}/${all.length}`; }
-    if (id === 'gizli') { const n = g.levels.filter((L) => L.secret).length; return `${(g.save.secrets || []).length}/${n}`; }
+    if (id === 'arsivci') { const all = this.lore(); const f = new Set(g.save.notes || []); return `${all.filter((i) => f.has(i)).length}/${all.length}`; }
+    if (id === 'gizli') { return `${(g.save.secrets || []).length}/5`; }
     return '';
   }
+  lore() { return [...this.g.city.notes, ...this.g.city.holos].map((e) => e.id); }
   checkArchive() {
     const g = this.g, f = new Set(g.save.notes || []);
-    const all = g.levels.flatMap((L) => [...(L.notes || []), ...(L.holos || [])].map((e) => e.id));
+    const all = this.lore();
     if (all.length && all.every((i) => f.has(i))) this.unlock('arsivci');
   }
   // end of a level
