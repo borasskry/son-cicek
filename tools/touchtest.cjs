@@ -5,7 +5,7 @@ const { chromium, devices } = require('playwright');
   const ctx = await b.newContext({ ...devices['Pixel 7'], viewport: { width: 915, height: 412 } });
   const p = await ctx.newPage();
   const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-  await p.goto((process.argv[2] || 'http://localhost:4173/') + '?level=1&skip', { waitUntil: 'load' });
+  await p.goto((process.argv[2] || 'http://localhost:4173/') + '?q=low&skip&level=' + (process.argv[4] || 1), { waitUntil: 'load' });
   await p.waitForFunction(() => window.game && window.game.state === 'play', null, { timeout: 90000 });
   const on = await p.evaluate(() => ({ cls: document.getElementById('touch').className, vis: getComputedStyle(document.getElementById('touch')).display }));
   console.log('overlay', JSON.stringify(on));

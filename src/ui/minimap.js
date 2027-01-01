@@ -88,7 +88,7 @@ export class MiniMap {
     this.wp.classList.toggle('on', show); if (!show) return;
     const v = t.clone().setY(t.y + (key === 'plaza' ? 9 : 3)).project(g.camera.cam), W = innerWidth, H = innerHeight, m = Math.min(70, W * 0.1);
     let x = v.x, y = -v.y; if (v.z > 1) { x = -x; y = -y; const s = 2 / Math.max(0.001, Math.abs(x), Math.abs(y)); x *= s; y *= s; } // behind: push to the edge
-    const X = Math.max(m, Math.min(W - Math.max(m, 190), (x * 0.5 + 0.5) * W)), Y = Math.max(H * 0.24, Math.min(H * 0.7, (y * 0.5 + 0.5) * H));
+    const X = Math.max(m, Math.min(W - Math.max(m, 190), (x * 0.5 + 0.5) * W)), Y = Math.max(H * (X < W * 0.38 ? 0.34 : 0.24), Math.min(H * 0.7, (y * 0.5 + 0.5) * H));
     this.wp.style.transform = `translate(${X.toFixed(1)}px, ${Y.toFixed(1)}px) translate(-50%, -50%)`;
     const txt = `${Math.round(l)} m`; if (txt !== this._d) { this._d = txt; this.wp.lastElementChild.textContent = txt; }
   }
