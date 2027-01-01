@@ -71,8 +71,10 @@ export class OpenWorld {
 
   // ---------------------------------------------------------------- yards
   wall(cx, cz, len, alongX, y, h = 6) {
-    const g = this.g, wide = len > 8, mh = wide ? 2.4 : h - 1; // long fences stay low and faint: they must not veil the fight
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(len, mh), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 1.2, 0.15), transparent: true, opacity: wide ? 0.1 : 0.16, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
+    // bright at the ground, gone by head height: the barrier must be readable without veiling the fight or the camera
+    const g = this.g, mh = len > 8 ? 2.4 : 4, N = 32;
+    if (!this.fade) { const d = new Uint8Array(N * 4); for (let i = 0; i < N; i++) { const v = (1 - i / (N - 1)) ** 2 * (i % 4 < 2 ? 1 : 0.55) * 255; d.set([v, v, v, 255], i * 4); } this.fade = new THREE.DataTexture(d, 1, N); this.fade.magFilter = THREE.LinearFilter; this.fade.needsUpdate = true; }
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(len, mh), new THREE.MeshBasicMaterial({ map: this.fade, color: new THREE.Color(0.35, 1.2, 0.15), transparent: true, opacity: 0.5, fog: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
     mesh.position.set(cx, y + mh / 2, cz); if (!alongX) mesh.rotation.y = Math.PI / 2; g.scene.add(mesh);
     const box = g.level.col.addCentered(cx, y, cz, alongX ? len : 0.6, h, alongX ? 0.6 : len, { cam: false, walk: false });
     return { mesh, box };
@@ -144,11 +146,11 @@ export class OpenWorld {
   // runs in every state (menu, cinematics, play): scenery culling and air
   update2(dt) {
     const g = this.g, c = g.camera.cam.position, p = g.state === 'play' || g.state === 'dead' ? g.player.pos : c;
-    this.viewDist = Math.max(70, Math.min(150, 2.5 / Math.max(0.012, g.scene.fog.density)));
+    this.viewDist = Math.max(70, Math.min(150, 1.8 / Math.max(0.012, g.scene.fog.density)));
     cullChunks(g.level, c.x, c.z, this.viewDist);
     this.atmosphere(p);
     if (this.envNext) { this.envK -= dt * 2.5; if (this.envK <= 0.25) { g.scene.environment = this.envNext; this.envNext = null; } } else this.envK = Math.min(1, this.envK + dt * 1.5);
-    g.scene.environmentIntensity = this.envBase * this.envK;
+    g.scene.environmentIntensity = (g.level.theme.envInt ?? this.envBase) * this.envK;
     for (const y of this.yards) { if (y.beam) y.beam.material.uniforms.uT.value = g.time; if (y.cage) y.cage.rotation.y += dt; }
     this.treeBeam.material.uniforms.uT.value = g.time;
     const vis = g.state !== 'menu'; for (const y of this.yards) if (y.beam) y.beam.visible = vis;
@@ -217,6 +219,6 @@ export class OpenWorld {
   }
   dispose() {
     for (const y of this.yards) { this.dropBeam(y.beam); if (y.cage) { this.g.scene.remove(y.cage); disposeTree(y.cage); } }
-    this.dropBeam(this.treeBeam); this.g.ui.chapterCard(null, false); this.g.scene.environmentIntensity = this.envBase;
+    this.dropBeam(this.treeBeam); this.fade?.dispose(); this.g.ui.chapterCard(null, false); this.g.scene.environmentIntensity = this.envBase;
   }
 }

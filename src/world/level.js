@@ -459,7 +459,7 @@ export class Level {
 
   dispose() {
     this.ctx.scene.remove(this.group);
-    this.ctx.refl.hidden.length = 0;
+    this.ctx.refl.hidden.length = 0; this.ctx.refl.far.length = 0;
     this.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && !Object.values(this.mats).includes(o.material)) o.material.dispose?.(); });
   }
 }

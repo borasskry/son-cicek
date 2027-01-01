@@ -63,7 +63,7 @@ export const CITY = {
       kok: { x: 72, z: -72 }, arena: { x: 72, z: -72, r: 17 },
       props: [
         { t: 'container', x: 32.4, z: -58, c: 0x1a4a6a }, { t: 'container', x: 32.4, y: 2.6, z: -61, c: 0x6a5a1a }, { t: 'crate', x: 34.4, z: -54, s: 1.2 }, { t: 'crate', x: 34.4, y: 1.2, z: -54.4, s: 1 },
-        { t: 'container', x: 111.6, z: -84, c: 0x2a5a3a }, { t: 'crate', x: 109.6, z: -80.4, s: 1.2 }, { t: 'crate', x: 109.6, y: 1.2, z: -80.7, s: 1 },
+        { t: 'container', x: 111.6, z: -84, c: 0x2a5a3a }, { t: 'crate', x: 109.6, z: -81.8, s: 1.2 }, { t: 'crate', x: 109.6, y: 1.2, z: -82.4, s: 1 },
         { t: 'container', x: 104, z: -52, c: 0x7a2a1a }, { t: 'vent', x: 36, z: -76, period: 2.8 }, { t: 'vent', x: 60, z: -36, period: 3.2, phase: 1 }, { t: 'vent', x: 64, z: -108, period: 3.2, phase: 2.4 }, { t: 'vent', x: 108, z: -66, period: 2.4 }, { t: 'vent', x: 88, z: -33, period: 2.6, phase: 1.2 },
       ],
       flowers: [

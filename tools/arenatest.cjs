@@ -54,7 +54,7 @@ const { chromium } = require('playwright');
   ok('best stored', r.stored && r.stored.normal && r.stored.normal.score > 0 && r.stored.normal.wave === 5, r.stored);
   ok('story checkpoint save untouched', r.save.run, r.save);
   ok('retry restarts the arena', r.retry.state === 'play' && r.retry.wave === 0 && r.retry.active && r.retry.id === 'arena' && r.retry.hp === r.retry.max, r.retry);
-  ok('menu shows best, mode off', !r.menu.active && r.menu.id === 1 && /en iyi/.test(r.menu.label), r.menu);
+  ok('menu shows best, mode off', !r.menu.active && r.menu.id === 'sehir' && /en iyi/.test(r.menu.label), r.menu);
   ok('Final level intact afterwards', r.final.id === 5 && r.final.boss && r.final.flowers > 0, r.final);
   ok('no console errors', errs.length === 0, errs);
   await p.screenshot({ path: '/tmp/claude-0/s/569045002552/arena-menu.png' });

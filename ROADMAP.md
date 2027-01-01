@@ -101,3 +101,8 @@ Durum: `[ ]` yapılacak · `[~]` sürüyor · `[x]` bitti
 - [x] Ses: stereo/rüzgârlı yağmur, zemine göre adım, vuruş/çiçek cilası, bölüm melodisi, 3 fazlı boss müziği, `audiotest`
 - [x] README: kontroller, çalıştırma, testler, canlı site durumu, özellikler
 - [ ] Sonraki fikirler: gerçek cihazda FPS ölçümü (telefon), dinamik çözünürlüğü Ayarlar'da kapatma seçeneği, adım sesinde su birikintisi tespiti (zemin dokusundan), Arena dalga doğuşuna ses/efekt
+
+## Açık şehir
+- [x] Tek bağlı, serbest gezilen harita: 4 mahalle + Kalp Ağacı meydanı
+- [x] Serbest görev sırası, mini harita, tam harita, hedef seçimi, mahalle bazlı kayıt
+- [ ] Gerçek telefonda performans ölçümü

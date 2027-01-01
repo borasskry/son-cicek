@@ -12,7 +12,7 @@ const { chromium } = require('playwright');
     const g = game, o = {};
     localStorage.removeItem('soncicek.times.v1'); g.speed.data = { best: {}, total: {} };
     g.setSetting('timer', true);
-    g.newGame(); g.cutscene?.skip?.(); if (g.state !== 'play') g.beginPlay();
+    g.startLevel(0); g.cutscene?.skip?.(); if (g.state !== 'play') g.beginPlay();
     for (let i = 0; i < 30; i++) g.step(1 / 30); // ~1 s of play
     const el = document.querySelector('.sr-timer');
     o.timerShown = !!el && el.classList.contains('on') && getComputedStyle(el).display !== 'none';

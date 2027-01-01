@@ -271,6 +271,11 @@ body.touch-left #touch .look-hint { right: auto; left: 22px; }
 .minimap, .waypoint { display: none; }
 body.world .minimap { display: block; position: absolute; right: 28px; top: 132px; width: 148px; height: 148px; border-radius: 50%; border: 1px solid rgba(160,220,255,0.45); box-shadow: 0 0 0 4px rgba(6,10,18,0.45); overflow: hidden; }
 .minimap canvas { width: 100%; height: 100%; display: block; }
+/* district names are signposts, not chapter titles: small, top centre, gone quickly */
+body.world #chapterCard { left: 50%; top: 9%; transform: translateX(-50%); text-align: center; transition-duration: .4s; }
+body.world .cc-title { font-size: clamp(18px, 2.4vw, 30px); } body.world .cc-place { font-size: 11px; letter-spacing: 0.22em; }
+body.paused.world .minimap, body.paused.world .waypoint, body.paused #chapterCard { display: none; }
+body.world .toast { top: 24%; }
 .waypoint { position: absolute; left: 0; top: 0; flex-direction: column; align-items: center; gap: 1px; color: var(--gold); text-shadow: 0 0 8px rgba(255,210,122,0.8), 0 1px 3px #000; will-change: transform; }
 body.world .waypoint.on { display: flex; }
 .waypoint i { font-style: normal; font-size: 20px; line-height: 1; } .waypoint b { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
@@ -288,4 +293,4 @@ body.world .fullmap { display: flex; }
 .fm-next { background: none; border: 1px solid var(--line); padding: 7px 14px; font-size: 13px; letter-spacing: 0.06em; }
 .fm-next.focus, .fm-next:hover { border-color: var(--cyan); color: #fff; }
 @media (max-width: 640px) and (orientation: portrait) { .pause-row { flex-direction: column; gap: 10px; } .fullmap canvas { width: min(40vh, 80vw); height: min(40vh, 80vw); } }
-@media (max-height: 520px) { #pause h2 { font-size: 16px; margin: 0; } #pause { gap: 4px; padding: 1vh 3vw; } .fullmap canvas { width: 62vh; height: 62vh; } .fm-next { padding: 4px 12px; font-size: 12px; } .pause-row .menu-nav { margin-top: 0; } }
+@media (max-height: 520px) { #pause h2 { font-size: 16px; margin: 0; } #pause { gap: 4px; padding: 1vh 3vw; max-height: none; } .fullmap canvas { width: 62vh; height: 62vh; } .fm-next { padding: 4px 12px; font-size: 12px; } .pause-row .menu-nav { margin-top: 0; } }

@@ -51,16 +51,17 @@ Sonra ayrı bir terminalde (Playwright + headless Chromium):
 
 | Komut | Ne doğrular |
 |---|---|
-| `node tools/playthrough.cjs http://localhost:4173/ 1,2,3,4,5 normal` | Oynanış botu 5 bölümü (KOLOS dahil) baştan sona oynar |
+| `node tools/worldplay.cjs http://localhost:4173/ roofs,market,factory,canal` | Oynanış botu açık şehri verilen mahalle sırasıyla, hiç ışınlanmadan jeneriğe kadar oynar |
+| `node tools/worldtest.cjs` · `worldsave` | Haritada her şeye yürünebilir mi, harita dışına çıkılabiliyor mu; kayıt, devam, ölüm, meydan savaşı |
+| `node tools/playthrough.cjs http://localhost:4173/ 1,2,3,4,5 normal` | Eski düz test sokakları (`?level=1..5`) |
 | `node tools/arenatest.cjs` · `speedtest` · `parkourtest` · `secrettest` | Arena, hız koşusu, parkur, gizli alanlar |
-| `node tools/flowtest.cjs` | Bölümler arası kesintisiz geçiş, puanın taşınması, finalden jeneriğe |
 | `node tools/difftest.cjs` · `achtest` · `combotest` · `aitest` · `savetest` | Zorluk, başarımlar, çiçek güçleri/kombo, düşman YZ, kontrol noktası kaydı |
 | `node tools/touchtest.cjs` · `padnavtest` | Dokunmatik kontroller, gamepad ile menü/ayarlar |
 | `node tools/audiotest.cjs` | Tüm ses efektleri, müzik modları, boss fazları, kırpılma yok |
 | `node tools/glbtest.cjs` | GLB karakter altyapısı: varsayılan prosedürel, meshopt + Draco test modeli, animasyon durumları, eksik dosyada geri dönüş, düşman/boss GLB |
 | `node tools/glbperf.cjs` | Telefon emülasyonunda (Pixel 7, Orta, CPU 4×) prosedürel ve GLB karakter maliyeti |
 
-Geliştirici URL parametreleri: `?level=3` (doğrudan bölüm), `&skip` (giriş sahnesini atla), `&q=low|medium|high|ultra` (grafik kalitesini sabitle).
+Geliştirici URL parametreleri: `?level=6` (açık şehir), `?level=1..5` (eski düz test sokakları), `&skip` (giriş sahnesini atla), `&q=low|medium|high|ultra` (grafik kalitesini sabitle).
 GLB karakter denemesi: `?pas7=robot-expressive` (CC0 test modeli; `cakal`, `hantal`, `gozcu`, `siper`, `kolos` da olur), `?pas7=models/x.glb` (public/ altındaki dosya), `?glb=0` (her şey prosedürel). Meshy model planı ve kredi kuralları: [ASSETS.md](ASSETS.md).
 
 ## Kontroller

@@ -122,3 +122,7 @@
 - Sahne ışığı tek yerden kurulur: `src/gfx/lighting.js` `setupLook()`. Gerçek gölge haritası kamerayı izler (40 m, Orta 1024 / Yüksek+ 2048, Düşük'te kapalı), kare başına bir kez çizilir. Binalar gölge düşürmez (`material.userData.noCast`): 30 m'lik cephe bütün sokağı gölgede bırakıyordu.
 - Dükkân vitrinleri ve kepenkler doku atlası (tek malzeme, tek çizim çağrısı); çeşit, konumdan seçilir, B.rng'ye dokunmaz → yerleşim aynı kalır.
 - Ayarlar'a Parlaklık (0.7–1.6): gama olarak uygulanır, siyah ve beyaz yerinde kalır. Orta kalite piksel oranı 1.0 → 1.25; yavaş cihazda dinamik çözünürlük düşürür.
+
+- Açık şehir (Bora: "düz koridor olmasın, oyuncu kendi gitmek istediği yere gitsin"): beş sokağı kapıyla bağlamak yerine 3×3 yapı adalı yeni bir harita kuruldu; sokak ızgarası her kavşakta seçim verir, meydan her yerden görünür bir yön noktasıdır. Mahalle havası (sis, ışık, yağmur) konuma göre karışır, yükleme ekranı yok.
+- Avlu savaşı oyuncu içeri girince kapanır, robotlar bitince açılır; bu tek kilitli andır. Kalp Ağacı'na dört çiçek olmadan gidilebilir ama KOLOS uyanmaz. Meydanda yenilince meydandaki fenerden devam edilir.
+- Hedef zorunlu değil, öneri: işaret en yakın çiçeği gösterir, oyuncu duraklatma haritasından değiştirebilir.

@@ -44,6 +44,10 @@ const lsGet = (k) => { try { const v = JSON.parse(localStorage.getItem(k) || 'nu
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* keep in memory */ } };
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 
+// hide a far-off object together with its matrix updates (a robot is ~60 nodes)
+const _still = () => {};
+const doze = (root, on) => { root.visible = on; if (on) delete root.updateMatrixWorld; else root.updateMatrixWorld = _still; return on; };
+
 export class Game {
   constructor() {
     this.params = new URLSearchParams(location.search);
@@ -495,7 +499,7 @@ export class Game {
   // hide detail that the fog already swallows (draw calls are counted twice: main + reflection pass)
   distanceCull() {
     const c = this.camera.cam.position;
-    for (const e of this.enemies) { const dx = e.pos.x - c.x, dz = e.pos.z - c.z, v = dx * dx + dz * dz < 3000; e.root.visible = v; e.shadow.visible = v; }
+    for (const e of this.enemies) { const dx = e.pos.x - c.x, dz = e.pos.z - c.z, v = dx * dx + dz * dz < 3000; doze(e.root, v); e.shadow.visible = v; if (v && this.world && dx * dx + dz * dz > 700) this.renderer.reflection.far.push(e.root); }
     for (const f of this.flowers) if (f.alive) { const dx = f.pos.x - c.x, dz = f.pos.z - c.z; f.flower.visible = dx * dx + dz * dz < 2000; }
   }
   // game-time timers (frame-rate independent of wall clock; cleared on level load)
@@ -642,7 +646,7 @@ export class Game {
     else this.renderer.setFocus(d, 16, 1.1);
   }
   updateAmbient(dt) {
-    const W = this.world, near = (o) => !W || (o.root.visible = W.awake(o.pos)); // the far side of the city sleeps
+    const W = this.world, near = (o) => !W || doze(o.root, W.awake(o.pos)); // the far side of the city sleeps
     for (const f of this.flowers) if (!f.alive || near(f)) f.update(dt);
     for (const i of this.interactables) if (near(i) || i.playing) i.update(dt);
     for (const c of this.checkpoints) if (near(c)) c.update(dt);

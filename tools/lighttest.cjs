@@ -1,6 +1,6 @@
 // Brightness check in the real play camera at phone size: for several spots per level it measures the
 // rendered frame's sRGB luminance (mean, share of near-black pixels) and optionally saves screenshots.
-// Usage: node tools/lighttest.cjs [levels=1,2,3,4,5] [quality=medium] [screenshot dir] [url]
+// Usage: node tools/lighttest.cjs [levels=1,2,3,4,5, 6 = the open city] [quality=medium] [screenshot dir] [url]
 const { chromium } = require('playwright');
 const [levels = '1,2,3,4,5', q = 'medium', dir = '', url = 'http://localhost:4173/'] = process.argv.slice(2);
 const MIN_MEAN = 62, MAX_DARK = 0.22; // out of 255; share of pixels under 20/255
@@ -13,9 +13,10 @@ const MIN_MEAN = 62, MAX_DARK = 0.22; // out of 255; share of pixels under 20/25
     await p.goto(`${url}?level=${L}&skip&q=${q}`, { waitUntil: 'load' });
     await p.waitForFunction(() => window.game && game.state === 'play', null, { timeout: 120000 });
     const len = await p.evaluate(() => { for (const e of game.enemies) e.dispose(); game.enemies = []; game.player.takeDamage = () => {}; document.querySelectorAll('#touch,#hud').forEach((e) => { e.style.visibility = 'hidden'; }); return game.def.length || 100; });
-    for (const f of [0.02, 0.3, 0.55, 0.8]) {
+    for (const f of L === '6' ? ['market', 'canal', 'factory', 'roofs', 'plaza'] : [0.02, 0.3, 0.55, 0.8]) {
       await p.evaluate(({ f, len }) => {
         const g = game, pl = g.player, z = -len * f;
+        if (g.world) { const c = g.checkpoints.find((q) => q.def.district === f), q = c.root.position, yaw = Math.atan2(-q.x, -q.z); pl.setPosition(pl.pos.clone().set(q.x - 1.5, q.y + 0.05, q.z)); pl.yaw = yaw; g.camera.yaw = yaw + Math.PI; g.camera.snap(pl.pos, yaw + Math.PI); g.boss = null; return; }
         // nearest checkpoint/flower gives a walkable spot on every layout
         const spots = [...(g.def.checkpoints || []), ...(g.def.flowers || [])].map((s) => ({ x: s.x, z: s.z, y: s.y || 0 }));
         const s = f < 0.05 ? (g.def.start || { x: 0, y: 0, z: 2 }) : spots.sort((a, b) => Math.abs(a.z - z) - Math.abs(b.z - z))[0];

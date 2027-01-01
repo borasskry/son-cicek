@@ -324,7 +324,7 @@ function plaza(level, B) {
   for (const d of QUAD) billboard(level, B, d.sx * 25.5, 4.2, d.sz * 25.5, Math.atan2(-d.sx, -d.sz), d.short, d.color, 5);
   for (const [x, z] of [[-27, 9], [-27, -9], [27, 9], [27, -9], [9, 27], [-9, 27], [9, -27], [-9, -27]]) {
     P.addBox(B, M.concrete, x, 0, z, 2.6, 0.7, 2.6, 0, { collide: true, uv: [2, 2] });
-    for (let k = 0; k < 3; k++) B.batch.add(G.sph, M.plastic, mat4(x + rng.range(-0.7, 0.7), 1, z + rng.range(-0.7, 0.7), rng.range(0, 6), 1.1, 0.9, 1.1), { color: 0x1a2c18 });
+    for (let k = 0; k < 6; k++) { const s = rng.range(0.5, 1.0); B.batch.add(G.sph, M.concrete, mat4(x + rng.range(-0.9, 0.9), 0.7 + s * 0.3, z + rng.range(-0.9, 0.9), rng.range(0, 6), s, s * 0.8, s), { color: 0x4a6a3a }); }
   }
   const C = new THREE.Vector3(0, 0, 0), tree = new HeartTree(C);
   level.group.add(tree.root); level.tree = tree;
@@ -435,9 +435,10 @@ export function buildCity(level, B0) {
 
 // show only what the fog lets through
 export function cullChunks(level, x, z, dist) {
+  const far = level.ctx.refl.far; far.length = 0;
   for (const c of level.chunks) {
     const dx = Math.max(0, Math.abs(x - c.x) - c.rx), dz = Math.max(0, Math.abs(z - c.z) - c.rz);
-    c.group.visible = dx * dx + dz * dz < dist * dist;
+    const d2 = dx * dx + dz * dz; c.group.visible = d2 < dist * dist; if (d2 > 55 * 55) far.push(c.group);
   }
   level.chunkDist = Math.hypot(x, z);
 }

@@ -33,7 +33,7 @@ export class SpeedRun {
     if (m === 'keep') this.carried = Math.max(0, this.carried - this._added);
     this._added = 0;
     if (m === 'next' || m === 'keep') return;
-    this.carried = 0; this.fromStart = idx === 0;
+    this.carried = 0; this.fromStart = idx === 0 || idx === this.g.cityIdx;
   }
   snap() { return { c: Math.round(this.carried * 100) / 100, s: this.fromStart }; }
 

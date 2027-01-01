@@ -30,7 +30,7 @@ export class UI {
   only(name) { for (const k of ['menu', 'archive', 'achievements', 'settings', 'controls', 'credits', 'pause', 'note', 'levelEnd', 'dead']) this.show(k, k === name); }
   open(name) { this.stack.push(this.current); this.current = name; this.only(name); this.focusFirst(name); }
   back() { const prev = this.stack.pop(); this.current = prev; if (prev) { this.only(prev); this.focusFirst(prev); } else this.only(null); }
-  setRoot(name) { this.stack = []; this.current = name; this.only(name); this.focusFirst(name); }
+  setRoot(name) { document.body.classList.toggle('paused', name === 'pause'); this.stack = []; this.current = name; this.only(name); this.focusFirst(name); }
   focusFirst(name) { const el = this.el[name]; if (!el) return; this._focusIdx = 0; this.updateFocus(); }
   // settings controls ([data-set]) are focus stops too, so a gamepad can reach them
   buttons() { const el = this.el[this.current]; return el ? [...el.querySelectorAll('button:not(.hidden):not([disabled]), [data-set]')] : []; }
