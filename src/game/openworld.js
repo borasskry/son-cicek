@@ -87,7 +87,7 @@ export class OpenWorld {
     g.glow.burst(e.chestPos(), new THREE.Color(0.4, 1.4, 0.25), 24, 3, 0.7, 0.1, -1);
   }
   lock(y) {
-    for (const e of y.enemies) if (!e.dead && !this.inside(y, e.pos, 0)) this.recall(e);
+    for (const e of y.enemies) if (!e.dead && !this.inside(y, e.pos, 0.8)) this.recall(e); // standing in the gateway counts as outside
     const g = this.g; y.locked = true; y.hits = g.damageTaken; g.arena = y;
     g.arenaWalls = y.roof ? this.ring(y.x, y.z, y.rx, y.rz, y.rx * 2, y.rz * 2, y.y) : this.ring(y.x, y.z, y.rx + 0.6, y.rz + 0.6, 6, 6, 0);
     g.ui.toast('VİRÜS BARİYERİ! Bölgeyi temizle'); g.audio.play('gate');
