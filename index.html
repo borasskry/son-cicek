@@ -76,6 +76,7 @@
           <label>Dokunmatik düzen
             <select data-set="touchLayout"><option value="right">Düğmeler sağda</option><option value="left">Düğmeler solda (solak)</option></select>
           </label>
+          <label>Düğme boyutu <input type="range" min="0.8" max="1.4" step="0.05" data-set="touchSize" /></label>
         </div>
         <button data-act="back">Geri</button>
       </div>
@@ -195,7 +196,7 @@
     </div>
 
     <div id="touch">
-      <div class="stick"><div class="knob"></div></div>
+      <div class="stick"><b class="run-tip">KOŞ</b><div class="knob"></div></div>
       <div class="look-hint">kamerayı çevirmek için sürükle</div>
       <div class="tbtns">
         <button data-action="jump" class="tb big" aria-label="Zıpla">⤒<i>ZIPLA</i></button>
