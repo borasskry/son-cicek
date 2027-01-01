@@ -1,7 +1,8 @@
 // Procedural props: lamps, signs, cables, dumpsters, cars, crates...
 import * as THREE from 'three';
 import { mat4 } from './batch.js';
-import { neonSignTexture } from '../gfx/textures.js';
+import { neonSignTexture, SHUTTER_TILES } from '../gfx/textures.js';
+import { SHOP_ROWS } from '../gfx/shoptex.js';
 
 const G = {
   box: new THREE.BoxGeometry(1, 1, 1),
@@ -13,6 +14,29 @@ const G = {
 };
 G.cone.translate(0, -0.5, 0); // apex at origin, pointing down
 
+// shop atlas rows as ready-made unit planes (see gfx/shoptex.js)
+const SHOP = Array.from({ length: SHOP_ROWS }, (_, r) => {
+  const g = new THREE.PlaneGeometry(1, 1), uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - (r + 1 - uv.getY(i)) / SHOP_ROWS);
+  return g;
+});
+const SHUT = Array.from({ length: SHUTTER_TILES }, (_, k) => {
+  const g = new THREE.PlaneGeometry(1, 1), uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (k % 2 + uv.getX(i)) / 2, 1 - ((k >> 1) + 1 - uv.getY(i)) / 2);
+  return g;
+});
+// car: bevelled side profile (length along z), same footprint as its collision box
+function profileGeo(pts, width, bevel) {
+  const s = new THREE.Shape(); pts.forEach(([a, b], i) => (i ? s.lineTo(a, b) : s.moveTo(a, b))); s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: width - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, steps: 1 });
+  g.translate(0, 0, -(width - bevel * 2) / 2); g.rotateY(-Math.PI / 2); g.clearGroups(); return g;
+}
+G.carBody = profileGeo([[-2.05, 0.42], [-2.08, 0.82], [-1.95, 0.98], [-1.2, 1.04], [1.0, 1.04], [2.0, 0.9], [2.1, 0.7], [2.06, 0.42]], 1.86, 0.07);
+G.carCabin = profileGeo([[-1.5, 1.0], [-1.05, 1.54], [0.35, 1.58], [1.05, 1.0]], 1.62, 0.06);
+G.carRoof = profileGeo([[-1.02, 1.55], [-0.9, 1.64], [0.2, 1.66], [0.36, 1.57]], 1.56, 0.05);
+G.tyre = new THREE.CylinderGeometry(0.5, 0.5, 1, 18);
+
+const WHITE = new THREE.Color(1, 1, 1);
 export function addBox(B, mat, x, y, z, sx, sy, sz, ry = 0, { uv = [2, 2], collide = false, color = null, walk = true, solid = true } = {}) {
   B.batch.add(G.box, mat, mat4(x, y + sy / 2, z, ry, sx, sy, sz), { uv, color });
   if (collide) {
@@ -80,17 +104,21 @@ export function shopfront(B, x, z, side, w, lit, color) {
   const fx = x - side * 0.06;
   const geoRot = side > 0 ? -Math.PI / 2 : Math.PI / 2;
   if (lit) {
-    B.batch.add(G.plane, m.shopGlow, mat4(fx, 1.75, z, geoRot, w, 3.3, 1), { color });
+    // variant from the position, not B.rng: keeps the seeded layouts unchanged; tint softened towards white
+    const tint = new THREE.Color(color).lerp(WHITE, 0.45);
+    B.batch.add(SHOP[Math.abs(Math.round(z * 7)) % 3], m.shopGlow, mat4(fx, 1.75, z, geoRot, w, 3.3, 1), { color: tint });
     // frame
     B.batch.add(G.box, m.darkMetal, mat4(fx, 3.45, z, 0, 0.15, 0.15, w + 0.2));
-    B.batch.add(G.box, m.darkMetal, mat4(fx, 1.75, z, 0, 0.12, 3.4, 0.12));
+    for (const e of [-1, 1]) B.batch.add(G.box, m.darkMetal, mat4(fx, 1.75, z + e * w / 2, 0, 0.16, 3.4, 0.14));
     B.pool.add(new THREE.Vector3(x - side * 1.5, 1.8, z), color, 8, 7);
   } else {
-    B.batch.add(G.plane, m.shutter, mat4(fx, 1.75, z, geoRot, w, 3.3, 1), { uv: null });
+    B.batch.add(SHUT[[0, 3, 1, 0, 3, 2, 3][Math.abs(Math.round(z * 7)) % 7]], m.shutter, mat4(fx, 1.75, z, geoRot, w, 3.3, 1), { uv: null });
+    for (const e of [-1, 1]) B.batch.add(G.box, m.darkMetal, mat4(fx, 1.75, z + e * w / 2, 0, 0.16, 3.4, 0.14));
+    B.batch.add(G.box, m.darkMetal, mat4(fx - side * 0.08, 3.5, z, 0, 0.34, 0.34, w + 0.2)); // roller box
   }
   // awning
   if (B.rng.chance(0.5)) {
-    const ac = B.rng.pick([0x5a1a22, 0x1a3a5a, 0x2a4a2a, 0x4a3a1a]);
+    const ac = B.rng.pick([0xa83440, 0x35689c, 0x4a8a50, 0xb08a3c]);
     B.batch.add(G.box, m.fabric, mat4(x - side * 0.9, 3.75, z, 0, 1.8, 0.06, w, 0, side * 0.35), { color: ac });
   }
 }
@@ -105,12 +133,12 @@ export function cable(B, a, b, sag, thick = 0.025) {
 }
 
 export function dumpster(B, x, z, ry) {
-  const c = B.rng.pick([0x1d4a2a, 0x2a3a5a, 0x5a2a1a]);
+  const c = B.rng.pick([0x4a9a62, 0x5a7ab8, 0xb8603c]);
   addBox(B, B.mats.paintMetal, x, 0, z, 2.0, 1.3, 1.1, ry, { collide: true, color: c, uv: [1.5, 1.5] });
   addBox(B, B.mats.paintMetal, x, 1.3, z, 2.05, 0.1, 1.15, ry, { color: c });
 }
 export function crate(B, x, y, z, s = 1, ry = 0) { addBox(B, B.mats.crate, x, y, z, s, s, s, ry, { collide: true, uv: [s, s] }); }
-export function barrel(B, x, z, color = 0x6a2a14) {
+export function barrel(B, x, z, color = 0xc05a34) {
   B.batch.add(G.cyl, B.mats.paintMetal, mat4(x, 0.5, z, 0, 0.62, 1.0, 0.62), { color });
   B.col.addCentered(x, 0, z, 0.6, 1.0, 0.6);
 }
@@ -128,29 +156,30 @@ export function barrier(B, x, z, ry = 0) {
   addBox(B, B.mats.concrete, x, 0, z, 2.2, 0.25, 0.8, ry, {});
 }
 export function car(B, x, z, ry = 0) {
-  const c = B.rng.pick([0x3a1418, 0x1a2a3a, 0x2a2a2a, 0x4a4a40, 0x14303a]);
+  const c = B.rng.pick([0xb04048, 0x4a78a8, 0x8a8c92, 0xd0c8a8, 0x3c8a94]);
   const q = new THREE.Matrix4().makeRotationY(ry);
   const P = (lx, ly, lz) => new THREE.Vector3(lx, ly, lz).applyMatrix4(q).add(new THREE.Vector3(x, 0, z));
-  const body = P(0, 0, 0);
-  B.batch.add(G.box, B.mats.carPaint, mat4(body.x, 0.75, body.z, ry, 1.9, 0.75, 4.3), { color: c });
-  const cab = P(0, 0, 0.3);
-  B.batch.add(G.box, B.mats.carPaint, mat4(cab.x, 1.4, cab.z, ry, 1.7, 0.6, 2.2), { color: c });
-  B.batch.add(G.box, B.mats.glass, mat4(cab.x, 1.42, cab.z, ry, 1.72, 0.45, 2.0));
-  for (const [lx, lz] of [[-0.9, 1.4], [0.9, 1.4], [-0.9, -1.4], [0.9, -1.4]]) {
+  const at = mat4(x, 0, z, ry), part = (lx, y, lz, sx, sy, sz, mat, color) => { const p = P(lx, 0, lz); B.batch.add(G.box, mat, mat4(p.x, y, p.z, ry, sx, sy, sz), { color }); };
+  B.batch.add(G.carBody, B.mats.carPaint, at, { color: c });
+  B.batch.add(G.carCabin, B.mats.glass, at);
+  B.batch.add(G.carRoof, B.mats.carPaint, at, { color: c });
+  for (const s of [-1, 1]) part(s * 0.8, 1.3, 0.35 - 0.6, 0.05, 0.6, 0.09, B.mats.carPaint, c); // door pillars
+  for (const [lx, lz] of [[-0.86, 1.3], [0.86, 1.3], [-0.86, -1.3], [0.86, -1.3]]) {
     const w = P(lx, 0, lz);
-    B.batch.add(G.cyl, B.mats.rubber, mat4(w.x, 0.38, w.z, ry, 0.72, 0.3, 0.72, 0, Math.PI / 2));
+    B.batch.add(G.tyre, B.mats.rubber, mat4(w.x, 0.36, w.z, ry, 0.72, 0.26, 0.72, 0, Math.PI / 2));
+    const o = P(lx + Math.sign(lx) * 0.08, 0, lz);
+    B.batch.add(G.tyre, B.mats.darkMetal, mat4(o.x, 0.36, o.z, ry, 0.42, 0.14, 0.42, 0, Math.PI / 2)); // hub
   }
-  // dead tail lights
-  const tl = P(0, 0, -2.16);
-  B.batch.add(G.box, B.mats.tail, mat4(tl.x, 0.95, tl.z, ry, 1.6, 0.12, 0.05));
+  for (const e of [-1, 1]) { part(0, 0.5, e * 2.12, 1.8, 0.16, 0.14, B.mats.darkMetal); } // bumpers
+  for (const s of [-1, 1]) { part(s * 0.68, 0.8, -2.15, 0.34, 0.12, 0.05, B.mats.tail); part(s * 0.68, 0.76, 2.15, 0.32, 0.14, 0.05, B.mats.paintMetal, 0xf4f0e0); part(s * 0.99, 1.08, 0.75, 0.16, 0.12, 0.08, B.mats.carPaint, c); }
   const r = Math.abs(Math.sin(ry)) > 0.7;
   B.col.addCentered(x, 0, z, r ? 4.3 : 1.9, 1.15, r ? 1.9 : 4.3);
   B.col.addCentered(x, 0, z, r ? 2.2 : 1.7, 1.7, r ? 1.7 : 2.2);
 }
 export function vending(B, x, z, side, color) {
   const ry = side > 0 ? -Math.PI / 2 : Math.PI / 2;
-  addBox(B, B.mats.paintMetal, x, 0, z, 0.9, 1.9, 1.1, 0, { collide: true, color: 0x22262c });
-  B.batch.add(G.plane, B.mats.shopGlow, mat4(x - side * 0.46, 1.15, z, ry, 0.8, 1.2, 1), { color });
+  addBox(B, B.mats.paintMetal, x, 0, z, 0.9, 1.9, 1.1, 0, { collide: true, color: 0x7a3038 });
+  B.batch.add(SHOP[3], B.mats.shopGlow, mat4(x - side * 0.46, 1.1, z, ry, 0.98, 1.5, 1), { color: new THREE.Color(color).lerp(WHITE, 0.6) });
   B.pool.add(new THREE.Vector3(x - side * 1.0, 1.2, z), color, 5, 5);
 }
 export function acUnit(B, x, y, z, side) {

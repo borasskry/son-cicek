@@ -117,3 +117,8 @@
 - Sıkıştırma betiği gltf-transform'u `npx` ile çalıştırır (proje bağımlılığı değil): CI'daki `npm ci` sharp gibi yerel paketler indirmesin.
 - Meshy planı kredi koruma odaklı (ASSETS.md): önce dokusuz taslak + onay, tek seferde tek model, her harcama PROGRESS.md'ye; tekrar eden modüler parçalar CC0 paketlerden; çiçek renk türleri tek modelin kodda renklendirilmesi.
 - Bölüm sonu istatistik ekranı kaldırıldı (Bora'nın isteği): son Kök Çiçeğinden sonra kısa kararma ile sıradaki mahalle kendiliğinden yüklenir, finalden sonra jenerik gelir. Skor/rekor/başarım kaydı arka planda sürer (`finishLevel`), HUD puanı sıfırlanmaz (`scoreCarry`); bölüm rekorları bölüm başına kalır. Arena'nın sonuç ekranı duruyor: orada oyun gerçekten bitiyor.
+
+- Karanlık düzeltildi (Bora: "hiçbir şey gözükmüyor"). Kök neden ölçüldü: three r155+ ışık birimlerinde hemi/ay değerleri 20–50 kat düşük, asfalt ve duvar dokuları neredeyse siyahtı; ekranın %24–79'u 20/255'in altındaydı. Genel pozlama yerine ışık (hemiInt 2.9–3.0, moonInt 3.2+) ve doku renkleri düzeltildi: neonlar patlamıyor. Mahalle ayarlarının hepsi THEMES'te; `tools/lighttest.cjs` oyun kamerasında parlaklığı ölçer.
+- Sahne ışığı tek yerden kurulur: `src/gfx/lighting.js` `setupLook()`. Gerçek gölge haritası kamerayı izler (40 m, Orta 1024 / Yüksek+ 2048, Düşük'te kapalı), kare başına bir kez çizilir. Binalar gölge düşürmez (`material.userData.noCast`): 30 m'lik cephe bütün sokağı gölgede bırakıyordu.
+- Dükkân vitrinleri ve kepenkler doku atlası (tek malzeme, tek çizim çağrısı); çeşit, konumdan seçilir, B.rng'ye dokunmaz → yerleşim aynı kalır.
+- Ayarlar'a Parlaklık (0.7–1.6): gama olarak uygulanır, siyah ve beyaz yerinde kalır. Orta kalite piksel oranı 1.0 → 1.25; yavaş cihazda dinamik çözünürlük düşürür.

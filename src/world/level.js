@@ -5,27 +5,13 @@ import { CollisionWorld } from './collision.js';
 import { Batcher, mat4, worldUV } from './batch.js';
 import { THEMES } from './themes.js';
 import { makeWet } from '../gfx/reflection.js';
-import { asphaltTextures, pavementTextures, facadeTextures, rustTextures, shutterTexture, fogNoiseTexture, crackDecalTexture, makeCanvas, toTexture } from '../gfx/textures.js';
+import { asphaltTextures, pavementTextures, facadeTextures, rustTextures, shutterTexture, plankTexture, fogNoiseTexture, crackDecalTexture, makeCanvas, toTexture } from '../gfx/textures.js';
+import { shopAtlasTexture } from '../gfx/shoptex.js';
 import * as P from './props.js';
-import { makeNeonEnv } from '../gfx/envmap.js';
+import { setupLook } from '../gfx/lighting.js';
 import { buildRoofs, buildPlaza } from './builders.js';
 
 let MATS = null;
-function shopGlowTex() {
-  const c = makeCanvas(64, 128), x = c.getContext('2d');
-  const g = x.createLinearGradient(0, 0, 0, 128);
-  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.5, 'rgba(150,150,150,0.8)'); g.addColorStop(1, 'rgba(40,40,40,0.7)');
-  x.fillStyle = g; x.fillRect(0, 0, 64, 128);
-  // shelves, counter and an abandoned interior
-  x.fillStyle = 'rgba(0,0,0,0.6)';
-  for (let r = 0; r < 4; r++) x.fillRect(2, 30 + r * 16, 26, 3);
-  for (let i = 0; i < 18; i++) x.fillRect(3 + (i * 7) % 24, 22 + Math.floor(i / 4) * 16, 4, 7);
-  x.fillRect(34, 80, 28, 48); x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(0, 0, 64, 10);
-  // glass reflections / grime
-  x.fillStyle = 'rgba(255,255,255,0.12)'; x.beginPath(); x.moveTo(40, 0); x.lineTo(56, 0); x.lineTo(20, 128); x.lineTo(4, 128); x.fill();
-  return toTexture(c, { repeat: false });
-}
-
 function corrugatedTex() {
   const c = makeCanvas(64, 256), x = c.getContext('2d');
   for (let i = 0; i < 64; i++) { const v = 150 + Math.sin(i / 64 * Math.PI * 8) * 70; x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(i, 0, 1, 256); }
@@ -38,38 +24,38 @@ export function makeMaterials(refl, q) {
   const asp = asphaltTextures(q.texSize);
   const pave = pavementTextures(512, 11);
   const rust = rustTextures(512, 3, { rust: 0.45 });
-  const rustDark = rustTextures(256, 8, { rust: 0.35, base: [0.18, 0.19, 0.21], rustCol: [0.3, 0.14, 0.06] });
+  const rustDark = rustTextures(256, 8, { rust: 0.35, base: [0.36, 0.38, 0.42], rustCol: [0.42, 0.22, 0.12] });
   const std = (o) => new THREE.MeshStandardMaterial(o);
   const ground = makeWet(std({ map: asp.map, roughnessMap: asp.roughnessMap, normalMap: asp.normalMap, normalScale: new THREE.Vector2(1.1, 1.1) }), refl, { strength: 1.15 });
   const sidewalk = makeWet(std({ map: pave.map, roughnessMap: pave.roughnessMap, normalMap: pave.normalMap, color: 0xb0b4bc }), refl, { strength: 0.8, puddle: 0.7 });
   const facades = [0, 1, 2, 3].map((v) => {
     const f = facadeTextures(v, 1);
-    return std({ map: f.map, emissiveMap: f.emissiveMap, emissive: 0xffffff, emissiveIntensity: 1.15, roughnessMap: f.roughnessMap, metalness: 0.15 });
+    return std({ map: f.map, emissiveMap: f.emissiveMap, emissive: 0xffffff, emissiveIntensity: 1.15, roughnessMap: f.roughnessMap, normalMap: f.normalMap, metalness: 0.05 });
   });
   const farFacades = [0, 2].map((v) => {
     const f = facadeTextures(v, 7);
-    return std({ map: f.map, emissiveMap: f.emissiveMap, emissive: 0xffffff, emissiveIntensity: 1.1, color: 0x606878, roughness: 0.9 });
+    return std({ map: f.map, emissiveMap: f.emissiveMap, emissive: 0xffffff, emissiveIntensity: 1.1, color: 0xa4acba, roughness: 0.9 });
   });
   MATS = {
     ground, sidewalk, facades, farFacades,
     darkMetal: std({ map: rustDark.map, roughnessMap: rustDark.rmMap, metalnessMap: rustDark.rmMap, normalMap: rustDark.normalMap, metalness: 1, roughness: 1 }),
     paintMetal: std({ map: rust.map, roughnessMap: rust.rmMap, normalMap: rust.normalMap, vertexColors: true, metalness: 0.35, roughness: 1 }),
-    crate: std({ map: rust.map, roughnessMap: rust.rmMap, normalMap: rust.normalMap, color: 0x9a7a5a, metalness: 0.2, roughness: 1 }),
-    concrete: std({ map: pave.map, normalMap: pave.normalMap, roughness: 0.85, color: 0x8a8e96 }),
+    crate: std({ map: plankTexture(), roughness: 0.75 }),
+    concrete: std({ map: pave.map, normalMap: pave.normalMap, roughness: 0.85, color: 0xc4c8d0 }),
     plastic: std({ vertexColors: true, color: 0x222428, roughness: 0.25, metalness: 0.1 }),
     fabric: std({ vertexColors: true, roughness: 0.8 }),
     cable: std({ color: 0x050506, roughness: 0.35, metalness: 0.3 }),
     bulb: new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(5, 5, 5) }),
-    shopGlow: new THREE.MeshBasicMaterial({ vertexColors: true, map: shopGlowTex(), color: new THREE.Color(0.55, 0.55, 0.55) }),
-    shutter: std({ map: shutterTexture(2), roughness: 0.6, metalness: 0.5 }),
-    carPaint: std({ map: rust.map, roughnessMap: rust.rmMap, normalMap: rust.normalMap, vertexColors: true, metalness: 0.6, roughness: 0.8 }),
-    glass: std({ color: 0x05070a, roughness: 0.05, metalness: 0.9 }),
-    rubber: std({ color: 0x0a0a0a, roughness: 0.9 }),
-    tail: new THREE.MeshBasicMaterial({ color: 0x400808 }),
+    shopGlow: new THREE.MeshBasicMaterial({ vertexColors: true, map: shopAtlasTexture(), color: new THREE.Color(1.15, 1.15, 1.15) }),
+    shutter: std({ map: shutterTexture(2), roughness: 0.55, metalness: 0.15 }),
+    carPaint: std({ map: rust.map, roughnessMap: rust.rmMap, normalMap: rust.normalMap, vertexColors: true, metalness: 0.25, roughness: 0.55 }),
+    glass: std({ color: 0x5a6c80, roughness: 0.06, metalness: 0.9, side: THREE.DoubleSide }),
+    rubber: std({ color: 0x1c1d20, roughness: 0.9 }),
+    tail: new THREE.MeshBasicMaterial({ color: 0xb01818 }),
     water: null,
     container: null,
     trim: new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(3, 3, 3) }),
-    marking: std({ color: 0x6e6a52, map: wornPaintTexture(), alphaTest: 0.5, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 }),
+    marking: std({ color: 0xc8c4a8, map: wornPaintTexture(), alphaTest: 0.5, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 }),
     cone: new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true, side: THREE.DoubleSide,
       uniforms: { uTime: { value: 0 }, uInt: { value: 0.11 } },
@@ -93,8 +79,10 @@ export function makeMaterials(refl, q) {
           float a = n * n2 * e * uAlpha; gl_FragColor = vec4(uColor * a, a); }`,
     }),
   };
+  for (const m of [ground, sidewalk, ...facades, ...farFacades, MATS.marking, MATS.shutter]) m.userData.noCast = true;
   const wn = asp.normalMap.clone(); wn.needsUpdate = true;
   MATS.water = makeWet(std({ color: 0x02080a, roughness: 0.06, metalness: 0.1, normalMap: wn, normalScale: new THREE.Vector2(0.3, 0.3) }), refl, { strength: 1.5, streak: 1.6, base: 0.6, puddle: 2.0, ripples: 1.4 });
+  MATS.water.userData.noCast = true;
   MATS.roofTop = sidewalk;
   MATS.container = std({ map: corrugatedTex(), roughnessMap: rust.rmMap, vertexColors: true, metalness: 0.5, roughness: 0.9 });
   return MATS;
@@ -104,20 +92,27 @@ export function makeMaterials(refl, q) {
 function makeSkyDome(th) {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, depthTest: true, fog: false,
-    uniforms: { uTop: { value: new THREE.Color(th.bg) }, uHorizon: { value: new THREE.Color(th.fog) }, uGlow: { value: new THREE.Color(th.sky || th.mist) }, uGain: { value: th.skyGain ?? 1.9 } },
+    uniforms: { uTop: { value: new THREE.Color(th.bg) }, uHorizon: { value: new THREE.Color(th.fog) }, uGlow: { value: new THREE.Color(th.sky || th.mist) }, uGain: { value: th.skyGain ?? 1.4 }, uTime: { value: 0 }, tNoise: { value: fogNoiseTexture() } },
     vertexShader: `varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = p.xyww; }`,
-    fragmentShader: `uniform vec3 uTop; uniform vec3 uHorizon; uniform vec3 uGlow; uniform float uGain; varying vec3 vDir;
+    fragmentShader: `uniform vec3 uTop; uniform vec3 uHorizon; uniform vec3 uGlow; uniform float uGain; uniform float uTime; uniform sampler2D tNoise; varying vec3 vDir;
       void main(){ vec3 d = normalize(vDir); float h = d.y;
         vec3 hz = uHorizon * uGain + uGlow * 0.16;
         // rain haze keeps the sky lit well above the horizon (reference: bright grey-blue gap between towers)
         vec3 c = mix(hz, uTop + uHorizon * 0.35, smoothstep(0.0, 0.85, h));
         c = mix(c, uHorizon * 0.8, smoothstep(0.0, -0.25, h));
         c += uGlow * 0.08 * exp(-abs(h) * 9.0);
+        // drifting rain clouds lit from below by the city
+        if (h > 0.02) {
+          vec2 q = d.xz / (h + 0.22) * 0.9 + vec2(uTime * 0.006, uTime * 0.003);
+          float n = texture2D(tNoise, q * 0.16).r * 0.6 + texture2D(tNoise, q * 0.43 + 0.37).r * 0.4;
+          float k = smoothstep(0.32, 0.68, n), fade = smoothstep(0.02, 0.22, h);
+          c = mix(c, c * mix(0.62, 1.45, k) + uGlow * 0.05 * k, fade);
+        }
         gl_FragColor = vec4(c, 1.0); }`,
   });
   const m = new THREE.Mesh(new THREE.SphereGeometry(10, 24, 12), mat);
   m.frustumCulled = false; m.renderOrder = -10;
-  m.onBeforeRender = (r, scene) => { if (scene.background?.isColor) mat.uniforms.uTop.value.copy(scene.background); if (scene.fog) mat.uniforms.uHorizon.value.copy(scene.fog.color); };
+  m.onBeforeRender = (r, scene) => { mat.uniforms.uTime.value = performance.now() / 1000; if (scene.background?.isColor) mat.uniforms.uTop.value.copy(scene.background); if (scene.fog) mat.uniforms.uHorizon.value.copy(scene.fog.color); };
   return m;
 }
 
@@ -149,17 +144,8 @@ export class Level {
     const th = this.theme;
     this.mats = makeMaterials(refl, quality);
     this.mats.fogCard.uniforms.uColor.value.set(th.mist);
-    scene.fog = new THREE.FogExp2(th.fog, th.fogDensity);
-    scene.background = new THREE.Color(th.bg);
     this.sky = makeSkyDome(th); this.group.add(this.sky);
-    if (this.ctx.envCache[this.def.theme] === undefined) this.ctx.envCache[this.def.theme] = makeNeonEnv(this.ctx.renderer, th);
-    scene.environment = this.ctx.envCache[this.def.theme];
-    scene.environmentIntensity = this.def.envIntensity ?? 0.55;
-    this.hemi = new THREE.HemisphereLight(th.hemiSky, th.hemiGround, th.hemiInt);
-    this.group.add(this.hemi);
-    this.moon = new THREE.DirectionalLight(th.moon, 0.55);
-    this.moon.position.set(-20, 40, 20);
-    this.group.add(this.moon);
+    Object.assign(this, setupLook({ scene, group: this.group, theme: th, key: this.def.theme, renderer: this.ctx.renderer, envCache: this.ctx.envCache })); // hemi, moon
     pool.clear();
     const B = this.B = {
       batch: new Batcher(), cones: new Batcher(), col: this.col, mats: this.mats, pool, group: this.group,
