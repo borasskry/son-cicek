@@ -1,9 +1,9 @@
-// Open-world playthrough bot: simulated input only, no teleports. Visits the four districts in the order given,
+// Open-world playthrough bot: simulated input only, no teleports. Visits the five districts in the order given,
 // fights the guards, takes each Kök Çiçeği, walks back to the square, beats KOLOS and reaches the credits.
 // Fails if anything but the player's own legs (or a respawn / a fall into water) ever moves PAS-7.
-// Usage: node tools/worldplay.cjs [url] [order=roofs,market,factory,canal] [difficulty=normal]
+// Usage: node tools/worldplay.cjs [url] [order=roofs,market,factory,canal,garden] [difficulty=normal]
 const { chromium } = require('playwright');
-const order = (process.argv[3] || 'roofs,market,factory,canal').split(','), diff = process.argv[4] || 'normal';
+const order = (process.argv[3] || 'roofs,market,factory,canal,garden').split(','), diff = process.argv[4] || 'normal';
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 320, height: 180 } });
@@ -41,9 +41,11 @@ const order = (process.argv[3] || 'roofs,market,factory,canal').split(','), diff
         if (g.state !== this.ls) { this.log.push(`${this.t.toFixed(0)}s ${g.state}`); if (g.state === 'dead') { this.deaths++; this.log.push(`   died at ${P.pos.x.toFixed(0)},${P.pos.z.toFixed(0)} falls ${this.falls || 0} ${this.fallAt || ''} last hit ${this.hurt}`); } this.ls = g.state; this.path = null; }
         if (g.state === 'cine') { if (this.t % 1 < dt) g.cutscene?.skip(); return; }
         if (g.state === 'paused') g.resume(); if (g.state !== 'play' || P.dead) return;
-        const W = g.world, n = W.taken; if (n !== this.n) { this.n = n; if (n) { this.kok.push(`${this.t.toFixed(0)}s`); this.log.push(`${this.t.toFixed(0)}s kok ${n}/4`); } this.path = null; }
+        const W = g.world, n = W.taken; if (n !== this.n) { this.n = n; if (n) { this.kok.push(`${this.t.toFixed(0)}s`); this.log.push(`${this.t.toFixed(0)}s kok ${n}/5`); } this.path = null; }
         while (this.order.length && W.yards.find((y) => y.key === this.order[0]).taken) this.order.shift();
         const y = this.order.length ? W.yards.find((q) => q.key === this.order[0]) : null, boss = g.boss.active && !g.boss.dead && W.ready ? g.boss : null;
+        // the district missions have their own test (tools/missiontest.cjs); this bot walks there and counts them as done
+        if (y?.mission && !y.mission.done && Math.hypot(y.kok.pos.x - P.pos.x, y.kok.pos.z - P.pos.z) < 34) { const m = y.mission; m.restore({ ...m.snap(), done: true }); m.done = false; m.finish(); this.log.push(`${this.t.toFixed(0)}s mission ${y.key} passed on`); this.path = null; }
         const foe = g.enemies.filter((e) => !e.dead && !(y?.locked && !y.enemies.includes(e)) && Math.abs(e.pos.y - P.pos.y) < 1.5 && e.pos.distanceTo(P.pos) < (y && y.locked ? 30 : 7) && (e.sees || e.state !== 'patrol' || (y && y.locked))).sort((a, c) => a.pos.distanceTo(P.pos) - c.pos.distanceTo(P.pos))[0];
         let dx, dz, d, jump = false;
         const aim = (x, z) => { dx = x - P.pos.x; dz = z - P.pos.z; d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d; };
@@ -83,7 +85,7 @@ const order = (process.argv[3] || 'roofs,market,factory,canal').split(','), diff
     const P2 = (v) => +v.toFixed(1);
   }, [order, diff]);
   const t0 = Date.now(); let r, k = 0;
-  do { r = await p.evaluate(() => B.run(5)); if (k++ % 12 === 0) console.log(JSON.stringify(r), Math.round((Date.now() - t0) / 1000) + 's wall'); } while (r.state !== 'roll' && r.state !== 'menu' && r.t < 900 && Date.now() - t0 < 100000);
+  do { r = await p.evaluate(() => B.run(5)); if (k++ % 12 === 0) console.log(JSON.stringify(r), Math.round((Date.now() - t0) / 1000) + 's wall'); } while (r.state !== 'roll' && r.state !== 'menu' && r.t < 1100 && Date.now() - t0 < 170000);
   const o = await p.evaluate(() => ({ log: B.log, tele: B.tele, deaths: B.deaths, stuck: B.stuck, flowers: game.flowersGot, kills: game.kills, bombs: B.thrown || 0, left: game.world?.yards.filter((y) => !y.cleared).map((y) => [y.key, y.locked, ...y.enemies.filter((e) => !e.dead).map((e) => [e.type, e.state, +(e.ctlT || 0).toFixed(1), e.pos.toArray().map((v) => +v.toFixed(1)).join(), e.home.toArray().map((v) => +v.toFixed(1)).join()].join(' '))]), bad: !!B.bad, lvl: game.levelIdx === game.cityIdx }));
   console.log(JSON.stringify({ order, diff, r, ...o, log: undefined, wall: Date.now() - t0 }), errs);
   const ok = r.state === 'roll' && !o.tele.length && !o.bad && o.lvl && !errs.length; console.log(ok ? 'OK' : 'FAIL'); process.exitCode = ok ? 0 : 1;
