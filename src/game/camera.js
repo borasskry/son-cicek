@@ -42,9 +42,11 @@ export class FollowCamera {
     this.smoothTarget.y = damp(this.smoothTarget.y, this.target.y, 7, dt);
     const dir = new THREE.Vector3(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
-    const origin = this.smoothTarget.clone().addScaledVector(right, 0.35);
+    // in a fight the camera steps aside and back a little, so the robot in front is not hidden behind PAS-7
+    const duel = player.fighting && player.focus && !player.focus.dead && !player.fin; this.side = damp(this.side ?? 0.35, duel ? 1.0 : 0.35, 4, dt); this.back = damp(this.back ?? 0, duel ? 0.5 + Math.min(0.5, Math.max(0, (player.focus.radius || 0.5) - 0.4) * 1.6) : 0, 3, dt);
+    const room = this.side > 0.4 ? col.raycast(this.smoothTarget, right, this.side + 0.3, 'cam') : 9, origin = this.smoothTarget.clone().addScaledVector(right, Math.min(this.side, Math.max(0.2, room - 0.3)));
     if (player.fin && auto) this.yaw += dt * 0.55;
-    let want = (this.dist + this.distBoost) * (player.fin ? 0.78 : 1);
+    let want = (this.dist + this.distBoost + this.back) * (player.fin ? 0.78 : 1);
     const hit = col.raycast(origin, dir, want + 0.3, 'cam');
     if (hit < want + 0.3) want = Math.max(0.7, hit - 0.3);
     this.curDist = want < this.curDist ? want : damp(this.curDist, want, 3, dt);
