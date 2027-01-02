@@ -5,8 +5,9 @@
 // The world message is a complete, repeatable picture (not a change), so a lost or late one does no harm.
 import * as THREE from 'three';
 import { openLink, newCode } from './link.js';
-import { RemotePlayer, SLOTS, F } from './remote.js';
+import { RemotePlayer, SLOTS, F, ARMS } from './remote.js';
 import { Timeline, mix, mixAngle, r2 } from './interp.js';
+import { promote, TRAIT_IDS, DISCHARGE } from '../game/elites.js';
 import { Lobby } from './lobby.js';
 import './net.css';
 
@@ -23,7 +24,7 @@ const plain = (o) => { const q = {}; for (const k in o || {}) { const v = o[k]; 
 const OPEN = new Set(['broken', 'down', 'airborne', 'launched']), LIGHT = new Set(['jab', 'hook']);
 // sounds the other side makes by itself
 const OWN = new Set(['explode', 'mend', 'block', 'hit', 'hitHeavy']);
-const FX = ['shockwave', 'enemyShoot', 'telegraph', 'rootSpike', 'cue', 'arc'];
+const FX = ['shockwave', 'enemyShoot', 'telegraph', 'rootSpike', 'cue', 'arc', 'lump'];
 
 export class Net {
   constructor(g) {
@@ -158,13 +159,14 @@ export class Net {
       case 'hit': if (from) this.hitFrom(from, e); break;
       case 'launch': { const r = from && this.byId(e.id); if (r && !r.dead) this.as(from, () => r.launch?.(v3(e.d), clampN(e.v, 0, 40), !!e.x)); break; }
       // a friend has started a finishing blow: the robot stays open until it lands
-      case 'hold': { const r = from && this.byId(e.id); if (r && !r.dead) { if (r.brokenFor && r.state === 'broken') r.brokenFor = Math.max(r.brokenFor, r.t + 1.1); if (r.stunFor && r.open) r.stunFor = Math.max(r.stunFor, r.t + 1.1); } break; }
+      case 'hold': { const r = from && this.byId(e.id), d = clampN(e.d, 0.5, 2.5) + 0.5; if (r && !r.dead) { if (r.brokenFor && r.state === 'broken') r.brokenFor = Math.max(r.brokenFor, r.t + d); if (r.stunFor && r.open) r.stunFor = Math.max(r.stunFor, r.t + d); } break; }
       case 'pts': if (!from && e.to === this.slot) g.addScore(clampN(e.n, 0, 999), String(e.l || ''), v3(e.p), String(e.c)); break;
       case 'pop': if (!from && e.to === this.slot) { const r = this.byId(e.id); if (r?.say) { r._sayT = 0; r.say(String(e.s), String(e.c), 0.3); if (e.s === 'KAÇTI') g.fight?.teach('mash', r); } } break;
       case 'parry': { const r = from && this.byId(e.id); if (r && !r.dead) this.as(from, () => r.parried?.(!!e.f)); break; }
       case 'fl': { const f = this.flowerById(e.id); if (f?.alive && (!from || !g.world.canTake || g.world.canTake(f))) this.pick(f); break; }
       case 'shot': if (e.by !== this.slot) { this.allyShot(e); pass(); } break;
       case 'bomb': if (e.by !== this.slot) { if (from || this.guest) g.bombs.spawn(String(e.t), v3(e.p), v3(e.v), v3(e.to)); pass(); } break;
+      case 'disc': if (e.by !== this.slot) { const who = from || this.players.get(e.by); if (who) g.weapons.ghost(who, v3(e.d).normalize(), this.byId(e.to)); pass(); } break;
       case 'slam': if (e.by !== this.slot) { this.ring(v3(e.p)); pass(); } break;
       case 'rev': if (e.to === this.slot) this.revived(from ? from.name : this.nameOf(e.by)); else pass(); break;
       case 'say': if (e.by !== this.slot) { this.lobby.bubble(from || this.players.get(e.by), clampN(e.n, 0, 7)); pass(); } break;
@@ -203,7 +205,7 @@ export class Net {
     wrap(g.combat, 'playerShoot', (go) => (pl, dir, ...r) => { const q = go(pl, dir, ...r); me.emit({ k: 'shot', by: me.slot, p: arr(pl.pos), d: [dir.x, dir.y, dir.z].map(r2), b: pl.overcharge > 0 ? 1 : 0 }); return q; });
     wrap(g.combat, 'playerSlam', (go) => (pl, ...r) => { me.emit({ k: 'slam', by: me.slot, p: arr(pl.pos) }); return go(pl, ...r); });
     wrap(g.bombs, 'release', (go) => (h) => { let sp; const b = g.bombs, was = b.spawn; b.spawn = (t, p, v, to, mini) => { if (!mini) sp = { k: 'bomb', by: me.slot, t, p: arr(p), v: arr(v), to: arr(to) }; return was.call(b, t, p, v, to, mini); }; try { go(h); } finally { delete b.spawn; } if (sp) me.emit(sp); });
-    wrap(P, 'startFinisher', (go) => (e) => { if (me.guest) me.emit({ k: 'hold', id: e === g.boss ? 'boss' : e.nid }); return go(e); });
+    wrap(P, 'startFinisher', (go) => (e) => { const r = go(e); if (me.guest && P.fin) me.emit({ k: 'hold', id: e === g.boss ? 'boss' : e.nid, d: r2(P.fin.dur) }); return r; });
     // what a friend's blow earns is theirs to see
     wrap(g, 'addScore', (go) => (n, l, p, c) => { if (me.actor && !me.felled) { if (p) me.emit({ k: 'pts', to: me.actor.slot, n: r2(n), l, p: arr(p), c }); return 0; } return go(n, l, p, c); });
     if (g.fight) for (const f of ['move', 'teach']) wrap(g.fight, f, (go) => (...a) => (me.actor ? false : go(...a)));
@@ -260,26 +262,32 @@ export class Net {
     };
     e.control = () => {}; e.launch = (dir, v = 13, x) => me.emit({ k: 'launch', id, d: arr(dir), v: r2(v), x: x ? 1 : 0 }); e.parried = (f = !e.atk?.next) => me.emit({ k: 'parry', id, f: f ? 1 : 0 });
   }
+  // carried weapons: what flies out of a friend's hand
+  disc(d, to) { if (this.live) this.emit({ k: 'disc', by: this.slot, d: arr(d), to: to === this.g.boss && to ? 'boss' : to?.nid ?? -1 }); }
+  bolt(P, d) { if (this.live) this.emit({ k: 'shot', by: this.slot, p: arr(P.pos), d: [d.x, d.y, d.z].map(r2), b: 1 }); }
   sendHit(id, n, dir, knock, info) { this.emit({ k: 'hit', id, n: r2(n), d: dir ? arr(dir) : 0, kn: r2(knock), i: plain(info) }); }
   hitFrom(from, e) {
     const r = this.byId(e.id); if (!r || r.dead) return; r.aggro = from; r.aggroT = this.now + 3;
     const i = e.i || {}; this.as(from, () => r.damage(clampN(e.n, 0, i.kind === 'finisher' ? 9999 : 400), e.d ? v3(e.d) : null, clampN(e.kn, 0, 60), i));
     if (!r.dead && r.T && (i.kind === 'gale' || (i.kind === 'slam' && r.T.mass < 2.5))) r.vel.y = i.kind === 'gale' ? 5 : 4;
   }
-  // robot row = [id, x, y, z, yaw, vx, vz, state, t, hp, attackP, flags, poise, attack, aim, mending]
-  row(e) { return [e.nid, r2(e.pos.x), r2(e.pos.y), r2(e.pos.z), r2(e.yaw), r2(e.vel.x), r2(e.vel.z), e.state, r2(e.t || 0), Math.round(e.hp), r2(e.attackP || 0), (e.frozen ? 1 : 0) | (e.ctlT > 0 ? 2 : 0) | (e.guardBroken > 0 ? 4 : 0) | (e.sees ? 8 : 0) | (e.turnT > this.g.time ? 32 : 0), Math.round(e.poise ?? 0), e.atk ? e.atkId : 0, r2(e.aim || 0), e.mending?.nid ?? -1]; }
+  // something every side draws by itself: not sent
+  own(fn) { this.deep = (this.deep || 0) + 1; try { fn(); } finally { this.deep--; } }
+  // robot row = [id, x, y, z, yaw, vx, vz, state, t, hp, attackP, flags, poise, attack, aim, mending, elite trait]
+  row(e) { return [e.nid, r2(e.pos.x), r2(e.pos.y), r2(e.pos.z), r2(e.yaw), r2(e.vel.x), r2(e.vel.z), e.state, r2(e.t || 0), Math.round(e.hp), r2(e.attackP || 0), (e.frozen ? 1 : 0) | (e.ctlT > 0 ? 2 : 0) | (e.guardBroken > 0 ? 4 : 0) | (e.sees ? 8 : 0) | (e.turnT > this.g.time ? 32 : 0) | (e.haste ? 64 : 0) | (e.plate ? 128 : 0), Math.round(e.poise ?? 0), e.atk ? e.atkId : 0, r2(e.aim || 0), e.mending?.nid ?? -1, TRAIT_IDS.indexOf(e.elite) + 1]; }
   show(e, dt, boss) {
     e.flash = Math.max(0, e.flash - dt * (boss ? 7 : 4));
     if (e.dead) { this.showDead(e, dt, boss); return; }
     const q = e.net.sample(this.now); if (!q) { if (e.present) e.present(dt); return; }
     const [a, b, k, ahead] = q, jump = Math.hypot(a[1] - b[1], a[3] - b[3]) > 5, K = jump ? 1 : k;
-    e.pos.set(mix(a[1], b[1], K) + b[5] * ahead, mix(a[2], b[2], K), mix(a[3], b[3], K) + b[6] * ahead); e.yaw = mixAngle(a[4], b[4], K); e.vel.set(b[5], 0, b[6]);
+    if (this.g.player.fin?.e !== e) e.pos.set(mix(a[1], b[1], K) + b[5] * ahead, mix(a[2], b[2], K), mix(a[3], b[3], K) + b[6] * ahead); e.yaw = mixAngle(a[4], b[4], K); e.vel.set(b[5], 0, b[6]);
     const same = a[7] === b[7] && b[8] >= a[8]; if (e.state !== b[7]) { e.state = String(b[7]); e.didHit = false; e.brokenFor = 0; this.turned(e, boss); } e.t = same ? mix(a[8], b[8], k) + ahead : b[8] + ahead;
     const hp = b[9]; if (hp < e.hp - 0.5) { if (!(this.now - e.hitAt < 0.5)) { e.flash = Math.max(e.flash, 0.7); if (this.near(e.pos, 25)) this.g.audio.play('hit', e.pos); } }
     if (e.maxHp && e.fillBar && hp < e.maxHp) e.showBar(); e.hp = hp; e.attackP = same && b[10] >= a[10] ? mix(a[10], b[10], k) : b[10]; e.ctlT = b[11] & 2 ? 0.2 : 0; if (e.guardBroken !== undefined) e.guardBroken = b[11] & 4 ? 1 : 0; e.sees = !!(b[11] & 8); if (e.poise !== undefined) e.poise = b[12];
     const ice = !!(b[11] & 1); if (ice && !e.frozen) { e.frozen = true; this.g.bombs.iceOn?.(e); } e.frozen = ice;
     if (boss) { e.open = !!(b[11] & 16); e.atkP = e.attackP; e.push?.(); this.beam(e, b[14]); e.present(dt, e.attackP, b[13] || 'slam'); return; }
-    e.atk = (b[13] && e.T.attacks?.[b[13]]) || null; e.atkId = b[13]; e.aim = b[14] || 0; if (b[11] & 32) e.turnT = Math.max(e.turnT || 0, this.g.time + 0.1);
+    if (b[16] && !e.elite) { const h = e.hp; promote(e, TRAIT_IDS[b[16] - 1]); e.hp = h; } if (e.elite) { e.haste = b[11] & 64 ? 1.45 : 0; const plate = !!(b[11] & 128); if (e.plate && !plate && this.near(e.pos, 25)) this.g.audio.play('shieldBreak', e.pos); e.plate = plate; if (e.elite === 'zirhli') e.halo.visible = plate; }
+    e.atk = (b[13] && (b[13] === 'discharge' ? DISCHARGE : e.T.attacks?.[b[13]])) || null; e.atkId = b[13]; e.aim = b[14] || 0; if (b[11] & 32) e.turnT = Math.max(e.turnT || 0, this.g.time + 0.1);
     e.mending = b[15] !== -1 && b[15] !== undefined ? this.byId(b[15]) || null : null;
     if (e.mending && (e.beamT = (e.beamT || 0) - dt) <= 0) { e.beamT = 0.09; this.g.combat.healBeam?.(e, e.mending); this.g.fight?.teach('onarici', e); }
     e.present?.(dt);
@@ -404,8 +412,8 @@ export class Net {
 
   // ---------------------------------------------------------------- per frame
   mine() {
-    const g = this.g, P = g.player, st = g.state, away = st === 'paused' || st === 'note' || (document.hidden && !this.worker);
-    return [r2(P.pos.x), r2(P.pos.y), r2(P.pos.z), r2(P.visYaw ?? P.yaw), r2(P.vel.x), r2(P.vel.y), r2(P.vel.z), Math.round(P.hp), P.maxHp, (P.dead ? F.dead : 0) | (P.shield > 0 ? F.shield : 0) | (P.overcharge > 0 ? F.volt : 0) | (P.wind > 0 ? F.wind : 0) | (away ? F.away : 0) | (P.hidden ? F.hide : 0) | (P.sprinting ? F.run : 0), this.pose || {}];
+    const g = this.g, P = g.player, W = g.weapons, st = g.state, away = st === 'paused' || st === 'note' || (document.hidden && !this.worker);
+    return [r2(P.pos.x), r2(P.pos.y), r2(P.pos.z), r2(P.visYaw ?? P.yaw), r2(P.vel.x), r2(P.vel.y), r2(P.vel.z), Math.round(P.hp), P.maxHp, (P.dead ? F.dead : 0) | (P.shield > 0 ? F.shield : 0) | (P.overcharge > 0 ? F.volt : 0) | (P.wind > 0 ? F.wind : 0) | (away ? F.away : 0) | (P.hidden ? F.hide : 0) | (P.sprinting ? F.run : 0) | ((ARMS.indexOf(W.air.length ? null : W.id) + 1) << 9), this.pose || {}];
   }
   // false: this player's game stands still (menu, note) but the shared city must not
   get busy() { return this.live && (this.g.state === 'paused' || this.g.state === 'note'); }

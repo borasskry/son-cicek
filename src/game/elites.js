@@ -4,7 +4,7 @@ import { makeCanvas, toTexture } from '../gfx/textures.js';
 
 const C = (r, g, b) => new THREE.Color(r, g, b), UP = new THREE.Vector3(0, 1, 0);
 // wave-like attack the electric one answers fists with
-const DISCHARGE = { kind: 'wave', pose: 'stun', wind: 0.62, hit: 0.02, dur: 0.3, dmg: 14, r: 2.7, turn: 2, rec: 0.9, knock: 7, side: 1, arc: 7, reach: 2.7, w: 0 };
+export const DISCHARGE = { kind: 'wave', pose: 'stun', wind: 0.62, hit: 0.02, dur: 0.3, dmg: 14, r: 2.7, turn: 2, rec: 0.9, knock: 7, side: 1, arc: 7, reach: 2.7, w: 0 };
 export const TRAITS = {
   // below half health it stops being careful: faster feet, shorter pauses
   ofkeli: {
@@ -35,7 +35,7 @@ export const TRAITS = {
   patlayan: {
     name: 'Kararsız', color: C(2.5, 1.1, 0.1), hp: 0.9,
     die(e) {
-      const g = e.game, p = e.pos.clone(); g.combat.telegraph(p, 3.1, 1.15, C(1.9, 0.6, 0.1)); g.audio.play('cueRed', p);
+      const g = e.game, p = e.pos.clone(); g.net.own(() => { g.combat.telegraph(p, 3.1, 1.15, C(1.9, 0.6, 0.1)); g.audio.play('cueRed', p); }); // everyone draws it where the robot fell
       g.after(1.15, () => { if (g.state !== 'menu' && g.scene === e.scene0) g.combat.blast(p, 3.1, 24, e); });
     },
   },

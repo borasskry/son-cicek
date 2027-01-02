@@ -165,7 +165,7 @@ export class Boss {
         if (this.t < 0.9) { if (Math.random() < 0.7) g.glow.burst(from, new THREE.Color(1.8, 1.3, 0.3), 3, 2.5 * this.t, 0.4, 0.3, 0); this.cue(0.9, 'gold'); }
         else if (!this._did) {
           this._did = true; g.audio.play('whooshBig', this.pos); g.audio.play('enemyShoot', this.pos);
-          const q = g.combat.makeOrb(from, P.pos.clone().setY(P.pos.y + 0.7).addScaledVector(P.vel, 0.25).sub(from).normalize().multiplyScalar(13), 'enemy', 24, new THREE.Color(1.8, 1.2, 0.25), 3.2); q.from = this; q.pk = 3;
+          g.combat.lump(from, P.pos.clone().setY(P.pos.y + 0.7).addScaledVector(P.vel, 0.25).sub(from).normalize(), this);
         }
         if (this.t > 1.7) { this._did = false; this.cd = 1.2; this.setState('idle'); }
         break;

@@ -20,44 +20,54 @@ function build(id) {
   else { add(new THREE.CylinderGeometry(0.1, 0.13, 0.5, 14), S, 0, -0.15, 0.02); add(new THREE.TorusGeometry(0.1, 0.022, 8, 18), D, 0, -0.4, 0.02, Math.PI / 2); add(new THREE.SphereGeometry(0.075, 12, 8), glow([0.9, 2.2, 0.5]), 0, -0.4, 0.02); }
   return g;
 }
+// puts weapon `id` into the hand of any PAS-7 (also a friend's)
+export function arm(rig, id) {
+  const mesh = build(id), A = rig.parts, hand = (id === 'top' ? A.armR : A.armL)?.hand || A.chest; // the arm that leads the swing (top: the shooting arm)
+  hand.add(mesh); mesh.scale.setScalar(({ kalkan: 1, top: 0.8 })[id] || 1.3);
+  if (rig.kit) grip(mesh, rig, hand, id); else if (id === 'kalkan') mesh.position.set(0, 0, 0.12); else if (id !== 'top') mesh.rotation.x = -0.9;
+  return mesh;
+}
+export const disarm = (mesh) => { mesh.removeFromParent(); free(mesh); };
+// modelled rigs: the hand bone has its own axes, so aim the weapon in the bind pose (arms straight out to the sides)
+function grip(mesh, rig, hand, id) {
+  let sk = null; rig.model.traverse((o) => { if (o.isSkinnedMesh && o.skeleton.bones.includes(hand)) sk = o.skeleton; });
+  const q = new THREE.Quaternion().setFromEuler(id === 'top' ? new THREE.Euler(0, 0, -Math.PI / 2) : new THREE.Euler(-Math.PI / 2, 0, 0));
+  if (sk) mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().extractRotation(sk.boneInverses[sk.bones.indexOf(hand)])).multiply(q); else mesh.quaternion.copy(q);
+}
 const free = (o) => o.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); m.material.dispose(); } });
 
 export class Weapons {
   constructor(g) {
-    this.g = g; this.id = null; this.n = 0; this.mesh = null; this.ground = []; this.air = []; this.k = 0;
+    this.g = g; this.id = null; this.n = 0; this.mesh = null; this.ground = []; this.air = []; this.seen = []; this.k = 0;
     this.btn = document.querySelector('#touch [data-action=attack]'); this.icon = this.btn?.firstChild;
     this.badge = document.createElement('u'); this.badge.className = 'ammo'; this.btn?.appendChild(this.badge);
     this.hud = document.createElement('div'); this.hud.className = 'weapon-hud'; document.querySelector('.parts')?.after(this.hud);
   }
   ui() { const W = WEAPONS[this.id]; if (this.icon) this.icon.nodeValue = W ? W.icon : '✊'; this.badge.textContent = W ? this.n : ''; this.btn?.classList.toggle('armed', !!W); this.hud.innerHTML = W ? `${W.icon} ${W.name} <b>${this.n}</b>` : ''; }
-  clear() { this.drop(); for (const q of [...this.ground, ...this.air]) { this.g.scene.remove(q.m); free(q.m); } this.ground = []; this.air = []; }
+  clear() { this.drop(); for (const q of [...this.ground, ...this.air, ...this.seen]) { this.g.scene.remove(q.m); free(q.m); } this.ground = []; this.air = []; this.seen = []; }
   drop() { if (this.mesh) { this.mesh.removeFromParent(); free(this.mesh); this.mesh = null; } this.id = null; this.n = 0; this.ui(); }
   take(id) {
-    const P = this.g.player, W = WEAPONS[id]; this.drop(); this.id = id; this.n = W.uses; this.mesh = build(id);
-    const A = P.rig.parts, hand = (id === 'top' ? A.armR : A.armL)?.hand || A.chest; // the arm that leads the swing (top: the shooting arm)
-    hand.add(this.mesh); this.mesh.scale.setScalar(({ kalkan: 1, top: 0.8 })[id] || 1.3);
-    if (P.rig.kit) this.grip(P.rig, hand, id); else if (id === 'kalkan') this.mesh.position.set(0, 0, 0.12); else if (id !== 'top') this.mesh.rotation.x = -0.9;
+    const P = this.g.player, W = WEAPONS[id]; this.drop(); this.id = id; this.n = W.uses; this.mesh = arm(P.rig, id);
     this.ui(); this.g.audio.play('guardUp'); this.g.audio.play('checkpoint'); this.g.ui.toast(`${W.name}: ${W.tip}`, 2.4);
-  }
-  // modelled rigs: the hand bone has its own axes, so aim the weapon in the bind pose (arms straight out to the sides)
-  grip(rig, hand, id) {
-    let sk = null; rig.model.traverse((o) => { if (o.isSkinnedMesh && o.skeleton.bones.includes(hand)) sk = o.skeleton; });
-    const q = new THREE.Quaternion().setFromEuler(id === 'top' ? new THREE.Euler(0, 0, -Math.PI / 2) : new THREE.Euler(-Math.PI / 2, 0, 0));
-    if (sk) this.mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().extractRotation(sk.boneInverses[sk.bones.indexOf(hand)])).multiply(q); else this.mesh.quaternion.copy(q);
   }
   spend() { if (--this.n <= 0) { const P = this.g.player, c = P.pos.clone().setY(P.pos.y + 0.9); this.g.sparks.burst(c, new THREE.Vector3(0, 1, 0), new THREE.Color(1.6, 1.5, 1.4), 24, 6); this.g.audio.play('shieldBreak'); this.drop(); } else this.ui(); }
   // what VUR does right now; null = bare fists. The shield can't be thrown again until it is back.
   attack() { return this.id && !this.air.length ? { ...WEAPONS[this.id].atk(this.k++), weapon: this.id } : null; }
   // the moment the swing lands
+  // a friend's shield in flight: looks only, their own game does the damage
+  ghost(who, dir, to) {
+    const m = build('kalkan'), p = who.pos.clone().setY(who.pos.y + 0.8); m.position.copy(p); m.rotation.x = Math.PI / 2; this.g.scene.add(m);
+    this.seen.push({ m, t: 0, to: to && !to.dead ? to : null, dir, hit: new Set(), back: false, who }); this.g.audio.play('whooshBig', p);
+  }
   hit(P, a) {
     const g = this.g;
     if (a.fire === 'toss') {
       const t = g.combat.meleeTarget(P, P.wish || P.forward(), 13), m = build('kalkan'), p = P.pos.clone().setY(P.pos.y + 0.8); m.position.copy(p); m.rotation.x = Math.PI / 2; g.scene.add(m); if (this.mesh) this.mesh.visible = false;
-      this.air.push({ m, t: 0, to: t, dir: t ? t.chestPos().sub(p).normalize() : P.forward(), hit: new Set(), back: false }); g.audio.play('whooshBig'); g.fight.move('throw'); return;
+      const q = { m, t: 0, to: t, dir: t ? t.chestPos().sub(p).normalize() : P.forward(), hit: new Set(), back: false, who: P }; this.air.push(q); g.net.disc(q.dir, t); g.audio.play('whooshBig'); g.fight.move('throw'); return;
     }
     if (a.fire === 'bolt') {
       const d = g.combat.aimDirection(P, g.camera), p = P.pos.clone().setY(P.pos.y + 0.8).addScaledVector(d, 0.5); P.yaw = Math.atan2(d.x, d.z);
-      const q = g.combat.makeOrb(p, d.clone().multiplyScalar(24), 'player', 32, new THREE.Color(0.7, 2, 0.4), 1.7); q.back = true; g.audio.play('enemyShoot'); g.audio.play('shoot'); g.camera.addShake(0.25); this.spend(); return;
+      const q = g.combat.makeOrb(p, d.clone().multiplyScalar(24), 'player', 32, new THREE.Color(0.7, 2, 0.4), 1.7); q.back = true; g.audio.play('enemyShoot'); g.audio.play('shoot'); g.camera.addShake(0.25); g.net.bolt(P, d); this.spend(); return;
     }
     g.combat.playerMelee(P, a);
     if (a.ring) { g.combat.ringFx(P.pos, a.range + 0.4, new THREE.Color(2, 1.1, 0.4)); g.audio.play('slam'); g.camera.addShake(0.4); }
@@ -81,21 +91,22 @@ export class Weapons {
       if (take || q.t > 22) { g.scene.remove(q.m); free(q.m); if (take) this.take(q.id); return false; }
       return true;
     });
-    this.air = this.air.filter((q) => {
-      q.t += dt; const p = q.m.position; q.m.rotation.z += dt * 22;
+    const fly = (q) => {
+      q.t += dt; const P = q.who, real = P === g.player, p = q.m.position; q.m.rotation.z += dt * 22;
       const aim = q.back ? P.pos.clone().setY(P.pos.y + 0.8) : q.to && !q.to.dead ? q.to.chestPos() : null; if (aim) q.dir.lerp(aim.sub(p).normalize(), Math.min(1, dt * (q.back ? 20 : 12))).normalize();
       p.addScaledVector(q.dir, 19 * dt); g.glow.spawn(p.x, p.y, p.z, 0, 0, 0, new THREE.Color(1.4, 1.1, 0.5), 0.25, 0.22, 0);
       if (!q.back) {
         for (const e of g.combat.targets()) {
           if (q.hit.has(e) || e.chestPos().distanceTo(p) > (e.radius || 0.5) + 0.55) continue;
-          q.hit.add(e); e.damage(24, q.dir.clone().setY(0).normalize(), 7, { kind: 'disc', breaker: true }); g.sparks.burst(p, q.dir.clone().negate(), new THREE.Color(2.2, 1.6, 0.6), 18, 8); g.audio.play('block', p); g.audio.play('hitHeavy', p); g.hitStop(0.05); g.addCombo(1);
+          q.hit.add(e); if (real) e.damage(24, q.dir.clone().setY(0).normalize(), 7, { kind: 'disc', breaker: true }); g.sparks.burst(p, q.dir.clone().negate(), new THREE.Color(2.2, 1.6, 0.6), 18, 8); g.audio.play('block', p); g.audio.play('hitHeavy', p); if (real) { g.hitStop(0.05); g.addCombo(1); }
           q.to = null; let bd = 8; if (q.hit.size < 4) for (const o of g.combat.targets()) { const l = o.pos.distanceTo(e.pos); if (!q.hit.has(o) && l < bd) { bd = l; q.to = o; } }
           if (q.to) q.dir.copy(q.to.chestPos().sub(p).normalize()); else q.back = true; break;
         }
         if (!q.back && (q.t > 1.6 || (!q.to && (q.t > 0.5 || g.level.col.raycast(p, q.dir, 0.6, 'solid') < 0.5)))) q.back = true;
       }
-      if ((q.back && p.distanceTo(P.pos.clone().setY(P.pos.y + 0.8)) < 0.7) || q.t > 5) { g.scene.remove(q.m); free(q.m); if (this.mesh) this.mesh.visible = true; if (this.id === 'kalkan') this.spend(); g.audio.play('guardUp'); return false; }
+      if ((q.back && p.distanceTo(P.pos.clone().setY(P.pos.y + 0.8)) < 0.7) || q.t > 5) { g.scene.remove(q.m); free(q.m); if (!real) return false; if (this.mesh) this.mesh.visible = true; if (this.id === 'kalkan') this.spend(); g.audio.play('guardUp'); return false; }
       return true;
-    });
+    };
+    this.air = this.air.filter(fly); this.seen = this.seen.filter(fly);
   }
 }
