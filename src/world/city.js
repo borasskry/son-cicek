@@ -64,7 +64,7 @@ function frame(B, ox, oz, th) {
   const wx = B.X ? (x, z) => B.X(X(x, z), Z(x, z)) : X, wz = B.Z ? (x, z) => B.Z(X(x, z), Z(x, z)) : Z; // to the world
   const pt = (v) => new THREE.Vector3(X(v.x, v.z), v.y, Z(v.x, v.z));
   const group = new THREE.Group(); group.position.set(ox, 0, oz); group.rotation.y = th; B.group.add(group);
-  const wrap = (b) => ({ add: (g, mat, mm, o) => b.add(g, mat, mm ? m.clone().multiply(mm) : m, o) });
+  const wrap = (b) => ({ add: (g, mat, mm, o) => b.add(g, mat, mm ? m.clone().multiply(mm) : m, o), addLod: (g, lo, mat, mm, o) => b.addLod(g, lo, mat, m.clone().multiply(mm), o) });
   const col = {
     add(x0, y0, z0, x1, y1, z1, o) {
       const ax = X(x0, z0), bx = X(x1, z1), az = Z(x0, z0), bz = Z(x1, z1);
@@ -188,7 +188,7 @@ function stairs(f, x, z, dx, dz, w, y0, n, rise = 0.4, run = 0.72) {
 function billboard(level, f, x, y, z, ry, word, color, w = 6, post = true) {
   const tex = neonSignTexture(word, color, { vertical: false }), h = w / tex.userData.aspect;
   const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(2.4, 2.4, 2.4) });
-  for (const s of [1, -1]) { const p = new THREE.Mesh(G.plane, mat); p.scale.set(w, h, 1); p.position.set(x + Math.sin(ry) * s * 0.1, y + h / 2, z + Math.cos(ry) * s * 0.1); p.rotation.y = s > 0 ? ry : ry + Math.PI; f.group.add(p); } // readable from both sides
+  const p = new THREE.Mesh(G.sign2, mat); p.scale.set(w, h, 1); p.position.set(x, y + h / 2, z); p.rotation.y = ry; f.group.add(p); // readable from both sides
   if (post) f.batch.add(G.box, f.mats.darkMetal, mat4(x, y / 2, z, ry, 0.15, y, 0.15));
   const em = f.pool.add(new THREE.Vector3(x + Math.sin(ry) * 1.5, y + h / 2, z + Math.cos(ry) * 1.5), color, 20, 13, { flicker: 0 });
   level.signs.push({ mat, em, base: 2.4, flicker: 0 });

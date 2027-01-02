@@ -1,5 +1,6 @@
 // Procedural props: lamps, signs, cables, dumpsters, cars, crates...
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mat4 } from './batch.js';
 import { neonSignTexture, SHUTTER_TILES } from '../gfx/textures.js';
 import { SHOP_ROWS } from '../gfx/shoptex.js';
@@ -13,6 +14,9 @@ const G = {
   cone: new THREE.ConeGeometry(1, 1, 20, 1, true),
   plane: new THREE.PlaneGeometry(1, 1),
 };
+{ // a sign seen from both sides in one draw: two unit planes 0.115 m either side of z = 0
+  const a = G.plane.clone().translate(0, 0, 0.115), b = G.plane.clone().rotateY(Math.PI).translate(0, 0, -0.115); G.sign2 = mergeGeometries([a, b]);
+}
 G.cone.translate(0, -0.5, 0); // apex at origin, pointing down
 
 // shop atlas rows as ready-made unit planes (see gfx/shoptex.js)
@@ -52,7 +56,7 @@ const OFF = 0x2e2b26; // a lamp that is off
 export function put(B, name, x, y, z, ry = 0, { color = 0xb4b8c0, lit = OFF, s = 1, sx = s, sy = s, sz = s } = {}) {
   const k = kit.piece(name); if (!k) return false;
   const m = mat4(x, y, z, ry, sx, sy, sz);
-  if (k.body) B.batch.add(k.body, kit.propMaterial(), m, { color });
+  if (k.body) B.batch.addLod(k.body, k.lo || k.body, kit.propMaterial(), m, { color });
   if (k.glass) B.batch.add(k.glass, B.mats.glass, m);
   if (k.glow) B.batch.add(k.glow, B.mats.tail, m);
   if (k.eye) B.batch.add(k.eye, B.mats.bulb, m, { color: lit });
@@ -88,11 +92,7 @@ export function verticalSign(B, x, y, z, side, word, color) {
   const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(2.4, 2.4, 2.4), toneMapped: true });
   const bx = x - side * 0.15;
   B.batch.add(G.box, B.mats.darkMetal, mat4(bx, y, z, 0, w + 0.12, h + 0.12, 0.22));
-  for (const s of [1, -1]) {
-    const p = new THREE.Mesh(G.plane, mat);
-    p.scale.set(w, h, 1); p.position.set(bx, y + h / 2, z + s * 0.115); p.rotation.y = s > 0 ? 0 : Math.PI;
-    B.group.add(p);
-  }
+  const p = new THREE.Mesh(G.sign2, mat); p.scale.set(w, h, 1); p.position.set(bx, y + h / 2, z); B.group.add(p);
   // brackets
   B.batch.add(G.box, B.mats.darkMetal, mat4(x + side * 0.6, y + h * 0.85, z, 0, 1.2, 0.08, 0.08));
   B.batch.add(G.box, B.mats.darkMetal, mat4(x + side * 0.6, y + h * 0.15, z, 0, 1.2, 0.08, 0.08));
@@ -243,17 +243,17 @@ export function kerbside(B, x, z, stacked) {
 // facade texture shows (8 x 16 m tile in world space, see facadeTextures), corner piers, a moulded string course over
 // the shops and a cornice. Without it the walls are wallpaper.
 const WINDOWS = [[3, 0.18, 0.64, 1.12, 2.0], [4, 0.18, 0.64, 1.12, 2.0], null, [2, 0.18, 0.64, 1.12, 2.0]]; // columns per tile, start, width (of a column), bottom, height (m)
-const STONE = [0xa9afbc, 0xb07c68, 0x7e8ba0, 0xb4ae98].map((c) => new THREE.Color(c).multiplyScalar(2.3)); // the slab texture under it is dark
+const STONE = [0xa9afbc, 0xb07c68, 0x7e8ba0, 0xb4ae98].map((c) => new THREE.Color(c).multiplyScalar(0.95));
 const MOULD = (() => { // cornice profile, 1 m long, 0.5 m out of the wall, 0.7 m high
   const s = new THREE.Shape(); [[0, 0], [0.1, 0], [0.12, 0.12], [0.22, 0.2], [0.26, 0.36], [0.44, 0.46], [0.5, 0.5], [0.5, 0.64], [0.42, 0.7], [0, 0.7]].forEach(([a, b], i) => (i ? s.lineTo(a, b) : s.moveTo(a, b))); s.closePath();
   const g = new THREE.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false, steps: 1 }); g.translate(0, 0, -0.5); g.rotateY(Math.PI); g.clearGroups(); return g;
 })();
 export function relief(f, z1, z0, h, v) {
-  const M = f.mats, w = z1 - z0, cz = (z0 + z1) / 2, color = STONE[v], add = (x, y, z, sx, sy, sz, c = color) => f.batch.add(G.box, M.stone, mat4(x, y, z, 0, sx, sy, sz), { uv: [2, 2], color: c });
+  const M = f.mats, w = z1 - z0, cz = (z0 + z1) / 2, color = STONE[v], add = (x, y, z, sx, sy, sz, c = color, far = null) => f.batch.addLod(G.box, far, M.stone, mat4(x, y, z, 0, sx, sy, sz), { uv: [2, 2], color: c });
   const light = new THREE.Color(color).multiplyScalar(1.3);
-  f.batch.add(MOULD, M.stone, mat4(0, h - 0.45, cz, 0, 1.1, 1.1, w + 0.3), { uv: [2, 2], color: light }); // roof cornice
-  if (h > 9) f.batch.add(MOULD, M.stone, mat4(0, 3.95 + 0.2, cz, 0, 0.5, 0.45, w), { uv: [2, 2], color: light }); // over the shops
-  for (const e of [z0 + 0.22, z1 - 0.22]) add(-0.07, h / 2, e, 0.16, h, 0.42);
+  f.batch.addLod(MOULD, MOULD, M.stone, mat4(0, h - 0.45, cz, 0, 1.1, 1.1, w + 0.3), { uv: [2, 2], color: light }); // roof cornice
+  if (h > 9) f.batch.addLod(MOULD, MOULD, M.stone, mat4(0, 3.95 + 0.2, cz, 0, 0.5, 0.45, w), { uv: [2, 2], color: light }); // over the shops
+  for (const e of [z0 + 0.22, z1 - 0.22]) add(-0.07, h / 2, e, 0.16, h, 0.42, color, G.box);
   const q = WINDOWS[v], along = Math.abs(f.Z(0, 1) - f.Z(0, 0)) > 0.5, o = along ? f.Z(0, 0) : f.X(0, 0), dir = (along ? f.Z(0, 1) : f.X(0, 1)) - o;
   const a = Math.min(o + dir * z0, o + dir * z1), b = a + w, top = Math.min(h - 1.2, 28);
   if (!q) { for (let y = 4; y + 3 < top; y += 4) { add(-0.1, y + 1.2, cz, 0.22, 0.1, w - 0.9, light); add(-0.08, y + 2.9, cz, 0.18, 0.12, w - 0.9); } return; }

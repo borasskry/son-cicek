@@ -6,6 +6,8 @@ from kit import *
 pi = math.pi; X = np.array([1., 0, 0]); Y = np.array([0, 1., 0]); Z = np.array([0, 0, 1.])
 LONG = frame((0, 0, 0), Z, Y)      # loft axis along the length (Z), local z up
 
+TWO = 'both sides'      # a quad seen from both sides
+
 
 class Prop:
     """places parts of one prop in its own slot, far from the others (they would shade each other in the bake)"""
@@ -24,6 +26,7 @@ class Prop:
         return lambda *a, **kw: s._call(k, fn, *a, **kw)
     def _call(s, k, fn, *a, M=None, both=False, **kw):
         a = list(a); M = np.eye(4) if M is None else M
+        if k == 'add' and a[1] is TWO: v = np.array(a[0], float); q = norm(np.cross(v[1]-v[0], v[2]-v[0]))*.004; a[0] = list(v+q)+list(v-q); a[1] = [(0, 1, 2, 3), (7, 6, 5, 4)]
         if k == 'tube': a = a[:2]+[s.n]+a[2:]
         elif k == 'disc': n0 = len(s.ch.parts); fn(*a[:2], s.n, s.O @ M, *a[2:], mirror=both, **kw); return s.fix(n0)
         else: i = {'loft': 1, 'rbox': 4, 'lathe': 1, 'cyl': 2, 'ball': 1, 'ring': 2, 'plate': 2, 'add': 2}[k]; a = a[:i]+[s.n]+a[i:]
@@ -32,7 +35,7 @@ class Prop:
         for p in s.ch.parts[n0:]: p.cx = s.at[0]
     def bar(s, a, b, r, mat, both=False, n=6, sq=False, **k):
         a, b = np.array(a, float), np.array(b, float); L = np.linalg.norm(b-a); M = frame((a+b)/2, b-a, (0, 1, .01) if abs(norm(b-a)[1]) < .9 else Z)
-        return s.rbox(r*2, L, r*2, r*.25, mat, M=M, n=8, e=12, both=both, **k) if sq else s.cyl(r, L, mat, M=M, n=n, both=both, **k)
+        return s.rbox(r*2, L, r*2, r*.25, mat, M=M, n=8, e=12, both=both, **k) if sq else s.lathe([(r, -L/2), (r, L/2)], mat, M=M, n=min(n, 5 if r < .03 else 8), cap=False, both=both, **k)
     def box(s, c, d, mat, r=.02, both=False, M=None, e=9, n=16, **k):
         if n == 8: e = 20
         return s.rbox(d[0], d[1], d[2], r, mat, M=T(*c) @ (np.eye(4) if M is None else M), e=e, n=n, both=both, **k)
@@ -42,9 +45,8 @@ class Prop:
 
 def wheel(p, x, y, z, r=.33, w=.24):
     M = frame((x, y, z), X)
-    p.lathe([(r*.66, -w*.5), (r*.93, -w*.5), (r, -w*.36), (r, w*.36), (r*.93, w*.5), (r*.66, w*.5)], RUB, M=M, n=22, cap=False, both=True)
-    p.lathe([(r*.69, -w*.4), (r*.69, w*.44), (r*.60, w*.46), (r*.54, w*.30), (r*.22, w*.38), (r*.18, w*.5), (1e-4, w*.5)], BARE, M=M, n=16, cap=False, both=True)
-    for i in range(5): a = i*2*pi/5; p.cyl(r*.09, .02, STEEL, M=M @ T(r*.37*math.cos(a), w*.35, r*.37*math.sin(a)), n=6, both=True)
+    p.lathe([(r*.66, -w*.5), (r*.93, -w*.5), (r, -w*.36), (r, w*.36), (r*.93, w*.5), (r*.66, w*.5)], RUB, M=M, n=20, cap=False, both=True)
+    p.lathe([(r*.69, -w*.4), (r*.69, w*.44), (r*.60, w*.46), (r*.54, w*.30), (r*.22, w*.38), (r*.18, w*.5), (1e-4, w*.5)], BARE, M=M, n=14, cap=False, both=True)
 
 def arches(p, body, ys, r, w):
     for z in ys: p.cut(body, p.cyl(r, w, STEEL, M=frame((0, .34, z), X), n=22, bev=0))
@@ -116,16 +118,16 @@ def barrel(ch, at):
 
 def crate(ch, at):
     p = Prop(ch, 'crate', at, .8); h = .5
-    p.box((0, .5, 0), (.90, .90, .90), WOOD, .01, n=8, e=30)
+    pl = lambda a: np.abs(((a+.45)/.18+.5) % 1-.5)*.18      # plank joints drawn on one box
+    p.box((0, .5, 0), (.93, .93, .93), WOOD, .01, n=8, seams=[lambda x, y, z: np.where(np.abs(z) > .46, pl(x), 9), lambda x, y, z: np.where(np.abs(x) > .46, pl(z), 9), lambda x, y, z: np.where(np.abs(y) > .46, pl(x), 9)])
     for q in range(4):
         Q = R('Y', q*pi/2)
-        for i in range(5): p.rbox(.172, .80, .03, .008, WOOD, M=Q @ T(-.36+.18*i, .5, .455+.004*(i % 2)), n=8, e=14)
         for y in (.06, .94): p.rbox(.115, .99, .035, .008, WOOD, M=Q @ T(0, y, .482) @ R('Z', pi/2), n=8, e=14)
-        p.rbox(.10, 1.0, .03, .008, WOOD, M=Q @ T(0, .5, .478) @ R('Z', .72), n=8, e=14)
-        for x in (-1, 1):
-            p.rbox(.10, .80, .035, .008, WOOD, M=Q @ T(.44*x, .5, .482), n=8, e=14)
-        for y in (.03, .97): p.rbox(.13, .13, .012, .004, STEEL, M=Q @ T(.435, y+(.035 if y < .5 else -.035), .499), n=8, e=14); p.rbox(.13, .13, .012, .004, STEEL, M=Q @ T(-.435, y+(.035 if y < .5 else -.035), .499), n=8, e=14)
-    for i in range(6): p.rbox(.155, .97, .03, .008, WOOD, M=T(-.40+.16*i, .982, 0) @ R('X', pi/2), n=8, e=14)
+        p.rbox(.10, 1.0, .03, .008, WOOD, M=Q @ T(0, .5, .472) @ R('Z', .72), n=8, e=14)
+        for x in (-1, 1): p.rbox(.10, .80, .035, .008, WOOD, M=Q @ T(.44*x, .5, .482), n=8, e=14)
+    for x in (-1, 1):
+        for z in (-1, 1):
+            for y in (.066, .934): p.rbox(.125, .135, .125, .004, STEEL, M=T(.441*x, y, .441*z), n=8, e=14)
 
 def cone(ch, at):
     p = Prop(ch, 'cone', at)
@@ -155,28 +157,28 @@ def vending(ch, at):
 
 def ac(ch, at):
     p = Prop(ch, 'ac', at, 1.0, ground=False)      # back on z = 0, front +Z 0.8; 1.0 wide, 0.6 high from y = 0
-    p.rbox(1.0, .56, .62, .03, A, M=T(0, .32, .46), n=22, e=10, chip=.7, seams=[lambda x, y, z: np.where(z > .2, x-.27, 9)]); c = (-.14, .32, .825)
-    p.lathe([(.235, -.04), (.25, 0), (.235, .02), (.21, .0), (.20, -.05), (.02, -.05)], STEEL, M=frame(c, Z), n=26, cap=False)
-    for i in range(5): a = i*2*pi/5; p.plate([(-.03, .04), (.05, .04), (.07, .19), (-.05, .19)], .008, RUB, M=T(c[0], c[1], c[2]-.03) @ R('Z', a))
+    p.rbox(1.0, .56, .62, .03, A, M=T(0, .32, .46), n=12, e=16, chip=.7, seams=[lambda x, y, z: np.where(z > .2, x-.27, 9)]); c = (-.14, .32, .825)
+    p.lathe([(.235, -.04), (.25, 0), (.235, .02), (.21, .0), (.20, -.05), (.02, -.05)], STEEL, M=frame(c, Z), n=20, cap=False)
+    for i in range(5): a = i*2*pi/5; p.add([(-.03, .04, 0), (.05, .04, .015), (.07, .19, .02), (-.05, .19, 0)], [(0, 1, 2, 3)], BARE, M=T(c[0], c[1], c[2]-.03) @ R('Z', a))
     p.cyl(.045, .05, STEEL, M=frame((c[0], c[1], c[2]-.01), Z), n=12)
-    for r in (.08, .14, .20): p.ring(r, .006, STEEL, M=frame((c[0], c[1], c[2]+.015), Z), n=22, m=4)
+    for r in (.13,): p.ring(r, .006, STEEL, M=frame((c[0], c[1], c[2]+.015), Z), n=16, m=3)
     for a in (0, pi/3, 2*pi/3): p.bar((c[0]-.23*math.cos(a), c[1]-.23*math.sin(a), c[2]+.018), (c[0]+.23*math.cos(a), c[1]+.23*math.sin(a), c[2]+.018), .006, STEEL, n=4)
     for i in range(7): p.box((.385, .16+i*.05, .775), (.16, .018, .02), STEEL, .004, n=8)
     for x in (.36,): p.bar((x, .02, .02), (x, .02, .78), .02, STEEL, both=True, sq=True); p.bar((x, .01, .70), (x, -.32, .02), .016, STEEL, both=True, sq=True)
     p.tube([(.42, .30, .18), (.52, .26, .14), (.53, .0, .06), (.50, -.5, .04)], .022, RUB, n=6)
 
 def bags(ch, at, name, seed):
-    p = Prop(ch, name, at); rng = np.random.default_rng(seed); n = 18
-    v, f = [], []; m = 11; ph = rng.uniform(0, 6, 6)      # one lumpy bag, 1 m wide before scaling, tied at the top
+    p = Prop(ch, name, at); rng = np.random.default_rng(seed); n = 12
+    v, f = [], []; m = 9; ph = rng.uniform(0, 6, 6)      # one lumpy bag, 1 m wide before scaling, tied at the top
     for j in range(m):
-        t = j/(m-1); y, r = [(0, .30), (.05, .41), (.14, .475), (.25, .50), (.36, .485), (.47, .43), (.57, .34), (.65, .23), (.71, .12), (.75, .055), (.78, .045)][j]
+        t = j/(m-1); y, r = [(0, .30), (.07, .43), (.22, .50), (.38, .48), (.52, .39), (.63, .25), (.71, .12), (.75, .055), (.78, .045)][j]
         for i in range(n):
             a = 2*pi*i/n; fold = .07*math.sin(5*a+ph[0]+3*t)*t+.05*math.sin(3*a+ph[1])+.035*math.sin(9*a+ph[2]-4*t)*t; rr = r*(1+fold*(1.0+1.4*t)); v.append((rr*math.cos(a), y+.02*math.sin(4*a+ph[3]), rr*math.sin(a)))
     for j in range(m-1):
         for i in range(n): f.append((j*n+i, (j+1)*n+i, (j+1)*n+(i+1) % n, j*n+(i+1) % n))
     f.append(tuple(range(n))); f.append(tuple(reversed(range((m-1)*n, m*n)))); p.add(v, f, PLAST, chip=0)
-    p.ring(.055, .018, B, M=T(0, .775, 0), n=10, m=5)
-    for a in (.4, 2.2, 4.1): p.plate([(-.02, 0), (.02, 0), (.075, .14), (.02, .11), (-.06, .15)], .012, PLAST, M=T(0, .76, 0) @ R('Y', a+seed) @ R('X', .45))
+    p.ring(.055, .018, B, M=T(0, .775, 0), n=8, m=4)
+    for a in (.4, 2.2, 4.1): p.add([(-.02, 0, 0), (.02, 0, 0), (.08, .14, 0), (-.06, .15, .02)], TWO, PLAST, M=T(0, .76, 0) @ R('Y', a+seed) @ R('X', .45))
 
 def lamp(ch, at):
     p = Prop(ch, 'lamp', at, .75); h = 6.2      # arm towards +X: head at x = 1.8
@@ -242,11 +244,11 @@ def balcony(ch, at):
     p = Prop(ch, 'balcony', at, .7, ground=False)      # wall on z = 0, platform to z = 1.1, 3.2 wide, floor top y = 0.1
     W = 1.6; p.box((0, .05, .55), (3.2, .10, 1.10), CONC, .015, n=8, e=20); p.box((0, .02, 1.10), (3.24, .16, .05), STEEL, .01, n=8, e=20); p.box((W, .02, .55), (.05, .16, 1.10), STEEL, .01, both=True, n=8, e=20)
     for y, r in ((1.02, .026), (.22, .014)): p.bar((-W, y, 1.08), (W, y, 1.08), r, STEEL); p.bar((W, y, 0), (W, y, 1.08), r, STEEL, both=True)
-    for i in range(17): p.bar((-W+.2*i, .1, 1.08), (-W+.2*i, 1.02, 1.08), .010 if i % 4 else .020, STEEL, n=5)
-    for i in range(5): p.bar((W, .1, .1+.21*i), (W, 1.02, .1+.21*i), .010, STEEL, n=5, both=True)
+    for i in range(17): p.bar((-W+.2*i, .1, 1.08), (-W+.2*i, 1.02, 1.08), .012 if i % 4 else .022, STEEL, n=3 if i % 4 else 4)
+    for i in range(5): p.bar((W, .1, .1+.21*i), (W, 1.02, .1+.21*i), .012, STEEL, n=3, both=True)
     for x in (.9, ): p.bar((x, -.02, .85), (x, -.55, .02), .025, STEEL, both=True, sq=True)
-    p.rbox(.62, .30, .30, .03, A, M=T(-1.1, .26, .25), n=14); p.cyl(.14, .26, B, M=T(.95, .24, .85), n=12, r2=.17); p.bar((-.3, 1.10, .9), (1.5, 1.14, .9), .006, RUB, n=4)
-    for x, w, h in ((.05, .36, .52), (.55, .30, .40), (1.0, .42, .60)): p.plate([(0, 0), (w, .01), (w*.97, -h), (w*.5, -h*1.03), (.02, -h*.98)], .012, CLOTH, M=T(x, 1.12, .895), chip=0)
+    p.rbox(.62, .30, .30, .03, A, M=T(-1.1, .26, .25), n=14); p.cyl(.14, .26, B, M=T(.95, .24, .85), n=10, r2=.17); p.bar((-.3, 1.10, .9), (1.5, 1.14, .9), .006, RUB, n=4)
+    for x, w, h in ((.05, .36, .52), (.55, .30, .40), (1.0, .42, .60)): p.add([(0, 0, 0), (w, .01, 0), (w*.97, -h, .02), (.02, -h*.98, -.01)], TWO, CLOTH, M=T(x, 1.12, .895), chip=0)
 
 def escape(ch, at):
     p = Prop(ch, 'escape', at, .6, ground=False)      # one storey (4 m) of an iron fire escape: wall z = 0, 3.4 wide
@@ -262,16 +264,16 @@ def escape(ch, at):
 
 def awning(ch, at):
     p = Prop(ch, 'awning', at, .7, ground=False)      # wall z = 0, top y = 0, 3 m wide, 1.5 deep
-    n, m = 13, 7; v, f = [], []; 
+    n, m = 7, 5; v, f = [], []; 
     for j in range(m):
         t = j/(m-1); z = 1.5*t; y = -.62*t-.10*math.sin(t*pi)*-1*.6
-        for i in range(n): x = -1.5+3*i/(n-1); v.append((x, y-.035*math.sin(pi*((i % 3)/3))*math.sin(t*pi), z))
+        for i in range(n): x = -1.5+3*i/(n-1); v.append((x, y-.035*(i % 2)*math.sin(t*pi), z))
     for j in range(m-1):
         for i in range(n-1): f.append((j*n+i, (j+1)*n+i, (j+1)*n+i+1, j*n+i+1))
     k = len(v); v += [(a, b-.03, c) for a, b, c in v]; f += [tuple(reversed([a+k for a in q])) for q in f]; p.add(v, f, CLOTH, chip=0, tag='awn')
-    val = []; 
-    for i in range(10): x = -1.5+3*i/10; val += [(x+.02, -.20), (x+.15, -.27), (x+.28, -.20)]
-    p.plate([(-1.5, 0)]+val+[(1.5, 0)], .014, CLOTH, M=T(0, -.60, 1.485), chip=0, tag='awn')
+    o = [(-1.5, 0)]
+    for i in range(10): x = -1.5+3*i/10; o += [(x+.02, -.19), (x+.15, -.27)]
+    o += [(1.48, -.19), (1.5, 0)]; k = len(o); p.add([(a, b, c) for c in (0, .012) for a, b in o], [tuple(range(k, 2*k)), tuple(reversed(range(k)))], CLOTH, M=T(0, -.60, 1.485), chip=0, tag='awn')
     im = np.zeros((10, 300)); im[:, (np.arange(300) // 15) % 2 == 0] = 1; p.decal('awn', T(0, 2, 1) @ R('X', -pi/2) @ T(0, 0, -5), 3.0, 3.4, im, (.82, .80, .74)); p.decal('awn', T(0, -.72, 1.3), 3.0, .5, im, (.82, .80, .74))
     for x in (1.47,): p.bar((x, -.03, 0), (x, -.63, 1.48), .018, STEEL, both=True); p.bar((x, -.75, .02), (x, -.63, 1.40), .016, STEEL, both=True)
     p.bar((-1.5, -.63, 1.48), (1.5, -.63, 1.48), .018, STEEL); p.box((0, .0, .04), (3.06, .12, .10), STEEL, .01, n=8, e=20)
@@ -279,9 +281,8 @@ def awning(ch, at):
 def tank(ch, at):
     p = Prop(ch, 'tank', at, .55)      # roof water tank: 2.0 wide, 3.9 high
     n = 20
-    for i in range(n): a = 2*pi*(i+.5)/n; p.rbox(.305, 1.66, .05, .012, WOOD, M=R('Y', a) @ T(0, 2.43, .93), n=8, e=12)
-    p.cyl(.92, 1.6, STEEL, M=T(0, 2.42, 0), n=20)
-    for y in (1.78, 2.2, 2.65, 3.08): p.ring(.965, .014, STEEL, M=T(0, y, 0), n=28, m=4)
+    p.lathe([(.955, 1.60), (.955, 3.26)], WOOD, n=24, seams=[lambda x, y, z: np.abs((np.arctan2(z, x)/(2*pi)*26) % 1-.5)*.23])
+    for y in (1.78, 2.2, 2.65, 3.08): p.ring(.965, .014, STEEL, M=T(0, y, 0), n=24, m=3)
     p.lathe([(1.06, 3.22), (1.06, 3.26), (.12, 3.82), (.10, 3.90), (1e-4, 3.92)], A, n=20, cap=False); p.lathe([(1e-4, 3.20), (1.05, 3.215)], STEEL, n=20, cap=False)
     p.box((0, 1.55, 0), (1.9, .10, .14), STEEL, n=8, e=20); p.box((0, 1.55, .6), (1.9, .10, .14), STEEL, n=8, e=20); p.box((0, 1.55, -.6), (1.9, .10, .14), STEEL, n=8, e=20)
     for z in (.62, -.62): p.bar((.62, 0, z), (.62, 1.52, z), .05, STEEL, both=True, sq=True); p.bar((-.62, .1, z), (.62, 1.45, z), .018, STEEL); p.bar((-.62, 1.45, z), (.62, .1, z), .018, STEEL); p.box((.62, .03, z), (.26, .06, .26), CONC, .01, both=True, n=8)
@@ -296,16 +297,16 @@ def hvac(ch, at):
     p.rbox(1.26, .80, 1.36, .03, A, M=T(0, .50, 0), n=20, e=14, seams=[lambda x, y, z: np.where(np.abs(x) > .5, z-.1, 9), lambda x, y, z: np.where(np.abs(z) > .6, x+.15, 9)])
     for z in (.33, -.33): p.lathe([(.29, -.02), (.30, .09), (.285, .10), (.26, .06), (.25, 0), (.03, 0)], STEEL, M=T(0, .90, z), n=22, cap=False); p.cyl(.06, .06, BARE, M=T(0, .93, z), n=10)
     for z in (.33, -.33):
-        for i in range(4): p.plate([(-.03, .05), (.05, .05), (.08, .24), (-.05, .24)], .01, RUB, M=T(0, .925, z) @ R('Y', i*pi/2+.3) @ R('X', pi/2))
+        for i in range(4): p.add([(-.03, .05, 0), (.05, .05, 0), (.08, .24, .02), (-.05, .24, 0)], TWO, BARE, M=T(0, .925, z) @ R('Y', i*pi/2+.3) @ R('X', pi/2))
         for a in (0, pi/2, pi/4, 3*pi/4): p.bar((.28*math.cos(a), .995, z+.28*math.sin(a)), (-.28*math.cos(a), .995, z-.28*math.sin(a)), .007, STEEL, n=4)
-        p.ring(.17, .007, STEEL, M=T(0, .995, z), n=18, m=4)
+        p.ring(.17, .007, STEEL, M=T(0, .995, z), n=14, m=3)
     for i in range(8): p.box((.632, .22+i*.07, .38), (.02, .022, .50), STEEL, .004, both=True, n=8)
 
 def pole(ch, at):
     p = Prop(ch, 'dish', at, .9, ground=False)      # antenna mast with dishes for roof edges, base y = 0, 3 m
     p.bar((0, 0, 0), (0, 3.0, 0), .035, STEEL, n=8); p.box((0, .03, 0), (.3, .06, .3), STEEL, .01)
     for y, d, r in ((2.0, (.8, .35, .6), .42), (1.3, (-.5, .3, .85), .30)):
-        o = np.array([0, y, 0])+norm(d)*.22; p.lathe([(.02, 0), (r*.55, r*.10), (r, r*.34), (r*1.01, r*.37), (r*.96, r*.37), (r*.5, r*.13), (.02, .03)], A, M=frame(o, d), n=20, cap=False); p.bar(o, o+norm(d)*r*.95, .010, STEEL, n=5); p.cyl(.03, .08, B, M=frame(o+norm(d)*r*.95, d), n=8); p.bar((0, y, 0), o, .025, STEEL)
+        o = np.array([0, y, 0])+norm(d)*.22; p.lathe([(.02, 0), (r*.55, r*.10), (r, r*.34), (r*1.01, r*.37), (r*.96, r*.37), (r*.5, r*.13), (.02, .03)], A, M=frame(o, d), n=16, cap=False); p.bar(o, o+norm(d)*r*.95, .010, STEEL, n=5); p.cyl(.03, .08, B, M=frame(o+norm(d)*r*.95, d), n=8); p.bar((0, y, 0), o, .025, STEEL)
     for i in range(6): p.bar((-.45+.02*i, 2.45+.09*i, 0), (.45-.02*i, 2.45+.09*i, 0), .008, BARE, n=5)
 
 def door(ch, at):

@@ -22,8 +22,9 @@ export function worldUV(g, su = 4, sv = su) {
   return g;
 }
 
+const CELL = 36, LOD_FAR = 40;
 export class Batcher {
-  constructor() { this.groups = new Map(); }
+  constructor() { this.groups = new Map(); this.cells = new Map(); }
   add(geo, mat, matrix, { uv = null, color = null } = {}) {
     const g = geo.clone();
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k);
@@ -39,8 +40,23 @@ export class Batcher {
     this.groups.get(mat).push(g);
     return g;
   }
+  // detailed props: `hi` up close, `lo` from LOD_FAR on, switched per CELL x CELL metres (three's LOD does it)
+  addLod(hi, lo, mat, matrix, o) {
+    const e = matrix.elements, x = Math.floor(e[12] / CELL), z = Math.floor(e[14] / CELL), k = x + ',' + z + mat.uuid;
+    if (!this.cells.has(k)) this.cells.set(k, { x: (x + 0.5) * CELL, z: (z + 0.5) * CELL, hi: new Batcher(), lo: new Batcher() });
+    const c = this.cells.get(k); c.hi.add(hi, mat, matrix, o); if (lo) c.lo.add(lo, mat, matrix, o); // no `lo`: only worth drawing up close
+  }
   build(parent, { shadows = false } = {}) {
     const meshes = [];
+    for (const c of this.cells.values()) {
+      const lod = new THREE.LOD(); lod.position.set(c.x, 0, c.z); parent.add(lod);
+      for (const [b, d] of [[c.hi, 0], [c.lo, LOD_FAR]]) {
+        const g = new THREE.Group(), [m] = b.build(g, { shadows }); lod.addLevel(g, d, 0.06); if (!m) continue;
+        m.geometry.translate(-c.x, 0, -c.z); m.geometry.computeBoundingSphere();
+        if (d) { m.userData.shadowTagged = true; m.receiveShadow = true; } // far copies throw no shadow
+      }
+    }
+    this.cells.clear();
     for (const [mat, list] of this.groups) {
       // homogenise attributes
       const hasColor = list.some((g) => g.attributes.color);
