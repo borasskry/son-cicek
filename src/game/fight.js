@@ -19,6 +19,10 @@ const LESSONS = {
   bickin: [() => `Bıçkın yumruğu çevirir: her vuruşunu ${key('SAVUN', 'C')} ile karşıla`, 'guard', 0],
   onarici: [() => 'Onarıcı diğerlerini iyileştiriyor: <b>önce onu</b> al', null, 0],
   vizilti: [() => `Vızıltı yukarıda: ${key('ATIŞ', 'K')} ya da zıplayıp vur`, 'shoot', 0],
+  ofkeli: [() => 'ÖFKELİ robot yarı canda hızlanır: önce <b>dengesini kır</b>', null, 0],
+  elektrikli: [() => 'ELEKTRİKLİ: üst üste yumruk atma, <b>ağır vur</b> ya da ateş et', null, 0],
+  zirhli: [() => 'ZIRHLI: dengesini <b>iki kez</b> kırman gerek', null, 0],
+  patlayan: [() => 'KARARSIZ düşünce patlar: <b>uzaklaş</b> ya da diğerlerine fırlat', null, 0],
   saatli: [() => 'Saatli patlar: uzaktan vur ya da <b>diğerlerine yumrukla</b>', 'attack', 0],
 };
 

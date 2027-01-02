@@ -2,6 +2,7 @@
 // the boss, story and collectibles stripped out. Between waves three flowers bloom in front of PAS-7:
 // walking into one picks it and the other two wither. One life; score + best (score, wave) per
 // difficulty in localStorage (guarded).
+import { promote, TRAIT_IDS } from '../game/elites.js';
 import * as THREE from 'three';
 import { LEVELS } from '../game/levels.js';
 import { Flower } from '../entities/flower.js';
@@ -93,6 +94,7 @@ export class ArenaMode {
         const e = g.spawnEnemy(type, pos, { yaw: Math.atan2(g.player.pos.x - pos.x, g.player.pos.z - pos.z) });
         e.maxHp = Math.round(e.maxHp * plan.hpMul); e.hp = e.maxHp;
         e.lastSeen.copy(g.player.pos); e.setState('alert');
+        if (this.wave >= 3 && (i === 1 || (this.wave >= 6 && i === 4) || (this.wave >= 9 && i % 3 === 0))) promote(e, TRAIT_IDS[(this.wave + i) % TRAIT_IDS.length]);
         this.waveEnemies.push(e); this.spawned++;
         g.glow.burst(pos.clone().setY(1), new THREE.Color(0.4, 1.4, 0.25), 24, 3, 0.7, 0.1, -1);
       });

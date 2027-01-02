@@ -14,6 +14,7 @@ import { Combat } from './combat.js';
 import { Bombs } from './bombs.js';
 import { Fight } from './fight.js';
 import { Workshop } from './workshop.js';
+import { promoteSome, promote } from './elites.js';
 import { Weapons } from './weapons.js';
 import { FollowCamera } from './camera.js';
 import { Cutscene } from './cutscene.js';
@@ -79,7 +80,7 @@ export class Game {
     this.ach = new Achievements(this);
     this.applySettings();
     this.enemies = []; this.flowers = []; this.interactables = []; this.checkpoints = [];
-    window.game = this; this._THREE = THREE; this._Enemy = Enemy;
+    window.game = this; this._THREE = THREE; this._Enemy = Enemy; this._promote = promote;
     const unlockAudio = () => { this.audio.init(); };
     addEventListener('pointerdown', unlockAudio); addEventListener('keydown', unlockAudio); addEventListener('touchstart', unlockAudio);
     this.input.onUnlock = () => { if (this.state === 'play' && !this.input.isTouch) this.pause(); };
@@ -243,6 +244,7 @@ export class Game {
     const sp = this.level.spawns;
     sp.flowers.forEach((f, i) => { const fl = new Flower(this, f.type, new THREE.Vector3(f.x, this.spawnY(f), f.z), { scale: f.scale }); fl.spawnIdx = i; fl.district = f.district; this.flowers.push(fl); });
     sp.enemies.forEach((e, i) => { const en = new Enemy(this, e.type, new THREE.Vector3(e.x, this.spawnY(e), e.z), { patrol: e.patrol, yaw: e.yaw ?? 0, dormant: e.dormant }); en.spawnIdx = i; this.enemies.push(en); });
+    if (this.diff.id !== 'kolay' && (this.world || this.levelIdx > 0)) promoteSome(this.enemies, this.diff.id === 'zor' ? 5 : 7, this.world ? 6 : 2, this.levelIdx || 0);
     for (const n of sp.notes) this.interactables.push(new NotePickup(this, { ...n, y: this.spawnY(n) }));
     for (const h of sp.holos) this.interactables.push(new HoloProjector(this, { ...h, y: this.spawnY(h) }));
     const cps = this.def.world ? beaconLayout(this.def.beacons, this.diff.cp).map((b) => ({ ...b, px: b.x, y: this.spawnY(b) })) : checkpointLayout(sp.checkpoints, this.diff.cp, { startZ: sp.player.pos.z, col: this.level.col, hazards: this.level.hazards, arena: this.def.arena });

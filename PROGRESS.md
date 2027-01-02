@@ -6,6 +6,7 @@
 - Yeni robot doğurmak: `game.spawnEnemy(tür, pos, { yaw, patrol, dormant, hpMul, alert })`. Robota yeni saldırı: tabloya bir satır.
 - Silahlar `src/game/weapons.js`: bitirilen robot silahını hep, başka türlü düşen %30 bırakır. KOLOS: 2. evrede parça fırlatır (savuşturulursa geri gider), süpürme evre başına 1/2/3 vuruş.
 - Bitirişler `src/game/finishers.js`: her robotun kendi vuruş dizisi (savurup fırlatma, tekme, arkaya dolanma, havada üçleme…), silaha göre değişir; kamera yaklaşır.
+- Seçkinler `src/game/elites.js`: Öfkeli, Elektrikli, Zırhlı, Kararsız. `spawnEnemy(tür, yer, { elite: 'zirhli' })`; seviyede her 7 robottan biri (Zor'da 5), kolayda yok; arenada 3. dalgadan sonra.
 - Test: `node tools/fighttest.cjs [url] [moves|duel]`. Son ölçüm (normal): yumruğa basıp duran bot Hantal ve Bıçkın'a 4 denemenin 4'ünde yeniliyor; parıltıya yanıt veren bot her robot grubunu yeniyor.
 
 ## Kontroller ve animasyonlar

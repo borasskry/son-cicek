@@ -57,7 +57,7 @@ export class Workshop {
   }
   // parts burst out of a fallen robot and find their way to PAS-7
   drop(e) {
-    const g = this.g, n = Math.max(1, Math.round((e.T?.points || 100) / 90)) + (g.fight.rank ? 1 : 0), c = e.chestPos();
+    const g = this.g, n = Math.max(1, Math.round((e.T?.points || 100) / 90)) * (e.elite ? 2 : 1) + (g.fight.rank ? 1 : 0), c = e.chestPos();
     for (let i = 0; i < n; i++) { const m = new THREE.Mesh(geo, mat), a = Math.random() * 6.28, r = 1.5 + Math.random() * 2.5; m.position.copy(c); g.scene.add(m); this.bits.push({ m, v: new THREE.Vector3(Math.cos(a) * r, 3 + Math.random() * 2.5, Math.sin(a) * r), t: -Math.random() * 0.25, y: e.pos.y + 0.12 }); }
     if (this.has('hasat')) { const P = g.player; if (!P.dead) P.hp = Math.min(P.maxHp, P.hp + 5); }
   }
