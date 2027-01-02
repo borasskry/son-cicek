@@ -16,7 +16,7 @@ export const SLOTS = [
   { css: '#8dff7a', eye: '#7dff6a', base: [0.42, 0.58, 0.42] },
   { css: '#ff7fd0', eye: '#ff6ac8', base: [0.62, 0.44, 0.58] },
 ];
-export const F = { dead: 1, shield: 2, volt: 4, wind: 8, away: 16, fight: 32 };
+export const F = { dead: 1, shield: 2, volt: 4, wind: 8, away: 16, hide: 64, run: 128 };
 const n0 = (v) => (Number.isFinite(v) ? v : 0);
 
 export class RemotePlayer {
@@ -46,8 +46,8 @@ export class RemotePlayer {
     const far = Math.hypot(a[0] - b[0], a[2] - b[2]) > 6; // respawned: no gliding across the city
     if (far) this.pos.set(b[0], b[1], b[2]); else this.pos.set(m(0) + b[4] * ahead, m(1), m(2) + b[6] * ahead);
     this.yaw = mixAngle(a[3], b[3], k); this.vel.set(b[4], b[5], b[6]); this.hp = b[7]; this.maxHp = Math.max(1, b[8]); this.flags = b[9];
-    this.dead = !!(this.flags & F.dead); this.away = !!(this.flags & F.away); this.ready = true;
-    const c = this.g.camera.cam.position, vis = this.g.level && Math.hypot(this.pos.x - c.x, this.pos.z - c.z) < 75; this.root.visible = this.shadow.visible = vis;
+    this.dead = !!(this.flags & F.dead); this.away = !!(this.flags & F.away); this.ready = true; this.hidden = !!(this.flags & F.hide); this.sprinting = !!(this.flags & F.run); this.onGround = !!b[10]?.onGround;
+    const c = this.g.camera.cam.position, vis = this.g.level && Math.hypot(this.pos.x - c.x, this.pos.z - c.z) < 75 && !this.hidden; this.root.visible = this.shadow.visible = vis;
     this.root.position.copy(this.pos); this.root.rotation.y = this.yaw; this.bubble.visible = !!(this.flags & F.shield);
     if (!vis) return;
     const gy = this.g.level.col.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.1, 0.1); this.shadow.position.set(this.pos.x, (isFinite(gy) ? gy : -100) + 0.02, this.pos.z);

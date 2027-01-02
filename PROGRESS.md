@@ -1,5 +1,11 @@
 # PROGRESS
 
+## Dövüş (Bora: "aynı tuşa 2-3 kez basınca ölüyor, bu olmasın")
+- Kurallar `src/game/fight.js` (stil, dersler, ağır çekim, açıklar), robotlar `src/entities/enemy.js`, tür ve saldırı tabloları `src/entities/enemyTypes.js`, Atölye `src/game/workshop.js`, geçici prosedürel dövüş pozları `src/entities/fightPoses.js` (GLB modelde atlanır).
+- Renk dili: sarı parıltı savuşturulur, kırmızı parıltıdan kaçılır; parıltı hep vuruştan 0,34 sn önce. Hafif vuruş dengeyi bitiremez; ağır vuruş, savuşturma, duvar ya da fırlatılan robot bitirir.
+- Yeni robot doğurmak: `game.spawnEnemy(tür, pos, { yaw, patrol, dormant, hpMul, alert })`. Robota yeni saldırı: tabloya bir satır.
+- Test: `node tools/fighttest.cjs [url] [moves|duel]`. Son ölçüm (normal): yumruğa basıp duran bot Hantal ve Bıçkın'a 4 denemenin 4'ünde yeniliyor; parıltıya yanıt veren bot her robot grubunu yeniyor.
+
 ## Kontroller ve animasyonlar
 - Dokunmatik: koşu halkası, ölü bölge, düğmeden kamera çevirme, kenara denk gelen ve çok kısa dokunuşlar, düğme boyutu ayarı, ATIL/ATIŞ dolum halkası.
 - Yeni poz karıştırmalı animatör (`robotModel.js`), düşmanlara türe özel yürüyüş ve saldırı pozları. Test: `node tools/controltest.cjs`.

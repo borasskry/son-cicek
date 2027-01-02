@@ -118,7 +118,7 @@ export class Enemy {
   }
   canSeePlayer(d) {
     const p = this.foe;
-    if (p.dead) return false;
+    if (p.dead || p.hidden) return false;
     if (d < 3.5) return true;
     if (d > this.T.sight) return false;
     const to = p.pos.clone().sub(this.pos); const a = Math.abs(angleDiff(this.yaw, Math.atan2(to.x, to.z)));

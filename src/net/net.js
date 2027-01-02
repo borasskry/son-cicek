@@ -14,6 +14,8 @@ export const MAX_PLAYERS = 4;
 const VERSION = 2, HELP_R = 2.1, HELP_T = 2.2, BLEED = 25;
 const clampN = (v, a, b) => (Number.isFinite(+v) ? Math.max(a, Math.min(b, +v)) : a);
 const cleanName = (s) => String(s || '').replace(/[\p{C}<>&]/gu, '').trim().slice(0, 14) || 'PAS-7';
+// text from the other side: words, line breaks and bold, nothing else
+const rich = (s) => String(s ?? '').slice(0, 300).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/&lt;(\/?b|br)&gt;/g, '<$1>');
 const v3 = (a) => new THREE.Vector3(clampN(a?.[0], -999, 999), clampN(a?.[1], -999, 999), clampN(a?.[2], -999, 999));
 const arr = (v) => [r2(v.x), r2(v.y), r2(v.z)];
 const plain = (o) => { const q = {}; for (const k in o || {}) { const v = o[k]; if (v === true || typeof v === 'string') q[k] = v; else if (typeof v === 'number' && v) q[k] = r2(v); } return q; };
@@ -21,7 +23,7 @@ const plain = (o) => { const q = {}; for (const k in o || {}) { const v = o[k]; 
 const OPEN = new Set(['broken', 'down', 'airborne', 'launched']), LIGHT = new Set(['jab', 'hook']);
 // sounds the other side makes by itself
 const OWN = new Set(['explode', 'mend', 'block', 'hit', 'hitHeavy']);
-const FX = ['shockwave', 'enemyShoot', 'telegraph', 'rootSpike', 'cue'];
+const FX = ['shockwave', 'enemyShoot', 'telegraph', 'rootSpike', 'cue', 'arc'];
 
 export class Net {
   constructor(g) {
@@ -33,6 +35,8 @@ export class Net {
   get guest() { return this.role === 'guest'; }
   get now() { return performance.now() / 1000; }
   get others() { return [...this.players.values()].filter((p) => p.ready); }
+  // the host's clock, as near as a guest can tell
+  get time() { return this.guest && this.live && this.clockOff !== undefined ? this.now + this.clockOff : this.g.time; }
   get name() { return cleanName(this.g.save.netName); }
   // every robot standing in the world, mine first
   get bodies() { return [this.g.player, ...this.others]; }
@@ -120,6 +124,8 @@ export class Net {
     if (m.k === 'end') return this.alone('Oda sahibi oyunu kapattı.');
     if (!this.live) return;
     if (m.k === 's') {
+      if (Number.isFinite(m.c)) { const o = m.c - this.now; this.clockOff = this.clockOff === undefined || Math.abs(o - this.clockOff) > 1 ? o : Math.max(o, this.clockOff + (o - this.clockOff) * 0.02); }
+      if (m.h && this.g.world) for (const [k, a, hud] of m.h) { const M = this.mission(k); if (!M) continue; if (a) M.fastIn(a); M._hud = hud; M._hudT = this.now + 0.5; }
       for (const [slot, s] of m.p || []) { const p = this.players.get(slot); if (p?.root) p.push(m.t, s, this.now); }
       for (const e of m.e || []) { const r = this.byId(e[0]); if (r?.net) r.net.push(m.t, e, this.now); }
       if (m.b && this.g.boss?.net) this.g.boss.net.push(m.t, m.b, this.now);
@@ -169,6 +175,9 @@ export class Net {
       case 'die': if (!from) { const r = this.byId(e.id); if (r && !r.dead) { this.kills.add(e.id); r.hp = 0; r.die(); } } break;
       case 'hurt': if (!from && e.to === this.slot) g.player.damage(clampN(e.n, 0, 200), e.p ? v3(e.p) : null, e.i || undefined, e.s === 'boss' ? g.boss : this.byId(e.s)); break;
       case 'boss': if (!from) this.bossStarts(false); break;
+      case 'mu': { const M = from && this.mission(e.m); if (M?.acts.includes(e.a)) { this.as(from, () => M[e.a](clampN(e.i, 0, 9), from)); } break; }
+      case 'ms': if (!from) { const M = this.mission(e.m); if (e.a === 'slick') M?.slick?.(v3(e.p)); else if (e.a === 'out' && e.to === this.slot) M?.out?.(); } break;
+      case 'tell': if (!from) this.told(e); break;
       case 'phase': if (!from) { if (g.boss) { g.boss.lastPhase = e.n; this.phase((n) => g.onBossPhase(n), e.n); } } break;
       case 'wipe': if (!from) this.wipe(); break;
     }
@@ -201,13 +210,14 @@ export class Net {
     if (this.guest) wrap(g.combat, 'blast', (go) => (...a) => { const c = g.combat, was = Object.hasOwn(c, 'targets') ? c.targets : null; c.targets = () => []; try { return go(...a); } finally { if (was) c.targets = was; else delete c.targets; } }); // the host counts what it does to robots
     if (this.host) {
       for (const f of FX) wrap(g.combat, f, (go) => (...a) => { if (!me.deep) me.emit({ k: 'fx', f, a: a.map((v) => me.pack(v)) }); me.deep = (me.deep || 0) + 1; try { return go(...a); } finally { me.deep--; } });
-      wrap(g.audio, 'play', (go) => (n, pos, a) => { if ((me.simming || me.actor) && !me.deep && pos?.isVector3 && !OWN.has(n)) me.emit({ k: 'snd', n, p: arr(pos), ...(typeof a === 'number' || typeof a === 'string' ? { a } : {}) }); return go(n, pos, a); });
+      wrap(g.audio, 'play', (go) => (n, pos, a) => { if ((me.simming || me.actor) && !me.deep && pos?.isVector3 && (me.onMission || !OWN.has(n))) me.emit({ k: 'snd', n, p: arr(pos), ...(typeof a === 'number' || typeof a === 'string' ? { a } : {}) }); return go(n, pos, a); });
       wrap(g, 'bossIntro', (go) => () => { me.emit({ k: 'boss' }); if (me.near(g.boss.center, 45) && g.state === 'play') go(); else me.bossStarts(true, true); });
       wrap(g, 'onBossPhase', (go) => (ph) => { me.emit({ k: 'phase', n: ph }); me.phase(go, ph); });
       wrap(g, 'onEnemyKilled', (go) => (e) => { if (e.nid != null) { me.emit({ k: 'die', id: e.nid }); } const w = me.felled; me.felled = true; try { return go(e); } finally { me.felled = w; } });
       if (g.boss) this.tough(g.boss, 0.7);
     } else if (g.boss) this.mirror(g.boss, true);
-    g.enemies.forEach((e) => this.adopt(e));
+    g.enemies.forEach((e) => this.adopt(e)); this.hookMissions();
+    wrap(g.combat, 'healBeam', (go) => (...a) => { me.deep = (me.deep || 0) + 1; try { return go(...a); } finally { me.deep--; } });
   }
   unhook(keep) {
     for (const f of (this.undo || []).reverse()) f(); this.undo = null; this.stopWorker();
@@ -223,12 +233,13 @@ export class Net {
   }
   // run something on behalf of a friend: their points, no pause or shake over here
   as(from, fn) { const g = this.g, hs = g.stopT; this.actor = from; try { return fn(); } finally { this.actor = null; g.stopT = hs; } }
-  born(e) { return { k: 'born', id: e.nid, t: e.type, p: arr(e.pos), y: r2(e.yaw), m: r2(e.maxHp), h: r2(e.hp) }; }
+  born(e) { return { k: 'born', id: e.nid, t: e.type, p: arr(e.pos), y: r2(e.yaw), m: r2(e.maxHp), h: r2(e.hp), x: e.big ? 1 : 0 }; }
   birth(d) {
-    const g = this.g; if (this.byId(d.id) || g.enemies.length > 120) return; let e;
-    try { e = new g._Enemy(g, String(d.t), v3(d.p), { yaw: +d.y || 0 }); } catch { return; }
-    e.nid = String(d.id); e.maxHp = +d.m || e.maxHp; e.hp = +d.h || e.hp; g.enemies.push(e); this.adopt(e);
-    g.glow.burst(e.chestPos(), new THREE.Color(0.5, 1.6, 0.3), 24, 3, 0.7, 0.2);
+    const g = this.g; if (this.byId(d.id) || g.enemies.length > 160) return; let e;
+    const own = { saksagan: 'market', bocek: 'garden' }[d.t];
+    try { e = own ? this.mission(own)?.puppet({ p: v3(d.p).toArray(), x: d.x }) : new g._Enemy(g, String(d.t), v3(d.p), { yaw: +d.y || 0 }); } catch { return; }
+    if (!e) return; e.nid = String(d.id); e.maxHp = +d.m || e.maxHp; e.hp = +d.h || e.hp; g.enemies.push(e); this.adopt(e);
+    if (!own) g.glow.burst(e.chestPos(), new THREE.Color(0.5, 1.6, 0.3), 24, 3, 0.7, 0.2);
   }
   byId(id) { if (id === 'boss') return this.g.boss; const E = this.g.enemies; if (this._ix?.src !== E || this._ix.n !== E.length) { this._ix = new Map(E.map((e) => [e.nid, e])); this._ix.src = E; this._ix.n = E.length; } return this._ix.get(id); }
   flowerId(f) { return f.spawnIdx ?? (f.nid ||= 'x' + this.extraN++); }
@@ -256,7 +267,7 @@ export class Net {
     if (!r.dead && r.T && (i.kind === 'gale' || (i.kind === 'slam' && r.T.mass < 2.5))) r.vel.y = i.kind === 'gale' ? 5 : 4;
   }
   // robot row = [id, x, y, z, yaw, vx, vz, state, t, hp, attackP, flags, poise, attack, aim, mending]
-  row(e) { return [e.nid, r2(e.pos.x), r2(e.pos.y), r2(e.pos.z), r2(e.yaw), r2(e.vel.x), r2(e.vel.z), e.state, r2(e.t), Math.round(e.hp), r2(e.attackP || 0), (e.frozen ? 1 : 0) | (e.ctlT > 0 ? 2 : 0) | (e.guardBroken > 0 ? 4 : 0) | (e.sees ? 8 : 0) | (e.turnT > this.g.time ? 32 : 0), Math.round(e.poise ?? 0), e.atk ? e.atkId : 0, r2(e.aim || 0), e.mending?.nid ?? -1]; }
+  row(e) { return [e.nid, r2(e.pos.x), r2(e.pos.y), r2(e.pos.z), r2(e.yaw), r2(e.vel.x), r2(e.vel.z), e.state, r2(e.t || 0), Math.round(e.hp), r2(e.attackP || 0), (e.frozen ? 1 : 0) | (e.ctlT > 0 ? 2 : 0) | (e.guardBroken > 0 ? 4 : 0) | (e.sees ? 8 : 0) | (e.turnT > this.g.time ? 32 : 0), Math.round(e.poise ?? 0), e.atk ? e.atkId : 0, r2(e.aim || 0), e.mending?.nid ?? -1]; }
   show(e, dt, boss) {
     e.flash = Math.max(0, e.flash - dt * (boss ? 7 : 4));
     if (e.dead) { this.showDead(e, dt, boss); return; }
@@ -282,7 +293,7 @@ export class Net {
     const on = typeof a === 'number' && e.state === 'laser'; if (!e.beam) return; e.beam.visible = on; if (!on) return;
     const eye = new THREE.Vector3(); e.rig.parts.eyeGroups[0].getWorldPosition(eye); e.beam.position.set(eye.x, 0.75, eye.z); e.beam.rotation.y = a; e.beam.scale.set(1 + Math.sin(this.g.time * 50) * 0.2, 1, 1);
   }
-  showDead(e, dt, boss) { if (boss) { delete e.update; e.update(dt); this.mirrorBossDead = true; return; } e.deadT += dt; if (e.deadT > (e.T.bomb ? 0 : 0.8) && e.alive) e.explode(); else e.present?.(dt); }
+  showDead(e, dt, boss) { if (boss) { delete e.update; e.update(dt); this.mirrorBossDead = true; return; } e.deadT += dt; if (e.explode && e.deadT > (e.T.bomb ? 0 : 0.8) && e.alive) e.explode(); else e.present?.(dt); }
 
   // ---------------------------------------------------------------- who a robot goes for (host)
   foe(e) {
@@ -294,10 +305,27 @@ export class Net {
   }
   hurt(p, n, from, info, src) { this.emit({ k: 'hurt', to: p.slot, n: r2(n), p: from ? arr(from) : 0, i: info ? plain(info) : 0, s: src ? (src === this.g.boss ? 'boss' : src.nid) : undefined }); }
 
+  // ---------------------------------------------------------------- missions: the host runs them, guests watch and ask
+  mission(key) { return this.g.world?.missions?.find((m) => m.y.key === key); }
+  hot() {
+    const g = this.g, out = []; for (const M of g.world?.missions || []) if (!M.done && g.world.awake(M.y, 75)) { const a = M.fast(), h = M._hudT > this.now ? M._hud : 0; if (a || h) out.push([M.y.key, a || 0, h]); }
+    return out.length ? out : undefined;
+  }
+  tell(M, w, t, d, who) { if (this.host && this.live && !this.hush) this.emit({ k: 'tell', m: M.y.key, w, t, d, who }); }
+  told(e) { const M = this.mission(e.m), t = rich(e.t); if (M?.here) { if (e.w === 'say') this.g.world.say(t, rich(e.who), clampN(e.d, 1, 8)); else this.g.ui.toast(t, clampN(e.d, 1, 8)); } }
+  hookMissions() {
+    const W = this.g.world, H = W?.hud, me = this; if (!H) return; const set = H.set;
+    H.set = function (M, o) { if (me.host) { M._hud = { ...o, bar: o.bar === undefined ? undefined : r2(o.bar), mark: undefined }; M._hudT = me.now + 0.3; } if (M.here) set.call(H, M, o); }; this.undo.push(() => { delete H.set; });
+  }
+  guestHud() {
+    const g = this.g, H = g.world?.hud; if (!H) return;
+    for (const M of g.world.missions) if (M._hud && M._hudT > this.now && !M.done && M.here && !M.tune) { const h = M._hud; H.set(M, { label: g.player.hidden && M.in ? 'Saklanıyorsun' : String(h.label || ''), color: /^#[0-9a-f]{3,8}$/i.test(h.color) ? h.color : undefined, pips: Array.isArray(h.pips) ? h.pips.slice(0, 9).map((v) => clampN(v, 0, 3)) : undefined, bar: h.bar }); }
+  }
+
   // ---------------------------------------------------------------- the world: one picture, applied as often as it comes
   picture() {
     const g = this.g, W = g.world, b = g.boss;
-    return { d: [...this.deadIds()], f: g.flowers.filter((f) => !f.alive).map((f) => this.flowerId(f)), y: W.yards.map((y) => (y.locked ? 1 : 0) | (y.cleared ? 2 : 0) | (y.taken ? 4 : 0)), s: g.secrets.map((s) => (s.broken ? 1 : 0)), b: b ? (b.active ? 1 : 0) | (b.dead ? 2 : 0) : 0, m: W.missions ? W.missions.map((m) => m.snap()) : undefined };
+    return { d: [...this.deadIds()], f: g.flowers.filter((f) => !f.alive).map((f) => this.flowerId(f)), y: W.yards.map((y) => (y.locked ? 1 : 0) | (y.cleared ? 2 : 0) | (y.taken ? 4 : 0)), s: g.secrets.map((s) => (s.broken ? 1 : 0)), b: b ? (b.active ? 1 : 0) | (b.dead ? 2 : 0) : 0, m: Object.fromEntries(W.missions.map((m) => [m.y.key, m.netSnap()])), a: g.enemies.filter((e) => typeof e.nid === 'string' && e.alive).map((e) => e.nid) };
   }
   deadIds() { const g = this.g; for (const e of g.enemies) if (e.dead && e.nid != null) this.kills.add(e.nid); for (const i of g.deadSpawns) this.kills.add(i); return this.kills; }
   world(w) {
@@ -310,7 +338,9 @@ export class Net {
     });
     for (const id of w.f || []) { const f = this.flowerById(id); if (f?.alive) this.pick(f); }
     (w.s || []).forEach((v, i) => { if (v && g.secrets[i] && !g.secrets[i].broken) g.secrets[i].breakBarricade(!this.near(g.secrets[i].bar || g.player.pos, 40)); });
-    if (w.m && W.missions) w.m.forEach((s, i) => { const M = W.missions[i]; if (M && s) { const key = JSON.stringify(s); if (M._netKey !== key) { M._netKey = key; M.restore(s); } } });
+    for (const M of W.missions) { const s = w.m?.[M.y.key]; if (s) { const key = JSON.stringify(s); if (M._netKey !== key) { M._netKey = key; M.netRestore(s); } } }
+    // robots that left without falling (a thief, bugs after a lost round)
+    if (w.a) { const A = new Set(w.a); g.enemies = g.enemies.filter((e) => { if (typeof e.nid !== 'string' || e.dead || A.has(e.nid)) return true; e.alive = false; e.dispose(); return false; }); }
     if (w.b & 2 && g.boss && !g.boss.dead) { const b = g.boss; b.hp = 0; b.dead = true; b.deadT = 0; b.active = true; if (b.beam) b.beam.visible = false; g.onBossDefeated(b); }
   }
   // a flower belongs to the whole team: everyone gets its gift
@@ -355,7 +385,7 @@ export class Net {
   // my own way back; the fight goes on for the others
   respawn() {
     if (!this.live || this.full) return false; const g = this.g, p = g.player;
-    p.reset(); p.setPosition(g.cp.pos, g.cp.yaw); g.camera.snap(p.pos, g.cp.yaw + Math.PI); this.stand(); g.ui.toast('Kontrol noktasındasın. Arkadaşların haritada', 3); return true;
+    p.reset(); p.setPosition(g.cp.pos, g.cp.yaw); g.camera.snap(p.pos, g.cp.yaw + Math.PI); for (const M of g.world.missions) { if (M.in) M.unhide(); M.stop?.(); } this.stand(); g.ui.toast('Kontrol noktasındasın. Arkadaşların haritada', 3); return true;
   }
   wipe() { this.full = true; try { this.g.respawn(); } finally { this.full = false; } this.stand(); }
   stand() { const g = this.g; g.ui.show('dead', false); this.lobby.down(false); g.state = 'play'; g.player.invuln = 2; }
@@ -375,7 +405,7 @@ export class Net {
   // ---------------------------------------------------------------- per frame
   mine() {
     const g = this.g, P = g.player, st = g.state, away = st === 'paused' || st === 'note' || (document.hidden && !this.worker);
-    return [r2(P.pos.x), r2(P.pos.y), r2(P.pos.z), r2(P.visYaw ?? P.yaw), r2(P.vel.x), r2(P.vel.y), r2(P.vel.z), Math.round(P.hp), P.maxHp, (P.dead ? F.dead : 0) | (P.shield > 0 ? F.shield : 0) | (P.overcharge > 0 ? F.volt : 0) | (P.wind > 0 ? F.wind : 0) | (away ? F.away : 0), this.pose || {}];
+    return [r2(P.pos.x), r2(P.pos.y), r2(P.pos.z), r2(P.visYaw ?? P.yaw), r2(P.vel.x), r2(P.vel.y), r2(P.vel.z), Math.round(P.hp), P.maxHp, (P.dead ? F.dead : 0) | (P.shield > 0 ? F.shield : 0) | (P.overcharge > 0 ? F.volt : 0) | (P.wind > 0 ? F.wind : 0) | (away ? F.away : 0) | (P.hidden ? F.hide : 0) | (P.sprinting ? F.run : 0), this.pose || {}];
   }
   // false: this player's game stands still (menu, note) but the shared city must not
   get busy() { return this.live && (this.g.state === 'paused' || this.g.state === 'note'); }
@@ -389,14 +419,14 @@ export class Net {
       for (const e of g.enemies) if (e.nid == null && !e.dead) { e.nid = 'd' + this.dynN++; this._ix = null; this.adopt(e); this.emit(this.born(e)); }
       for (const [id, p] of this.players) if (p.seen && now - p.seen > 12) this.left(id);
     } else {
-      const q = now - this.lastHost; this.lobby.quiet(q > 2.5); if (q > 40) { this.alone('Oda sahibiyle bağlantı koptu.'); return; }
+      this.guestHud(); const q = now - this.lastHost; this.lobby.quiet(q > 2.5); if (q > 40) { this.alone('Oda sahibiyle bağlantı koptu.'); return; }
     }
     this.clock += dt; if ((this.acc += dt) < 1 / this.link.hz) return; this.acc = Math.min(this.acc - 1 / this.link.hz, 1 / this.link.hz);
     const t = Math.round(now * 1000) / 1000, ev = this.out.splice(0);
     if (this.guest) { this.link.send({ k: 'p', t, p: this.mine(), ev: ev.length ? ev : undefined }, this.hostId); if (this.pose) this.pose.land = 0; return; }
     if (!this.players.size) return;
     const e = g.enemies.filter((q) => !q.dead && q.nid != null && (!g.world || g.world.awake(q.pos))).map((q) => this.row(q)), b = g.boss;
-    const m = { k: 's', t, p: [[0, this.mine()], ...this.others.filter((q) => q.raw).map((q) => [q.slot, q.raw])], e, ev: ev.length ? ev : undefined };
+    const m = { k: 's', t, c: r2(g.time), h: this.hot(), p: [[0, this.mine()], ...this.others.filter((q) => q.raw).map((q) => [q.slot, q.raw])], e, ev: ev.length ? ev : undefined };
     if (b?.active && !b.dead) m.b = ['boss', r2(b.pos.x), r2(b.pos.y), r2(b.pos.z), r2(b.yaw), r2(b.vel.x), r2(b.vel.z), b.state, r2(b.t), Math.round(b.hp), r2(b.atkP || 0), b.open ? 16 : 0, Math.round(b.poise || 0), b.atkType || 'slam', b.beam?.visible ? r2(b.beam.rotation.y) : null];
     this.wT = (this.wT || 0) + 1; if (this.wT % 4 === 0) { const w = this.picture(), k = JSON.stringify(w); if (k !== this.wKey || !(this.wNext > now)) { this.wKey = k; this.wNext = now + 2.5; m.w = w; } }
     this.link.send(m); if (this.pose) this.pose.land = 0;

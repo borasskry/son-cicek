@@ -26,7 +26,7 @@ const { chromium, devices } = require('playwright');
   const shot = async (n) => { if (!dir) return; await p.evaluate(() => T.draw()); await p.screenshot({ path: `${dir}/${n}.png` }); };
   ok('playing', await p.evaluate(() => game.state === 'play'));
   const fl = await p.evaluate(() => ({ types: [...new Set(game.flowers.map((f) => f.type))], kok: game.flowers.filter((f) => f.type === 'kok').map((f) => !!f.sealed) }));
-  ok('no common golden flower', !fl.types.includes('isik') && fl.types.length === 9, fl.types); ok('4 Kök Çiçeği sealed', fl.kok.length === 4 && fl.kok.every(Boolean));
+  ok('no common golden flower', !fl.types.includes('isik') && fl.types.length === 9, fl.types); ok('5 Kök Çiçeği sealed', fl.kok.length === 5 && fl.kok.every(Boolean));
   const gain = await p.evaluate(() => { const g = game, out = {}; for (const t of ['ates', 'buz', 'volt', 'kalkan', 'ruzgar', 'yildiz', 'sifa']) { g.bombs.inv = {}; const f = g.flowers.find((q) => q.alive && q.type === t && !q.extra); g.collectFlower(f); out[t] = g.bombs.inv[t]; } return out; });
   ok('each colour gives its bomb', Object.values(gain).every((n) => n === 1), gain);
   const two = [['hantal', -0.8, 7], ['cakal', 1, 7.6], ['hantal', 2.4, 8]], run = (t, list = two) => p.evaluate(([t, list]) => { T.arena(list); T.hp = T.e.map((e) => e.hp); T.toss(t); T.boom(); }, [t, list]);

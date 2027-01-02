@@ -13,6 +13,7 @@ import { disposeTree } from '../core/dispose.js';
 import { Combat } from './combat.js';
 import { Bombs } from './bombs.js';
 import { Fight } from './fight.js';
+import { Workshop } from './workshop.js';
 import { FollowCamera } from './camera.js';
 import { Cutscene } from './cutscene.js';
 import { Player, PLAYER_LOOK } from '../entities/player.js';
@@ -112,7 +113,7 @@ export class Game {
     this.sparks = new Sparks(this.scene, 1200);
     this.splashes = new RainSplashes(this.scene); this.splashes.setRate(this.q.splash || 0);
     this.steam = new SteamPlumes(this.scene); this.steam.setRate(this.q.steam ?? 1);
-    this.combat = new Combat(this); this.bombs = new Bombs(this); this.fight = new Fight(this);
+    this.combat = new Combat(this); this.bombs = new Bombs(this); this.fight = new Fight(this); this.workshop = new Workshop(this);
     // GLB characters (models.js): loaded before the entities exist; a failed or slow file leaves the
     // procedural robot in place (preloadModels never throws, each file has its own timeout)
     this.ui.setLoading(0.85, 'Robotlar uyanıyor…'); await nextFrame();
@@ -199,7 +200,7 @@ export class Game {
     this.ui.holoSub(null);
   }
   loadLevel(idx) {
-    this.timers = [];
+    this.timers = []; this.workshop.clear();
     this.clearLevel();
     this.levelIdx = idx;
     const def = this.arenaMode?.active ? this.arenaMode.def : this.levels[idx];
@@ -216,7 +217,7 @@ export class Game {
     // player
     if (!this.player.root.parent) this.player.addTo(this.scene);
     this.levelDiff = this._runDiff || this.save.difficulty || 'normal'; this._runDiff = null;
-    this.player.maxHp = this.diff.playerHp;
+    this.player.maxHp = this.diff.playerHp + (this.workshop.has('zirh') ? 25 : 0);
     this.player.reset();
     const sp = this.level.spawns;
     this.player.setPosition(sp.player.pos, sp.player.yaw ?? Math.PI);
@@ -459,7 +460,7 @@ export class Game {
     if (e.spawnIdx != null) this.deadSpawns?.add(e.spawnIdx);
     this.kills++; this.addCombo(2);
     this.addScore(e.T ? e.T.points : 500, e.T ? e.T.name : '', e.chestPos(), '#ff9ab0');
-    this.hitStop(0.09);
+    this.hitStop(0.09); this.workshop.drop(e);
   }
   onPlayerHit() { this.combo = 0; this.comboT = 0; this.damageTaken++; }
   onPlayerDied() {
@@ -479,7 +480,8 @@ export class Game {
     const p = this.player;
     p.reset(); p.setPosition(this.cp.pos, this.cp.yaw);
     this.camera.snap(p.pos, this.world ? this.cp.yaw + Math.PI : this.camera.yaw);
-    for (const e of this.enemies) if (!e.dead) { e.pos.copy(e.home); e.hp = e.maxHp; e.setState('patrol'); e.hitTaken = false; e.bar.visible = false; e.vel.set(0, 0, 0); }
+    this.world?.onRespawn();
+    for (const e of this.enemies) if (!e.dead && e.home) { e.pos.copy(e.home); e.hp = e.maxHp; e.setState('patrol'); e.hitTaken = false; e.bar.visible = false; e.vel.set(0, 0, 0); }
     this.combat.clear(); this.bombs.clear();
     if (this.arena && this.arena.locked) { if (this.world && this.arena.key) this.world.unlock(this.arena, false); else this.unlockArena(false); }
     this.boss?.reset?.();
@@ -558,6 +560,7 @@ export class Game {
     if (tEl.classList.contains('play') !== tp) { tEl.classList.toggle('play', tp); if (!tp) this.input.resetTouch?.(); }
     const inp = this.input;
     inp.update(dt);
+    if (this.gate) for (const a of this.gate) inp.held[a] = false; // actions a mission has switched off (power cut, hiding)
     // menus
     if (['menu', 'paused', 'note', 'results'].includes(this.state)) this.ui.navigate(inp);
     if (this.state === 'play' && inp.pressed('pause')) this.pause();
@@ -567,11 +570,11 @@ export class Game {
     if (this.state === 'roll') { this.rollT += dt; if (this.rollT > 43 || (this.rollT > 1 && inp.anyRawPressed(['jump', 'confirm', 'pause']))) this.endRoll(); }
 
     const sim = this.stopT > 0 ? dt * 0.04 : this.state === 'play' ? this.fight.scale(dt) : dt;
-    if (this.state !== 'paused' && this.state !== 'note') this.tickTimers(dt);
+    if ((this.state !== 'paused' && this.state !== 'note') || this.net.busy) this.tickTimers(dt);
     this.stopT = Math.max(0, this.stopT - dt);
     this.time += dt;
 
-    if (this.net.busy) { this.player.frozen = true; this.updatePlay(sim, dt); this.player.frozen = false; } // a menu does not stop a shared city
+    if (this.net.busy) { const fz = this.player.frozen; this.player.frozen = true; this.updatePlay(sim, dt); this.player.frozen = fz; } // a menu does not stop a shared city
     else if (this.state === 'play' || this.state === 'dead') this.updatePlay(sim, dt);
     else if (this.state === 'cine') { this.cutscene?.update(dt); this.updateAmbient(dt); this.player.update(dt, inp, this.camera); }
     else if (this.state === 'menu') { this.updateMenuCam(dt); this.updateAmbient(dt); this.player.update(dt, inp, this.camera); }
@@ -694,7 +697,7 @@ export class Game {
   updatePlay(dt, rawDt) {
     const p = this.player, inp = this.input;
     if (this.state === 'play') this.levelTime += rawDt;
-    this.fight.update(rawDt);
+    this.fight.update(rawDt); this.workshop.update(rawDt);
     p.update(dt, inp, this.camera);
     this.camera.update(rawDt, p, inp, this.level.col);
     const W = this.world;
@@ -704,7 +707,7 @@ export class Game {
     const bossSim = this.boss && (!W || W.awake(this.boss.pos, 52)), bossNear = bossSim && (!this.net.live || this.net.near(this.boss.pos, 52)), bossOn = bossNear && this.boss.active && !this.boss.dead; // walk away and KOLOS stays with the tree
     this.bossNear = bossNear; if (bossSim || this.boss?.dead) this.boss.update(dt);
     this.net.simming = false;
-    this.camera.distBoost = damp(this.camera.distBoost, bossOn ? 2.4 : 0, 1.5, rawDt);
+    this.camera.distBoost = damp(this.camera.distBoost, bossOn ? 2.4 : W?.camBoost || 0, 1.5, rawDt);
     this.camera.lookUp = damp(this.camera.lookUp, bossOn ? 0.9 : 0, 1.5, rawDt);
     this.combat.update(dt); this.bombs.update(dt);
     this.updateAmbient(dt);
@@ -724,7 +727,7 @@ export class Game {
     // interactables
     let near = null, nd = 1.7;
     const helping = this.net.live && this.net.helping(rawDt);
-    for (const it of this.interactables) { const d = it.pos.distanceTo(p.pos); if (d < nd) { nd = d; near = it; } }
+    for (const it of this.interactables) { if (it.kind === 'spot' && !it.prompt()) continue; const d = it.pos.distanceTo(p.pos); if (d < nd) { nd = d; near = it; } }
     if (!helping) { this.ui.prompt(near && this.state === 'play' ? near.prompt() : ''); this.ui.touchReady(!!(near && this.state === 'play')); }
     if (near && !helping && this.state === 'play' && inp.pressed('interact')) near.interact();
     if (W) W.update(rawDt); // open world: beacons, yards and the heart of the city work by place, in any order
@@ -761,7 +764,7 @@ export class Game {
     if (!W && this.boss && !this.boss.active && !this.boss.dead && p.pos.z < this.def.center.z + this.def.radius + 1) this.bossIntro();
     // music intensity
     const chasing = this.enemies.some((e) => !e.dead && ['chase', 'windup', 'strike', 'alert', 'recover', 'hurt'].includes(e.state));
-    this.audio.setIntensity(chasing || (a && a.locked) || bossOn ? 1 : 0);
+    this.audio.setIntensity(chasing || W?.active?.tense || (a && a.locked) || bossOn ? 1 : 0);
     if (this.boss && this.boss.active && !this.boss.dead) this.audio.setBossPhase(this.boss.phase);
     this.updateObjective();
     this.ui.updateHUD(this);
@@ -854,8 +857,9 @@ export class Game {
       if (this._flash2 > 0) { this._flash2 -= dt; if (this._flash2 <= 0) this.flashK = 0.8; }
     }
     this.flashK = Math.max(0, this.flashK - dt * 6);
-    L.hemi.intensity = L.theme.hemiInt * (this.weatherHemi || 1) + this.flashK * 3.5;
-    L.moon.intensity = L.theme.moonInt + this.flashK * 3;
+    const In = this.world?.indoor || 0, dim = this.world?.dim ?? 1; // under a roof: less sky, no moon
+    L.hemi.intensity = L.theme.hemiInt * (this.weatherHemi || 1) * (1 - In * (1 - dim)) + this.flashK * 3.5;
+    L.moon.intensity = L.theme.moonInt * (1 - In * 0.85) + this.flashK * 3;
     // tree revival tween
     if (this.treeTween && L.tree) {
       const tw = this.treeTween; tw.t += dt; const k = Math.min(1, tw.t / tw.dur);
@@ -875,12 +879,14 @@ export class Game {
     }
   }
   cineEventHandler(ev) {
+    for (const m of this.world?.missions || []) if (m.events?.[ev]) { m.events[ev](); return; }
     const L = this.level, C = L.tree ? L.tree.pos : this.player.pos;
     if (ev === 'roar') { this.boss?.activate(); }
     if (ev === 'bossPhase') { this.audio.play('bossRoar'); this.camera.addShake(0.6); const b = this.boss; if (b) this.glow.burst(b.chestPos(), new this._THREE.Color(0.5, 1.6, 0.3), 60, 6, 1, 0.3, -1); }
     if (ev === 'plant') {
-      for (let i = 0; i < 4; i++) {
-        const a = (i / 4) * Math.PI * 2 + 0.4;
+      const n = this.world?.total || 4;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + 0.4;
         const f = new Flower(this, 'kok', C.clone().add(new THREE.Vector3(Math.sin(a) * 3.2, 0, Math.cos(a) * 3.2)));
         this.decor.push(f); this.glow.burst(f.pos.clone().setY(0.5), new THREE.Color(1.6, 1.3, 0.6), 40, 3, 1, 0.15, -1);
       }

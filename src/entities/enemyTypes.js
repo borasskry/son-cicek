@@ -63,7 +63,7 @@ export const ENEMY_TYPES = {
   vizilti: {
     name: 'Vızıltı', hp: 36, poise: 22, walk: 2, run: 4.5, sight: 17, keepDist: 6, cooldown: 1.7, scale: 1, points: 180, radius: 0.42, height: 0.6, mass: 0.8, ranged: true, fly: 2.35,
     attacks: {
-      dive: A({ kind: 'dive', gold: true, pose: 'lunge', min: 2, max: 8, w: 2, wind: 0.6, dur: 0.75, speed: 12, dmg: 12, knock: 6, rec: 0.9 }),
+      dive: A({ kind: 'dive', gold: true, pose: 'lunge', min: 0, max: 8, w: 2, wind: 0.6, dur: 0.75, speed: 12, dmg: 12, knock: 6, rec: 0.9 }),
       bolts: A({ kind: 'burst', gold: true, pose: 'shoot', min: 3, max: 12, wind: 0.6, hit: 0, dur: 0.35, n: 2, dmg: 7, speed: 10 }),
     },
     model: { eyeColor: '#ff3ad0', glowColor: '#ff3ad0', rust: 0.5, seed: 71, base: [0.4, 0.42, 0.5] },
@@ -87,5 +87,5 @@ export const ENEMY_TYPES = {
 };
 
 // how much balance (denge) a hit takes; anything not listed takes none
-export const POISE = { jab: 8, hook: 15, dash: 18, orb: 9, heavy: 48, uppercut: 36, spin: 26, slam: 42, zap: 16, bomb: 60, gale: 6, thrown: 50, wall: 35, boom: 60, reflect: 45 };
+export const POISE = { jab: 8, hook: 15, dash: 18, orb: 9, heavy: 48, uppercut: 36, spin: 26, slam: 42, zap: 16, bomb: 60, gale: 6, thrown: 50, wall: 35, boom: 60, reflect: 45, quake: 22 };
 export const LIGHT = new Set(['jab', 'hook']);
