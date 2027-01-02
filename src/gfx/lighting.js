@@ -3,6 +3,7 @@
 // Everything a district can tune lives in its theme, so any map builder can call setupLook().
 import * as THREE from 'three';
 import { makeNeonEnv } from './envmap.js';
+import { WET } from './wetrobot.js';
 
 export const SHADOW_RANGE = 20; // metres around the focus point that get real shadows
 const KEY_DIR = new THREE.Vector3(-0.42, 0.84, 0.36).normalize();
@@ -19,6 +20,7 @@ export function setupLook({ scene, group, theme: th, key, renderer, envCache }) 
   moon.castShadow = true; // whether shadows are drawn is the renderer's (quality) decision
   const c = moon.shadow.camera; c.left = c.bottom = -SHADOW_RANGE; c.right = c.top = SHADOW_RANGE; c.near = 12; c.far = 70;
   moon.shadow.bias = -0.0006; moon.shadow.normalBias = 0.04; moon.shadow.intensity = 0.8;
+  WET.rim.value.set(th.hemiSky).multiplyScalar(th.rim ?? 0.6);
   group.add(hemi, moon, moon.target);
   scene.userData.key = moon;
   return { hemi, moon };

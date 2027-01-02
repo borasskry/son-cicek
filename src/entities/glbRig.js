@@ -8,11 +8,15 @@ import { buildRobot, RobotAnimator } from './robotModel.js';
 import { modelFor, MODEL_ROLES } from './models.js';
 import { preloadGLB, cachedGLB } from '../gfx/glb.js';
 import { makeRobotWet } from '../gfx/wetrobot.js';
+import { loadMoves, movesReady, Body } from '../anim/moves.js';
+import { HumanoidAnimator } from '../anim/humanoid.js';
 
 // load every configured model before the entities are built (each load is capped by a timeout)
 export async function preloadModels(roles = MODEL_ROLES) {
   const out = {};
-  await Promise.all(roles.map(async (r) => {
+  if (roles.some((r) => modelFor(r)?.kit)) await loadMoves();
+  const now = roles.filter((r) => !modelFor(r)?.lazy);
+  await Promise.all(now.map(async (r) => {
     const m = modelFor(r);
     if (!m) return;
     const g = await preloadGLB(m.url);
@@ -21,12 +25,17 @@ export async function preloadModels(roles = MODEL_ROLES) {
   return out;
 }
 
+// models of the later encounters: fetched one by one once the game is up, or right away when somebody asks for one
+export async function ensureModel(role) { const m = modelFor(role); if (!m) return false; if (m.kit) await loadMoves(); return !!(await preloadGLB(m.url)); }
+export async function preloadLazy() { for (const r of MODEL_ROLES) if (modelFor(r)?.lazy) await ensureModel(r); }
+
 // role: 'pas7' | 'cakal' | 'hantal' | 'gozcu' | 'siper' | 'kolos'; procOpts: buildRobot options (with mats)
 export function createRig(role, procOpts) {
   const cfg = modelFor(role);
   const gltf = cfg && cachedGLB(cfg.url);
   if (gltf) {
     try {
+      if (cfg.kit) { if (!movesReady()) throw new Error('hareket kütüphanesi yok'); const rig = buildKitRig(gltf, cfg, procOpts); return { rig, anim: new (cfg.Animator || HumanoidAnimator)(rig, cfg), glb: true }; }
       const rig = buildGlbRig(gltf, cfg, procOpts.mats);
       return { rig, anim: new GlbAnimator(rig, cfg), glb: true };
     } catch (e) {
@@ -159,6 +168,49 @@ export function buildGlbRig(gltf, cfg, mats) {
     legL: { hip: dummy(), knee: dummy(), ankle: dummy() }, legR: { hip: dummy(), knee: dummy(), ankle: dummy() },
   };
   return { root, parts, mats, height: H, opt: {}, glb: true, model, clips: gltf.animations, glowMats, eyeRef };
+}
+
+// ---- our own characters (tools/blender): one skinned body, one bone per rigid part, named helper bones
+const HUMAN = ['hips', 'spine', 'chest', 'head', ...['l', 'r'].flatMap((s) => ['upperarm', 'lowerarm', 'wrist', 'hand', 'upperleg', 'lowerleg', 'foot', 'toes'].map((b) => b + s))];
+const bodyMats = new WeakMap(); // gltf material -> wet, prepared material (cloned per robot: the hit flash is its own)
+function kitBodyMaterial(src) {
+  if (!bodyMats.has(src)) { const m = src.clone(); m.userData.kit = true; m.envMapIntensity = 1.35; bodyMats.set(src, m); }
+  return bodyMats.get(src).clone();
+}
+export function buildKitRig(gltf, cfg, o) {
+  const mats = o.mats, root = new THREE.Group(), body = new THREE.Group(), scaler = new THREE.Group(); root.add(body);
+  const k = (cfg.size || 1) * (o.scale && cfg.refScale ? o.scale / cfg.refScale : 1); scaler.scale.setScalar(k); body.add(scaler);
+  const model = cloneSkinned(gltf.scene); scaler.add(model); root.updateMatrixWorld(true);
+  const by = {}; model.traverse((x) => { by[x.name.replace(/\./g, '')] = x; });
+  let bodyMesh = null; const bodyMat = [];
+  const box = gltf.userData.box || (gltf.userData.box = new THREE.Box3().setFromObject(gltf.scene, true));
+  model.traverse((m) => {
+    if (!m.isMesh) return;
+    const n = m.material.name;
+    if (n === 'body') {
+      bodyMesh = m; const mt = (m.material = kitBodyMaterial(m.material)); if (mats.body?.emissive) mt.emissive = mats.body.emissive; if (o.tint) mt.color.set(o.tint); if (cfg.wet !== false) makeRobotWet(mt, cfg.wet ?? 1, 'bind', 1.5 / (box.max.y || 1.5)); bodyMat.push(mt);
+    } else m.material = n === 'eye' ? mats.eye : n === 'battery' ? (by.battMat = mats.glow.clone()) : mats.glow;
+    m.castShadow = m.receiveShadow = false;
+    m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, box.max.y * 0.5, 0), box.max.y * 0.95); // animated bounds, roughly
+  });
+  const bones = HUMAN.map((n) => by[n]), human = bones.every(Boolean);
+  const fit = human ? gltf.userData.fit || (gltf.userData.fit = new Body(cfg.rig || 'medium', bones, bodyMesh.geometry, bodyMesh.skeleton.bones)) : null;
+  const eyeGroups = [0, 1, 2, 3, 4].map((i) => by['eye' + i]).filter(Boolean);
+  if (mats.halo) for (const eg of eyeGroups) {
+    const hs = (cfg.haloSize ?? 0.24), halo = new THREE.Sprite(mats.halo); halo.scale.setScalar(hs); halo.position.z = 0.035; eg.add(halo);
+    halo.onBeforeRender = (r, sc, cam) => { eg.getWorldPosition(_hp); eg.getWorldDirection(_hd); _hc.copy(cam.position).sub(_hp).normalize(); halo.scale.setScalar(hs * Math.max(THREE.MathUtils.smoothstep(_hd.dot(_hc), -0.05, 0.45), 1e-4)); halo.updateMatrixWorld(); };
+  }
+  const D = () => new THREE.Group(), pick = (n) => by[n] || D();
+  const parts = {
+    root, body, model, head: pick('head'), chest: pick('chest'), hips: pick('hips'), torso: pick('spine'), eyeGroups, eyes: [], muzzle: by.muzzle, core: by.core, antennaTip: by.ant,
+    armL: { sh: pick('upperarml'), elbow: pick('lowerarml'), hand: pick('handl') }, armR: { sh: pick('upperarmr'), elbow: pick('lowerarmr'), hand: pick('handr') },
+    legL: { hip: pick('upperlegl'), knee: pick('lowerlegl'), ankle: pick('footl') }, legR: { hip: pick('upperlegr'), knee: pick('lowerlegr'), ankle: pick('footr') },
+  };
+  if (by.batt) { // the player's health gauge scales and moves this; keep its zero where the game expects it
+    const p = by.batt.parent, holder = D(); holder.position.copy(by.batt.position); p.add(holder); holder.add(by.batt); by.batt.position.set(0, 0, 0);
+    parts.battery = { scale: by.batt.scale, position: { y: 0 } }; parts.batteryH = 0.11; parts.batteryMat = by.battMat || mats.glow.clone();
+  }
+  return { root, parts, mats, height: box.max.y * k, opt: { scale: k, legLen: 0.22 }, glb: true, kit: true, hasShield: !!by.shield, model, bones, extra: by, fit, k, bodyMat };
 }
 
 const ONE_SHOT = new Set(['jump', 'attack', 'attackL', 'attackR', 'uppercut', 'slam', 'shoot', 'hurt', 'dead']);

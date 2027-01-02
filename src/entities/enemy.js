@@ -5,7 +5,6 @@ import * as THREE from 'three';
 import { disposeTree } from '../core/dispose.js';
 import { robotMaterials } from './robotModel.js';
 import { createRig } from './glbRig.js';
-import { modelFor } from './models.js';
 import { buildDrone, DroneAnimator } from './drone.js';
 import { FightPoses } from './fightPoses.js';
 import { ENEMY_TYPES, POISE, LIGHT } from './enemyTypes.js';
@@ -41,9 +40,9 @@ export class Enemy {
     this.game = game; this.type = type; this.T = ENEMY_TYPES[type];
     const T = this.T;
     this.mats = robotMaterials({ damage: 0.75, ...T.model });
-    if (T.fly && !modelFor(type)) { this.rig = buildDrone({ mats: this.mats, scale: T.scale }); this.anim = new DroneAnimator(this.rig); this.glb = false; }
     // smaller eye glow: a full-size halo hid the whole head
-    else ({ rig: this.rig, anim: this.anim, glb: this.glb } = createRig(type, { haloScale: 3.2, ...T.model, mats: this.mats, scale: T.scale }));
+    ({ rig: this.rig, anim: this.anim, glb: this.glb } = createRig(type, { haloScale: 3.2, ...T.model, mats: this.mats, scale: T.scale }));
+    if (T.fly && !this.glb) { this.rig = buildDrone({ mats: this.mats, scale: T.scale }); this.anim = new DroneAnimator(this.rig); } // its model is not here (yet)
     this.poses = new FightPoses(this.rig);
     this.root = this.rig.root;
     this.pos = pos.clone(); this.home = pos.clone(); this.vel = new THREE.Vector3();
@@ -71,7 +70,7 @@ export class Enemy {
     this.alert = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTexture('!'), transparent: true, depthTest: false, color: new THREE.Color(2, 2, 2) }));
     this.alert.scale.setScalar(0.5); this.alert.position.y = T.height + 0.6; this.alert.visible = false; this.root.add(this.alert);
     this.lastSeen = this.pos.clone(); this.seeT = 0; this.sees = false; this.orbitA = Math.random() * Math.PI * 2; this.orbitS = Math.random() < 0.5 ? 1 : -1; this.dodgeCd = 0;
-    if (T.guard) {
+    if (T.guard && !this.rig.hasShield) { // a model that carries its own shield raises it itself (block below)
       // carried in front of the chest (stable whatever the arm animation does); the left arm reaches to it
       this.shield = shieldMesh(this.mats); this.rig.parts.chest.add(this.shield); this.guardBroken = 0;
     }
@@ -457,9 +456,15 @@ export class Enemy {
       speed: OPEN.has(st) ? 0 : hs * (this.type === 'cakal' ? 0.8 : 1.2), onGround: !air, vy: this.vel.y, attack: this.attackP, attackType: a?.pose || 'jab', attackSide: a?.side ?? 1,
       gait: this.type === 'cakal' ? 'prowl' : this.type === 'hantal' ? 'heavy' : null, strafe: lat, guard: !!T.duel && st !== 'patrol',
       hurt: st === 'hurt' || this.ctlT > 0, dead: this.dead, stunned: st === 'broken', down: st === 'down' && this.t < 0.45, getUp: st === 'down' ? Math.max(0, (this.t - 0.45) / 0.25) : 0,
-      dodge: st === 'hop' ? 'b' : null, dodgeP: st === 'hop' ? Math.min(1, this.t / 0.34) : 0, block: this.turnT > g.time, blockHit: this.turnT > g.time + 0.12,
+      dodge: st === 'hop' ? 'b' : null, dodgeP: st === 'hop' ? Math.min(1, this.t / 0.34) : 0, block: this.turnT > g.time || (!!this.rig.hasShield && this.guarding()), blockHit: this.turnT > g.time + 0.12,
       tilt: this.ctlT > 0 ? Math.sin(g.time * 22) * 0.16 : Math.sin(g.time * 3 + this.seed) * (T.duel ? 0.03 : 0.12),
     };
+    if (this.glb) {
+      if (S.attack > 0) S.hitAt = 0.5;
+      if (S.attackType === 'charge') { if (st === 'strike') { S.attack = 0; S.gait = 'charge'; } else S.attackType = 'bash'; } else if (S.attackType === 'stun') S.attackType = 'detonate';
+      const X = this.rig.extra, core = this.T.bomb && this.rig.parts.core; if (core) core.scale.setScalar(st === 'windup' ? 1 + this.t * 0.9 + Math.sin(g.time * 30) * 0.2 : 1 + Math.sin(g.time * 7) * 0.12);
+      if (X?.lamp) X.lamp.scale.setScalar(this.mending ? 1.5 + Math.sin(g.time * 14) * 0.2 : 1);
+    }
     this.anim.update(dt, S); this.poses.update(dt, S);
     if (!this.glb && !this.rig.drone) { const lie = st === 'down' ? Math.min(1, this.t * 8) * (1 - S.getUp) : st === 'launched' ? 1 : 0; this._lie = (this._lie || 0) + (lie - (this._lie || 0)) * Math.min(1, dt * 14); if (this._lie > 0.01 && !this.dead) { this.rig.parts.body.rotation.x = -1.35 * this._lie; this.rig.parts.body.position.y = 0.16 * this._lie; } }
     if (this.shield) {

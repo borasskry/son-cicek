@@ -283,7 +283,7 @@ export class Player {
     let attack = 0, attackType = 'shoot', attackSide = -1;
     if (this.slamming) { attack = 0.2; attackType = 'slam'; }
     else if (this.fin) { attack = Math.max(0.001, this.fin.t / FIN.dur); attackType = 'finisher'; attackSide = 1; }
-    else if (this.chg > 0.06) { const H = HEAVY[this.atk.step]; attackType = H.type; attackSide = H.side; attack = H.hitAt * 0.62 * Math.min(1, this.chg / 0.3); }
+    else if (this.chg > 0.06) { const H = HEAVY[this.atk.step]; attackType = H.type; attackSide = H.side; attack = H.hitAt * (this.rig.glb ? 0.42 : 0.62) * Math.min(1, this.chg / 0.3); }
     else if (this.atk) { attack = Math.max(0.001, this.atkT / this.atk.dur); attackType = this.atk.type; attackSide = this.atk.side; }
     else if (this.throwAnim > 0) { attack = clamp(1 - this.throwAnim / 0.4, 0.001, 1); attackType = 'throw'; }
     else if (this.shootAnim > 0) attack = clamp(1 - this.shootAnim / 0.25, 0.001, 1);

@@ -3,10 +3,10 @@ import * as THREE from 'three';
 
 const swing = (o) => ({ side: 1, heavy: true, stop: 0.09, knock: 8, ...o });
 export const WEAPONS = {
-  cekic: { from: 'hantal', name: 'Hantal çekici', icon: '🔨', uses: 4, tip: 'yere indir, çevredekileri savur', atk: () => swing({ type: 'chop', kind: 'heavy', dur: 0.62, hitAt: 0.42, dmg: 42, range: 2.7, knock: 12, stop: 0.13, round: true, breaker: true, ring: true }) },
-  kilic: { from: 'bickin', name: 'Bıçkın kılıcı', icon: '⚔', uses: 12, tip: 'hızlı ve uzun menzilli', atk: (n) => swing({ type: n % 3 === 2 ? 'stab' : 'hook', kind: 'blade', side: 1, dur: 0.27, hitAt: 0.36, dmg: 21, range: 2.2, knock: 4, stop: 0.05 }) },
-  kalkan: { from: 'siper', name: 'Siper kalkanı', icon: '🛡', uses: 5, tip: 'fırlat, robottan robota seker', atk: () => swing({ type: 'throw', dur: 0.4, hitAt: 0.35, dmg: 0, range: 0, fire: 'toss' }) },
-  top: { from: 'gozcu', name: 'Gözcü topu', icon: '☄', uses: 7, tip: 'ağır mermi dengeyi bozar', atk: () => swing({ type: 'shoot', side: -1, dur: 0.36, hitAt: 0.2, dmg: 0, range: 0, fire: 'bolt' }) },
+  cekic: { from: 'hantal', name: 'Hantal çekici', icon: '🔨', uses: 4, tip: 'yere indir', atk: () => swing({ type: 'chop', kind: 'heavy', dur: 0.62, hitAt: 0.42, dmg: 42, range: 2.7, knock: 12, stop: 0.13, round: true, breaker: true, ring: true }) },
+  kilic: { from: 'bickin', name: 'Bıçkın kılıcı', icon: '⚔', uses: 12, tip: 'uzun menzil', atk: (n) => swing({ type: n % 3 === 2 ? 'stab' : 'hook', kind: 'blade', side: 1, dur: 0.27, hitAt: 0.36, dmg: 21, range: 2.2, knock: 4, stop: 0.05 }) },
+  kalkan: { from: 'siper', name: 'Siper kalkanı', icon: '🛡', uses: 5, tip: 'fırlat, seker', atk: () => swing({ type: 'throw', dur: 0.4, hitAt: 0.35, dmg: 0, range: 0, fire: 'toss' }) },
+  top: { from: 'gozcu', name: 'Gözcü topu', icon: '☄', uses: 7, tip: 'dengeyi bozar', atk: () => swing({ type: 'shoot', side: -1, dur: 0.36, hitAt: 0.2, dmg: 0, range: 0, fire: 'bolt' }) },
 };
 const BY = Object.fromEntries(Object.entries(WEAPONS).map(([k, w]) => [w.from, k]));
 
@@ -35,8 +35,15 @@ export class Weapons {
   take(id) {
     const P = this.g.player, W = WEAPONS[id]; this.drop(); this.id = id; this.n = W.uses; this.mesh = build(id);
     const A = P.rig.parts, hand = (id === 'top' ? A.armR : A.armL)?.hand || A.chest; // the arm that leads the swing (top: the shooting arm)
-    hand.add(this.mesh); this.mesh.scale.setScalar(id === 'kalkan' ? 1.15 : 1.3); if (id === 'kalkan') this.mesh.position.set(0, 0, 0.12); else if (id !== 'top') this.mesh.rotation.x = -0.9;
+    hand.add(this.mesh); this.mesh.scale.setScalar(({ kalkan: 1, top: 0.8 })[id] || 1.3);
+    if (P.rig.kit) this.grip(P.rig, hand, id); else if (id === 'kalkan') this.mesh.position.set(0, 0, 0.12); else if (id !== 'top') this.mesh.rotation.x = -0.9;
     this.ui(); this.g.audio.play('guardUp'); this.g.audio.play('checkpoint'); this.g.ui.toast(`${W.name}: ${W.tip}`, 2.4);
+  }
+  // modelled rigs: the hand bone has its own axes, so aim the weapon in the bind pose (arms straight out to the sides)
+  grip(rig, hand, id) {
+    let sk = null; rig.model.traverse((o) => { if (o.isSkinnedMesh && o.skeleton.bones.includes(hand)) sk = o.skeleton; });
+    const q = new THREE.Quaternion().setFromEuler(id === 'top' ? new THREE.Euler(0, 0, -Math.PI / 2) : new THREE.Euler(-Math.PI / 2, 0, 0));
+    if (sk) this.mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().extractRotation(sk.boneInverses[sk.bones.indexOf(hand)])).multiply(q); else this.mesh.quaternion.copy(q);
   }
   spend() { if (--this.n <= 0) { const P = this.g.player, c = P.pos.clone().setY(P.pos.y + 0.9); this.g.sparks.burst(c, new THREE.Vector3(0, 1, 0), new THREE.Color(1.6, 1.5, 1.4), 24, 6); this.g.audio.play('shieldBreak'); this.drop(); } else this.ui(); }
   // what VUR does right now; null = bare fists. The shield can't be thrown again until it is back.
