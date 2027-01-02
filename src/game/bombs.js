@@ -106,7 +106,9 @@ export class Bombs {
 
   // ---------------------------------------------------------------- blasts
   near(c, r, h = 2.6) { return this.g.combat.targets().filter((e) => Math.hypot(e.pos.x - c.x, e.pos.z - c.z) - (e.radius || 0.5) < r && Math.abs(e.pos.y - c.y) < h && !(e === this.g.boss && !e.active)); }
+  get shown() { return this.g.net.guest; } // in a shared city the host's copy of a bomb does the harm, the others only show it
   hurt(e, c, dmg, knock, info = {}) {
+    if (this.shown) return;
     const d = new THREE.Vector3(e.pos.x - c.x, 0, e.pos.z - c.z); if (d.lengthSq() < 1e-4) d.set(0, 0, 1);
     e.damage(dmg, d.normalize(), knock, { breaker: true, kind: 'bomb', ...info });
   }
@@ -121,7 +123,7 @@ export class Bombs {
     const shell = new THREE.Mesh(this.geo.shell, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uC: { value: shade(type, 1.2) }, uA: { value: 1 } },
       vertexShader: 'varying float vF; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vF = 1.0 - abs(dot(normalize(normalMatrix*normal), normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }',
-      fragmentShader: 'uniform vec3 uC; uniform float uA; varying float vF; void main(){ float a = (vF*vF*vF + 0.06) * uA; gl_FragColor = vec4(uC * a, a); }',
+      fragmentShader: 'uniform vec3 uC; uniform float uA; varying float vF; void main(){ float vf_ = clamp(vF, 0.0, 1.0); float a = (vf_*vf_*vf_ + 0.06) * uA; gl_FragColor = vec4(uC * a, a); }',
     }));
     shell.position.copy(c); g.scene.add(shell);
     const ring = this.flat(this.geo.ring, shade(type, 1.3), c, 0.01), em = g.pool.add(c.clone().setY(c.y + 0.8), T.light, mini ? 14 : 34, r * 3.2, { priority: 4 }), shown = type === 'kalkan' ? 2.4 : r;
@@ -139,7 +141,7 @@ export class Bombs {
     this.zones.push({ t: 0, dur: 4, tick: (k, dt) => {
       const fade = Math.min(1, (1 - k) * 4); disc.material.opacity = (0.22 + Math.random() * 0.08) * fade; em.mult = (0.8 + Math.random() * 0.3) * fade;
       for (let i = 0; i < 3; i++) if (Math.random() < dt * 45 * fade) { const a = Math.random() * 7, q = Math.sqrt(Math.random()) * R; g.glow.spawn(c.x + Math.cos(a) * q, y + 0.1, c.z + Math.sin(a) * q, rnd(0.3), 1.6 + Math.random() * 1.8, rnd(0.3), flame[i], 0.45 + Math.random() * 0.4, 0.28 + Math.random() * 0.3, 0.6, 1); }
-      if ((hurtT -= dt) <= 0) { hurtT = 0.4; for (const e of this.near(c, R, 1.8)) { e.damage(7, null, 0, { dot: true, kind: 'burn' }); g.glow.burst(e.chestPos(), flame[0], 5, 1.5, 0.4, 0.2, 2); } }
+      if ((hurtT -= dt) <= 0) { hurtT = 0.4; for (const e of this.near(c, R, 1.8)) { if (!this.shown) e.damage(7, null, 0, { dot: true, kind: 'burn' }); g.glow.burst(e.chestPos(), flame[0], 5, 1.5, 0.4, 0.2, 2); } }
     }, end: () => { this.drop(disc); g.pool.remove(em); } });
   }
   // white-blue: frozen solid, and brittle while it lasts
@@ -152,7 +154,9 @@ export class Bombs {
   }
   iceMat(o) { return new THREE.MeshStandardMaterial({ color: '#bfe9ff', emissive: '#3f9fd8', emissiveIntensity: 0.45, roughness: 0.12, metalness: 0.1, transparent: true, opacity: o, flatShading: true, depthWrite: false }); }
   freeze(e, sec) {
-    const had = e.frozen; e.control(sec, true); if (had) return;
+    if (this.shown) return; const had = e.frozen; e.control(sec, true); if (!had) this.iceOn(e);
+  }
+  iceOn(e) {
     const m = new THREE.Mesh(this.geo.block, this.iceMat(0.42)); m.scale.set(e.radius * 1.5, e.T.height * 0.62, e.radius * 1.5); m.rotation.y = Math.random() * 6; this.g.scene.add(m); this.ices.push({ e, m });
   }
   thaw(i) {

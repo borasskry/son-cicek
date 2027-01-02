@@ -5,7 +5,7 @@ import { clamp, damp, dampAngle, angleDiff, valueNoise } from '../core/math.js';
 export class FollowCamera {
   constructor() {
     this.cam = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.08, 400);
-    this.yaw = 0; this.pitch = 0.22; this.dist = 3.7; this.curDist = 3.7; this.distBoost = 0; this.lookUp = 0;
+    this.yaw = 0; this.pitch = 0.22; this.dist = 3.7; this.curDist = 3.7; this.distBoost = 0; this.homePitch = 0.22; this.lookUp = 0;
     this.fill = new THREE.PointLight('#9fc4ff', 2.2, 7, 2);
     this.target = new THREE.Vector3(); this.smoothTarget = new THREE.Vector3();
     this.trauma = 0; this.t = 0; this.idle = 0; this.cine = null;
@@ -26,7 +26,7 @@ export class FollowCamera {
     if (auto && hs > 1.5 && player.dashT <= 0) {
       const ease = clamp((this.idle - 0.35) / 0.8, 0, 1), d = angleDiff(this.yaw, player.yaw + Math.PI);
       if (!player.fighting) this.yaw += Math.sin(d) * Math.min(1, hs / 5) * 1.5 * ease * dt;
-      if (this.idle > 1.4) this.pitch = damp(this.pitch, 0.22, 0.9, dt);
+      if (this.idle > 1.4) this.pitch = damp(this.pitch, this.homePitch, this.homePitch > 0.3 ? 2.5 : 0.9, dt);
     }
     // in a fight keep the robot being hit in view
     if (auto && player.fighting && player.focus && !player.focus.dead && this.idle > 0.5) {

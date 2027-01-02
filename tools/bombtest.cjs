@@ -26,7 +26,7 @@ const { chromium, devices } = require('playwright');
   const shot = async (n) => { if (!dir) return; await p.evaluate(() => T.draw()); await p.screenshot({ path: `${dir}/${n}.png` }); };
   ok('playing', await p.evaluate(() => game.state === 'play'));
   const fl = await p.evaluate(() => ({ types: [...new Set(game.flowers.map((f) => f.type))], kok: game.flowers.filter((f) => f.type === 'kok').map((f) => !!f.sealed) }));
-  ok('no common golden flower', !fl.types.includes('isik') && fl.types.length === 9, fl.types); ok('4 Kök Çiçeği sealed', fl.kok.length === 4 && fl.kok.every(Boolean));
+  ok('no common golden flower', !fl.types.includes('isik') && fl.types.length === 9, fl.types); ok('5 Kök Çiçeği sealed', fl.kok.length === 5 && fl.kok.every(Boolean));
   const gain = await p.evaluate(() => { const g = game, out = {}; for (const t of ['ates', 'buz', 'volt', 'kalkan', 'ruzgar', 'yildiz', 'sifa']) { g.bombs.inv = {}; const f = g.flowers.find((q) => q.alive && q.type === t && !q.extra); g.collectFlower(f); out[t] = g.bombs.inv[t]; } return out; });
   ok('each colour gives its bomb', Object.values(gain).every((n) => n === 1), gain);
   const two = [['hantal', -0.8, 7], ['cakal', 1, 7.6], ['hantal', 2.4, 8]], run = (t, list = two) => p.evaluate(([t, list]) => { T.arena(list); T.hp = T.e.map((e) => e.hp); T.toss(t); T.boom(); }, [t, list]);
@@ -49,9 +49,8 @@ const { chromium, devices } = require('playwright');
   // save / load
   ok('save keeps bombs', await p.evaluate(() => { const g = game; g.bombs.inv = { buz: 2, volt: 3 }; g.bombs.sel = 'volt'; g.saveRun(); const r = JSON.parse(JSON.stringify(g.save.run)); g.startLevel(g.cityIdx, { skipIntro: true, resume: r }); return g.bombs.inv.buz === 2 && g.bombs.inv.volt === 3 && g.bombs.sel === 'volt'; }));
   // guards down: the golden flower opens, can be taken, and only then
-  const kok = await p.evaluate(() => { const g = game, y = g.world.yards[0], f = y.kok, P = g.player; T.step(0.1); P.invuln = 1e9; P.setPosition(f.pos.clone().add(new g._THREE.Vector3(3, 0.5, 0))); T.step(0.3); const before = f.sealed && f.root.scale.x < 0.01; for (const e of y.enemies) e.damage(9999); T.step(1.6); const open = !f.sealed && f.root.scale.x > 0.8; P.setPosition(f.pos.clone()); T.step(0.3); return { before, open, taken: y.taken }; });
-  ok('Kök Çiçeği blooms when the yard is cleared', kok.before && kok.open && kok.taken, kok);
-  ok('a guard outside the barrier is brought back', await p.evaluate(() => { const g = game, y = g.world.yards.find((q) => !q.cleared && !q.roof), P = g.player, e = y.enemies[0], V = g._THREE.Vector3; e.pos.set(y.x + y.rx + 12, 0, y.z); P.setPosition(new V(y.x, 0.5, y.z + 6)); T.step(0.2); const a = y.locked && g.world.inside(y, e.pos, 0); e.pos.set(y.x + y.rx + 12, 0, y.z); e.control(9, true); T.step(3.3); return a && g.world.inside(y, e.pos, 0); }));
+  const kok = await p.evaluate(() => { const g = game, y = g.world.yards[0], f = y.kok, P = g.player; T.step(0.1); P.invuln = 1e9; P.setPosition(f.pos.clone().add(new g._THREE.Vector3(3, 0.5, 0))); T.step(0.3); const before = f.sealed && f.root.scale.x < 0.01; y.mission.pass(); T.step(1.6); const open = !f.sealed && f.root.scale.x > 0.8; P.setPosition(f.pos.clone()); T.step(0.3); return { before, open, taken: y.taken }; });
+  ok('Kök Çiçeği blooms when the mission is done', kok.before && kok.open && kok.taken, kok);
   // real touches
   await p.evaluate(() => { T.arena([['hantal', 0, 7]]); game.bombs.inv = { ates: 3, buz: 2, volt: 1, kalkan: 1, ruzgar: 1, yildiz: 1, sifa: 2 }; game.bombs.sel = 'ates'; T.step(0.1); }); await shot('hud');
   const at = (s) => p.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return { x, y, top: !!document.elementFromPoint(x, y)?.closest(s), w: r.width }; }, s);

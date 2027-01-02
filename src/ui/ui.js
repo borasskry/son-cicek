@@ -8,7 +8,7 @@ export class UI {
   constructor(game) {
     this.g = game; this.stack = [];
     this.el = {
-      loading: $('#loading'), menu: $('#menu'), archive: $('#archive'), achievements: $('#achievements'), settings: $('#settings'), controls: $('#controls'), credits: $('#credits'),
+      loading: $('#loading'), menu: $('#menu'), coop: $('#coop'), archive: $('#archive'), achievements: $('#achievements'), settings: $('#settings'), controls: $('#controls'), credits: $('#credits'),
       hud: $('#hud'), pause: $('#pause'), note: $('#note'), levelEnd: $('#levelEnd'), dead: $('#dead'), cine: $('#cine'), card: $('#chapterCard'), fade: $('#fade'), damage: $('#damage'),
     };
     this.hud = {
@@ -27,13 +27,13 @@ export class UI {
     this._scoreShown = 0;
   }
   show(name, on = true) { this.el[name].classList.toggle('show', on); }
-  only(name) { for (const k of ['menu', 'archive', 'achievements', 'settings', 'controls', 'credits', 'pause', 'note', 'levelEnd', 'dead', 'workshop', 'trials']) if (this.el[k]) this.show(k, k === name); }
+  only(name) { for (const k of ['menu', 'coop', 'archive', 'achievements', 'settings', 'controls', 'credits', 'pause', 'note', 'levelEnd', 'dead', 'workshop', 'trials']) if (this.el[k]) this.show(k, k === name); }
   open(name) { this.stack.push(this.current); this.current = name; this.only(name); this.focusFirst(name); }
   back() { const prev = this.stack.pop(); this.current = prev; if (prev) { this.only(prev); this.focusFirst(prev); } else this.only(null); }
   setRoot(name) { document.body.classList.toggle('paused', name === 'pause'); this.stack = []; this.current = name; this.only(name); this.focusFirst(name); }
   focusFirst(name) { const el = this.el[name]; if (!el) return; this._focusIdx = 0; this.updateFocus(); }
   // settings controls ([data-set]) are focus stops too, so a gamepad can reach them
-  buttons() { const el = this.el[this.current]; return el ? [...el.querySelectorAll('button:not(.hidden):not([disabled]), [data-set]')] : []; }
+  buttons() { const el = this.el[this.current]; return el ? [...el.querySelectorAll('button:not(.hidden):not([disabled]), [data-set]')].filter((b) => b.offsetParent) : []; }
   updateFocus() {
     const bs = this.buttons();
     bs.forEach((b, i) => { const on = i === this._focusIdx; b.classList.toggle('focus', on); if (b.dataset.set) b.closest('label')?.classList.toggle('focus', on); });
@@ -79,6 +79,7 @@ export class UI {
       case 'new': g.newGame(); break;
       case 'continue': g.continueGame(); break;
       case 'arena': g.trials.open(); break;
+      case 'coop': case 'coopHost': case 'coopJoin': case 'coopShare': case 'coopContinue': case 'coopNew': case 'coopBack': case 'coopGiveUp': g.net.lobby.action(act); break;
       case 'archive': this.fillArchive(); this.open('archive'); break;
       case 'achievements': this.fillAchievements(); this.open('achievements'); break;
       case 'settings': this.fillSettings(); this.open('settings'); break;
@@ -218,7 +219,7 @@ export class UI {
     const r = save.run, L = r && levels[r.level];
     cont.classList.toggle('hidden', !L);
     const rd = r && r.diff && r.diff !== (save.difficulty || 'normal') ? ` · ${getDiff(r.diff).label}` : '';
-    cont.innerHTML = 'Devam Et' + (L ? `<small class="cont-sub">${L.world ? `Kök Çiçekleri ${r.world?.t?.length || 0}/4 · ✿ ${r.flowers?.length || 0}` : `${L.name} · ${L.title}`}${rd}</small>` : '');
+    cont.innerHTML = 'Devam Et' + (L ? `<small class="cont-sub">${L.world ? `Kök Çiçekleri ${r.world?.t?.length || 0}/5 · ✿ ${r.flowers?.length || 0}` : `${L.name} · ${L.title}`}${rd}</small>` : '');
     this.setDiffLabel(this.g.diffChoice);
     const ab = $('#menu [data-act=achievements]');
     if (ab && this.g.ach) ab.innerHTML = `Başarımlar <small class="ach-mini">${this.g.ach.count}/${ACHIEVEMENTS.length}</small>`;

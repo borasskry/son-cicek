@@ -199,7 +199,7 @@ export const STORY = {
     { cam: [[10, 4, -30], [0, 4, -48]], to: [[6, 6, -34], [0, 5, -48]], dur: 5, sub: [[0.3, 'MERKEZ’in bedeni orada bekliyor.'], [2.6, 'Ben sadece bir bakım robotuyum. Ama bakım… onarmak demek.']] },
   ],
   outro5: [
-    { cam: [[6, 2, -36], [0, 1, -44]], to: [[4, 1.4, -38], [0, 1, -45]], dur: 6, sub: [[0.3, 'KOLOS sustu. Ağ ilk kez sessiz.'], [3, 'Dört Kök Çiçeği’ni köklere bırakıyorum.']], event: 'plant', eventAt: 2 },
+    { cam: [[6, 2, -36], [0, 1, -44]], to: [[4, 1.4, -38], [0, 1, -45]], dur: 6, sub: [[0.3, 'KOLOS sustu. Ağ ilk kez sessiz.'], [3, 'Beş Kök Çiçeği’ni köklere bırakıyorum.']], event: 'plant', eventAt: 2 },
     { cam: [[0, 3, -24], [0, 6, -48]], to: [[0, 10, -20], [0, 10, -48]], dur: 8, sub: [[0.5, 'Işık köklerden yukarı tırmanıyor.'], [4, 'Kalp Ağacı… nefes alıyor.']], event: 'bloom', eventAt: 0.5 },
     { cam: [[14, 1.5, -30], [0, 4, -48]], to: [[10, 3, -26], [0, 8, -48]], dur: 7, sub: [[0.5, 'Yağmur dindi.'], [3.5, 'Şehrin her yerinde, robotların gözleri maviye dönüyor.']], event: 'clear', eventAt: 0.3 },
     { cam: [[2.2, 0.8, -36.5], [0, 0.9, -40]], to: [[1.6, 0.7, -37.5], [0, 1, -40]], dur: 8, sub: [[0.5, 'Elif, gökyüzüne bakıyorum.'], [4, 'Artık son değilim.', 'PAS-7']], event: 'sit', eventAt: 0 },

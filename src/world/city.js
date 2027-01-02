@@ -7,6 +7,10 @@
 //   SW Neon Çarşı (covered bazaar)   NW Kanal Mahallesi (canals on all four sides, cistern inside)
 //   NE Pas Fabrikası (container yard) SE Gökdelen Çatıları (stairs up to stepped rooftops)
 //
+// East of x = 108 the city goes on for one more column (street at x = 180): the sealed power station (see
+// world/plant.js), the old fun fair and the greenhouse (world/garden.js). The map is a rectangle, so use
+// WEST / EAST for x and ±EDGE for z.
+//
 // Geometry is batched per chunk (a block with its pavements, or a stretch of the city rim); cullChunks()
 // hides the chunks the fog already swallows.
 import * as THREE from 'three';
@@ -17,8 +21,11 @@ import { THEMES } from './themes.js';
 import * as P from './props.js';
 import { HeartTree } from './tree.js';
 import { neonSignTexture, crackDecalTexture } from '../gfx/textures.js';
+import { buildPlant } from './plant.js';
+import { buildFair, buildGreenhouse } from './garden.js';
 
 export const PITCH = 72, INNER = 36, OUTER = 108, HALF = 27, ROAD = 6, WALK = 9, EDGE = OUTER + WALK;
+export const WEST = -EDGE, FAR = OUTER + PITCH, EAST = FAR + WALK; // last street and eastern limit
 const CW = 2.3; // half width of a canal channel
 const G = P.PROP_GEO;
 
@@ -28,19 +35,22 @@ export const DISTRICTS = {
   canal: { id: 2, key: 'canal', title: 'Kanal Mahallesi', short: 'KANAL', theme: 'canal', sx: -1, sz: -1, color: '#2bffc6' },
   factory: { id: 3, key: 'factory', title: 'Pas Fabrikası', short: 'FABRİKA', theme: 'factory', sx: 1, sz: -1, color: '#ff9a40' },
   roofs: { id: 4, key: 'roofs', title: 'Gökdelen Çatıları', short: 'KULELER', theme: 'roofs', sx: 1, sz: 1, color: '#b98aff' },
+  garden: { id: 6, key: 'garden', title: 'Sera Mahallesi', short: 'SERA', theme: 'garden', sx: 2, sz: 1, color: '#8dff6a' },
   plaza: { id: 5, key: 'plaza', title: 'Merkez Meydanı', short: 'KALP AĞACI', theme: 'plaza', sx: 0, sz: 0, color: '#ffd27a' },
 };
+const OUT = [[2, -1], [2, 0], [2, 1]]; // blocks of the eastern column
 const QUAD = [DISTRICTS.market, DISTRICTS.canal, DISTRICTS.factory, DISTRICTS.roofs];
 export function districtAt(x, z) {
   if (Math.abs(x) < 31 && Math.abs(z) < 31) return DISTRICTS.plaza;
+  if (x > 112) return z < -36 ? DISTRICTS.factory : DISTRICTS.garden;
   return x < 0 ? (z > 0 ? DISTRICTS.market : DISTRICTS.canal) : z > 0 ? DISTRICTS.roofs : DISTRICTS.factory;
 }
 const smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 // how much of each district's air (fog, sky, ambient light) is felt at a point; sums to 1
 export function districtWeights(x, z, out = {}) {
   const p = 1 - smooth(30, 48, Math.max(Math.abs(x), Math.abs(z)));
-  const e = smooth(-16, 16, x), s = smooth(-16, 16, z), r = 1 - p;
-  out.market = (1 - e) * s * r; out.canal = (1 - e) * (1 - s) * r; out.factory = e * (1 - s) * r; out.roofs = e * s * r; out.plaza = p;
+  const e = smooth(-16, 16, x), s = smooth(-16, 16, z), g = smooth(96, 122, x) * smooth(-50, -24, z), r = (1 - p) * (1 - g);
+  out.market = (1 - e) * s * r; out.canal = (1 - e) * (1 - s) * r; out.factory = e * (1 - s) * r; out.roofs = e * s * r; out.plaza = p * (1 - g); out.garden = g;
   return out;
 }
 
@@ -75,6 +85,7 @@ const FACE = { W: [-1, 0, 0], E: [1, 0, Math.PI], N: [0, -1, -Math.PI / 2], S: [
 // ---------------------------------------------------------------- facades
 const LOOK = {
   market: { h: [14, 30], v: [0, 1, 3], lit: 0.6 }, canal: { h: [11, 22], v: [1, 3, 0], lit: 0.45 },
+  garden: { h: [9, 20], v: [1, 3, 2], lit: 0.5 },
   factory: { h: [9, 17], v: [2, 2, 1], lit: 0.3 }, roofs: { h: [28, 58], v: [0, 2, 3], lit: 0.5 }, plaza: { h: [20, 40], v: [0, 1, 2, 3], lit: 0.5 },
 };
 const pickIn = (rng, r) => rng.range(r[0], r[1]);
@@ -275,12 +286,13 @@ export const WATER = [
 const inWater = (x, z) => WATER.some((w) => x > w[0] && x < w[1] && z > w[2] && z < w[3]);
 const BLOCKS = [];
 for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) if (i || j) BLOCKS.push([i, j]);
-const onBlock = (x, z) => { const m = (v) => Math.abs(((v % PITCH) + PITCH * 1.5) % PITCH - PITCH / 2) < HALF + 3; return Math.abs(x) < EDGE && Math.abs(z) < EDGE && m(x) && m(z) && !(Math.abs(x) < 36 && Math.abs(z) < 36); };
-const onRim = (x, z) => Math.abs(x) > OUTER + ROAD || Math.abs(z) > OUTER + ROAD;
+const inCity = (x, z) => x > WEST && x < EAST && Math.abs(z) < EDGE;
+const onBlock = (x, z) => { const m = (v) => Math.abs(((v % PITCH) + PITCH * 1.5) % PITCH - PITCH / 2) < HALF + 3; return inCity(x, z) && m(x) && m(z) && !(Math.abs(x) < 36 && Math.abs(z) < 36); };
+const onRim = (x, z) => x < -OUTER - ROAD || x > FAR + ROAD || Math.abs(z) > OUTER + ROAD;
 
 function ground(level, B) {
-  const M = level.mats, cuts = [-EDGE, -114, -102, -42, -30, 30, 42, 102, 114, EDGE];
-  const xs = [...new Set([...cuts, ...WATER.flatMap((w) => [w[0], w[1]])])].sort((a, b) => a - b);
+  const M = level.mats, cuts = [-EDGE, -114, -102, -42, -30, 30, 42, 102, 114, EDGE], cutsX = [...cuts.slice(0, -1), FAR - ROAD, FAR + ROAD, EAST];
+  const xs = [...new Set([...cutsX, ...WATER.flatMap((w) => [w[0], w[1]])])].sort((a, b) => a - b);
   const zs = [...new Set([...cuts, ...WATER.flatMap((w) => [w[2], w[3]])])].sort((a, b) => a - b);
   const road = [], pave = [], water = [];
   const quad = (x0, x1, z0, z1, y, uv) => { const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, y, (z0 + z1) / 2); return worldUV(g, uv, uv); };
@@ -299,7 +311,7 @@ function ground(level, B) {
 }
 
 // canal street segment: channel walls, lit rim, middle bridge, a boat; local z runs along the channel
-function canal(f, half) {
+function canal(f, half, boats = false) {
   const M = f.mats, rng = f.rng, th = THEMES.canal;
   for (const s of [-1, 1]) {
     P.addBox(f, M.concrete, s * (CW + 0.15), -1.6, 0, 0.3, 1.64, half * 2, 0, { uv: [2, 2] });
@@ -313,7 +325,7 @@ function canal(f, half) {
     f.batch.add(G.box, M.trim, mat4(0, 0.1, s * 2, 0, CW * 2 + 1, 0.04, 0.04), { color: rng.pick(th.neon) });
   }
   f.pool.add(new THREE.Vector3(0, 1.5, 0), rng.pick(th.neon), 9, 8);
-  for (const z of [-half * 0.55, half * 0.6]) P.boat(f, rng.range(-0.5, 0.5), z, rng.range(-0.15, 0.15));
+  if (boats) for (const z of [-half * 0.55, half * 0.6]) P.boat(f, rng.range(-0.5, 0.5), z, rng.range(-0.15, 0.15));
 }
 
 function plaza(level, B) {
@@ -392,27 +404,43 @@ export function buildCity(level, B0) {
   }
   // canals belong to the NW block's surroundings
   chunk('canals', -72, -72, 42, 42, (B) => {
-    canal(frame(B, -OUTER, -72, 0), 26); canal(frame(B, -INNER, -72, 0), 26); canal(frame(B, -72, -OUTER, Math.PI / 2), 26); canal(frame(B, -72, -INNER, Math.PI / 2), 26);
+    canal(frame(B, -OUTER, -72, 0), 26); canal(frame(B, -INNER, -72, 0), 26); canal(frame(B, -72, -OUTER, Math.PI / 2), 26); canal(frame(B, -72, -INNER, Math.PI / 2), 26, true); // the other three are kept clear for the valves (missions/valves.js)
     for (const [x0, x1, z0, z1] of [[-80, -64, -80, -64]]) {
       for (const s of [0, 1]) { P.addBox(B, M.concrete, s ? x1 + 0.1 : x0 - 0.1, -1.5, (z0 + z1) / 2, 0.2, 1.66, z1 - z0 + 0.4, 0, { uv: [2, 2] }); P.addBox(B, M.concrete, (x0 + x1) / 2, -1.5, s ? z1 + 0.1 : z0 - 0.1, x1 - x0 + 0.4, 1.66, 0.2, 0, { uv: [2, 2] }); }
       P.addBox(B, M.concrete, -72, -1.5, -72, 6, 1.64, 6, 0, { uv: [2, 2] });
     }
   });
+  // the eastern column: three open or walk-in blocks, each with its own builder
+  for (const [i, j] of OUT) {
+    const cx = i * PITCH, cz = j * PITCH;
+    chunk(`${i},${j}`, cx, cz, 40, 40, (B) => {
+      const f = frame(B, cx, cz, 0);
+      for (const s of [-1, 1]) { P.addBox(f, M.concrete, s * 30, -0.05, 0, 0.22, 0.24, 60.2, 0, { uv: [1, 1] }); P.addBox(f, M.concrete, 0, -0.05, s * 30, 60.2, 0.24, 0.22, 0, { uv: [1, 1] }); }
+      for (const k of ['W', 'E', 'N', 'S']) {
+        const [sx, sz, t] = FACE[k], g = frame(B, cx + sx * HALF, cz + sz * HALF, t), side = sx !== 0;
+        if (j < 0) row(g, side ? -HALF : -HALF + 4, side ? HALF : HALF - 4, 4, { gate: side ? 0 : null, back: false }); // the power station's shell
+        pavement(g, -HALF, HALF, level, { gate: 0, cables: j < 0 && sz < 0, road: k !== 'W' });
+      }
+      (j < 0 ? buildPlant : j ? buildGreenhouse : buildFair)(level, f);
+      fogCard(B, cx - 36, cz, 0);
+    });
+  }
   // the rim: an unbroken row of buildings facing in
-  for (const k of ['W', 'E', 'N', 'S']) for (const n of [-1, 0, 1]) {
-    const [sx, sz, t] = FACE[k], ox = sx ? sx * EDGE : n * 78, oz = sz ? sz * EDGE : n * 78;
-    chunk(`rim ${k}${n}`, ox, oz, sx ? 12 : 40, sz ? 12 : 40, (B) => {
+  const RIM = [-78, 0, 78].flatMap((c) => [['W', c, 39], ['E', c, 39], ['N', c, 39], ['S', c, 39]]).concat([['N', EDGE + 36, 36], ['S', EDGE + 36, 36]]);
+  for (const [k, c, half] of RIM) {
+    const [sx, sz, t] = FACE[k], ox = sx ? (sx < 0 ? WEST : EAST) : c, oz = sz ? sz * EDGE : c;
+    chunk(`rim ${k}${c}`, ox, oz, sx ? 12 : half + 1, sz ? 12 : half + 1, (B) => {
       const g = frame(B, ox, oz, t + Math.PI);
-      row(g, -39, 39, 10, { back: false }); pavement(g, -39, 39, level, { cables: true, road: !(ox < 1 && oz < 1 && (sx < 0 || sz < 0)) });
-      P.addBox(g, M.concrete, -3, -0.05, 0, 0.22, 0.24, 78, 0, { uv: [1, 1] });
+      row(g, -half, half, 10, { back: false }); pavement(g, -half, half, level, { cables: true, road: !(ox < 1 && oz < 1 && (sx < 0 || sz < 0)) });
+      P.addBox(g, M.concrete, -3, -0.05, 0, 0.22, 0.24, half * 2, 0, { uv: [1, 1] });
     });
   }
   chunk('plaza', 0, 0, 30, 30, (B) => plaza(level, B));
   // skyline beyond the rim, one mesh per material
   const rng = B0.rng;
   for (let i = 0; i < 64; i++) {
-    const a = (i / 64) * Math.PI * 2 + rng.range(-0.04, 0.04), r = (EDGE + rng.range(26, 75)) / Math.max(Math.abs(Math.sin(a)), Math.abs(Math.cos(a)));
-    const x = Math.sin(a) * r, z = Math.cos(a) * r, D = districtAt(x, z), w = rng.range(12, 24), h = rng.range(40, 120) * (D.key === 'factory' || D.key === 'canal' ? 0.6 : 1);
+    const a = (i / 64) * Math.PI * 2 + rng.range(-0.04, 0.04), q = rng.range(26, 75), r = 1 / Math.max(Math.abs(Math.sin(a)) / ((EAST - WEST) / 2 + q), Math.abs(Math.cos(a)) / (EDGE + q));
+    const x = Math.sin(a) * r + (WEST + EAST) / 2, z = Math.cos(a) * r, D = districtAt(x, z), w = rng.range(12, 24), h = rng.range(40, 120) * (D.key === 'factory' || D.key === 'canal' ? 0.6 : 1);
     P.addBox(B0, M.farFacades[i % 2], x, 0, z, w, h, w, 0, { uv: [8, 16] });
     if (rng.chance(0.4)) B0.batch.add(G.box, M.trim, mat4(x, h, z, 0, w + 0.3, 0.3, w + 0.3), { color: rng.pick(THEMES[D.theme].neon) });
   }
@@ -426,7 +454,7 @@ export function buildCity(level, B0) {
     const block = level.col.add(0, -50, 0, 0.1, -49, 0.1); level.alleys.push({ gw: POCKET, depth: 8, paved: true, ...a, block });
   }
   if (d.heroCrack) heroCrack(level, d.heroCrack.x, d.heroCrack.z);
-  const mist = new THREE.Mesh(new THREE.PlaneGeometry(EDGE * 2, EDGE * 2), M.fogCard); mist.rotation.x = -Math.PI / 2; mist.position.y = 0.4; level.group.add(mist); refl.hidden.push(mist);
+  const mist = new THREE.Mesh(new THREE.PlaneGeometry(EAST - WEST, EDGE * 2), M.fogCard); mist.rotation.x = -Math.PI / 2; mist.position.set((WEST + EAST) / 2, 0.4, 0); level.group.add(mist); refl.hidden.push(mist);
   // static scenery: no per-frame matrix work
   for (const c of level.chunks) c.group.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; });
   level.bounds = { z0: EDGE, z1: -EDGE };

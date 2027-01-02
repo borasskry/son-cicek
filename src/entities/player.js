@@ -51,7 +51,7 @@ export class Player {
       uniforms: { uTime: { value: 0 }, uA: { value: 0 } },
       vertexShader: `varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ vN = normalize(normalMatrix*normal); vec4 mv = modelViewMatrix*vec4(position,1.0); vV = normalize(-mv.xyz); vP = position; gl_Position = projectionMatrix*mv; }`,
       fragmentShader: `uniform float uTime; uniform float uA; varying vec3 vN; varying vec3 vV; varying vec3 vP;
-        void main(){ float f = pow(1.0 - abs(dot(vN, vV)), 2.5); float hex = step(0.92, fract(vP.y*12.0 + uTime)) * 0.4;
+        void main(){ float f = pow(max(0.0, 1.0 - abs(dot(vN, vV))), 2.5); float hex = step(0.92, fract(vP.y*12.0 + uTime)) * 0.4;
           float a = (f + hex * f) * uA; gl_FragColor = vec4(vec3(0.6,0.45,1.0) * a * 2.0, a); }`,
     }));
     this.shieldMesh.position.y = 0.6; this.root.add(this.shieldMesh); this.shieldMesh.visible = false;

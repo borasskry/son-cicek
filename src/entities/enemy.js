@@ -80,8 +80,8 @@ export class Enemy {
     if (opts.elite) promote(this, opts.elite);
     this.sync();
   }
-  // the robot this one fights
-  get foe() { return this.game.player; }
+  // the robot this one fights (in a shared city: the nearest player)
+  get foe() { return this.game.net.foe(this); }
   // silhouettes that read at a glance: a blinking charge, a repair lantern, two blades and a red scarf
   gear() {
     if (this.glb) return;
@@ -120,7 +120,7 @@ export class Enemy {
   }
   canSeePlayer(d) {
     const p = this.foe;
-    if (p.dead) return false;
+    if (p.dead || p.hidden) return false;
     if (d < 3.5) return true;
     if (d > this.T.sight) return false;
     const to = p.pos.clone().sub(this.pos); const a = Math.abs(angleDiff(this.yaw, Math.atan2(to.x, to.z)));
@@ -140,11 +140,11 @@ export class Enemy {
     }
   }
   // attack tokens: how many others of the same kind (close / ranged) are winding up or striking
-  meleeBusy(ranged = false) { let n = 0; for (const o of this.game.enemies) if (o !== this && !o.dead && !o.T.free && !!o.T.ranged === ranged && BUSY.has(o.state)) n++; return n; }
+  meleeBusy(ranged = false) { let n = 0; for (const o of this.game.enemies) if (o !== this && !o.dead && !o.T.free && !!o.T.ranged === ranged && BUSY.has(o.state) && o.foe === this.foe) n++; return n; }
   mayAttack() {
     const g = this.game, T = this.T; if (T.free) return true;
     if (this.meleeBusy(!!T.ranged) >= (T.ranged ? 2 : g.diff?.slots ?? 2)) return false;
-    if (g.time - (g._lastWind ?? -9) < 0.4) return false; // blows come one after another, never as one wall
+    if (g.time - (this.foe._lastWind ?? -9) < 0.4) return false; // blows come one after another, never as one wall
     // fair play: a robot the camera can't see holds back a little longer
     if (this.foe === g.player && this.cd > -1.2) { const s = g.toScreen(this.chestPos()); if (!s || s.x < 0 || s.x > innerWidth || s.y < 0 || s.y > innerHeight) return false; }
     return true;
@@ -157,7 +157,7 @@ export class Enemy {
   }
   begin(id, atk = this.T.attacks[id]) {
     this.atkId = id; this.atk = atk; this.lastAtk = id; this.forced = null; this.cued = false; this.didHit = false; this.shots = 0;
-    this.game._lastWind = this.game.time; this.setState('windup');
+    this.foe._lastWind = this.game.time; this.setState('windup');
     if (this.atk.kind === 'wave') this.game.combat.telegraph(this.pos.clone(), this.atk.r, this.atk.wind, new THREE.Color(1.6, 0.3, 0.15));
     if (this.atk.kind === 'fuse') this.game.combat.telegraph(this.pos.clone(), this.atk.r, this.atk.wind, new THREE.Color(1.8, 0.5, 0.1));
   }
