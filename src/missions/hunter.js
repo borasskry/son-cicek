@@ -37,7 +37,7 @@ export class Hunter {
     this.cone = new THREE.Mesh(geo, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uC: { value: new THREE.Color(1, 0.16, 0.08) }, uA: { value: 0.3 } },
       vertexShader: 'varying float vH; varying float vF; void main(){ vH = clamp(position.z / 9.0, 0.0, 1.0); vec4 mv = modelViewMatrix * vec4(position, 1.0); vF = abs(dot(normalize(normalMatrix * normal), normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }',
-      fragmentShader: 'uniform vec3 uC; uniform float uA; varying float vH; varying float vF; void main(){ float a = pow(1.0 - vH, 1.5) * (0.25 + 0.75 * vF) * uA; gl_FragColor = vec4(uC * a, a); }',
+      fragmentShader: 'uniform vec3 uC; uniform float uA; varying float vH; varying float vF; void main(){ float vh_ = clamp(vH, 0.0, 1.0); float vf_ = clamp(vF, 0.0, 1.0); float a = pow(max(0.0, 1.0 - vh_), 1.5) * (0.25 + 0.75 * vf_) * uA; gl_FragColor = vec4(uC * a, a); }',
     }));
     this.cone.position.y = EYE; this.root.add(this.cone);
     this.em = g.pool.add(pos.clone().setY(2), '#ff3a22', 24, 11, { priority: 2, noFog: true });

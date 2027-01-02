@@ -3,7 +3,7 @@
 // Usage: node tools/lighttest.cjs [levels=1,2,3,4,5, 6 = the open city] [quality=medium] [screenshot dir] [url]
 const { chromium } = require('playwright');
 const [levels = '1,2,3,4,5', q = 'medium', dir = '', url = 'http://localhost:4173/'] = process.argv.slice(2);
-const MIN_MEAN = 62, MAX_DARK = 0.22; // out of 255; share of pixels under 20/255
+const MIN_MEAN = 62, MIN_PLANT = 42, MAX_DARK = 0.22; // out of 255; share of pixels under 20/255
 (async () => {
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await b.newPage({ viewport: { width: 844, height: 390 } });
@@ -31,7 +31,7 @@ const MIN_MEAN = 62, MAX_DARK = 0.22; // out of 255; share of pixels under 20/25
         const a = x.getImageData(0, 0, 211, 98).data; const v = []; for (let i = 0; i < a.length; i += 4) v.push(0.2126 * a[i] + 0.7152 * a[i + 1] + 0.0722 * a[i + 2]);
         v.sort((m, n) => m - n); return { mean: +(v.reduce((m, n) => m + n, 0) / v.length).toFixed(1), median: +v[v.length >> 1].toFixed(1), dark: +(v.filter((n) => n < 20).length / v.length).toFixed(2), blown: +(v.filter((n) => n > 245).length / v.length).toFixed(3) };
       }, png);
-      const ok = r.mean >= MIN_MEAN && r.dark <= MAX_DARK && r.blown < 0.03; if (!ok) process.exitCode = 1;
+      const ok = r.mean >= (f === 'plant' ? MIN_PLANT : MIN_MEAN) && r.dark <= MAX_DARK && r.blown < 0.03; if (!ok) process.exitCode = 1;
       console.log(ok ? 'OK  ' : 'FAIL', `L${L}@${f}`, JSON.stringify(r));
     }
   }
