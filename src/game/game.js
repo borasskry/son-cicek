@@ -474,7 +474,7 @@ export class Game {
     p.reset(); p.setPosition(this.cp.pos, this.cp.yaw);
     this.camera.snap(p.pos, this.world ? this.cp.yaw + Math.PI : this.camera.yaw);
     for (const e of this.enemies) if (!e.dead) { e.pos.copy(e.home); e.hp = e.maxHp; e.setState('patrol'); e.hitTaken = false; e.bar.visible = false; e.vel.set(0, 0, 0); }
-    this.combat.clear(); this.bombs.clear(); this.weapons.clear();
+    this.combat.clear(); this.bombs.clear();
     if (this.arena && this.arena.locked) { if (this.world && this.arena.key) this.world.unlock(this.arena, false); else this.unlockArena(false); }
     this.boss?.reset?.();
     this.ui.show('dead', false); this.state = 'play';

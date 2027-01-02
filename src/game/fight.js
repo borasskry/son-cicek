@@ -29,7 +29,7 @@ export class Fight {
     const c = document.querySelector('.combo'); if (c) { this.el = document.createElement('div'); this.el.className = 'style-rank'; c.after(this.el); }
     this.btn = document.querySelector('#touch [data-action=attack]'); this.btnText = this.btn?.querySelector('i');
   }
-  reset() { this.style = 0; this.recent = []; this.slowT = 0; this.readT = 0; this.endLesson(); }
+  reset() { this.g.weapons?.clear(); this.style = 0; this.recent = []; this.slowT = 0; this.readT = 0; this.endLesson(); }
   // ---------------------------------------------------------------- time
   slow(sec, k = 0.3) { if (this.noSlow) return; this.slowT = Math.max(this.slowT, sec); this.slowK = k; }
   scale(dt) { if (this.slowT <= 0) return dt; this.slowT -= dt; return dt * this.slowK; }

@@ -122,7 +122,7 @@ export class Player {
     // attack
     if (ctl && !this.fin && this.guardLock <= 0 && input.pressed('attack')) {
       const above = this.pos.y - col.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.1, this.radius);
-      const open = this.dashT <= 0 && !this.slamming && above < 0.9 && g.fight?.finishable(this), flyer = !open && !this.onGround && g.enemies.find((e) => !e.dead && e.T.fly && e.pos.distanceTo(this.pos) < 3);
+      const open = this.dashT <= 0 && !this.slamming && above < 0.9 && g.fight?.finishable(this), flyer = !open && !this.onGround && g.enemies.find((e) => !e.dead && e.T?.fly && e.pos.distanceTo(this.pos) < 3);
       if (open) this.startFinisher(open);
       else if (flyer && !this.atk && !this.slamming) { this.startAttack(-2, flyer); this.vel.y = Math.max(this.vel.y, 2.5); }
       else if (!this.onGround && above > 0.9 && !this.slamming && this.slamCd <= 0) this.startSlam();
