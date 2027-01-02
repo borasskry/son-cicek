@@ -130,7 +130,7 @@ export class Race extends Happening {
     if (this.phase === 2) {
       // both measured in metres still to run; the drone waits a little for a slow rival and pushes when it is behind
       const rest = (k, p) => { let s = k < this.route.length ? flat(p, this.route[k]) : 0; for (let n = k + 1; n < this.route.length; n++) s += flat(this.route[n - 1], this.route[n]); return s; }, lead = rest(this.i, P.pos) - rest(this.j, B);
-      v = lead > 14 ? 4.6 : lead < -9 ? 6.7 : 5.9; const q = this.route[this.j];
+      v = lead > 12 ? 4.4 : lead < -9 ? 6.3 : 5.5; const q = this.route[this.j];
       if (q) { const dx = q.x - B.x, dz = q.z - B.z, l = Math.hypot(dx, dz) || 1, s = Math.min(l, v * dt); B.x += (dx / l) * s; B.z += (dz / l) * s; this.byaw = dampAngle(this.byaw, Math.atan2(dx, dz), 6, dt); if (l < 1) this.j++; }
       const r = this.route[this.i]; if (r && flat(P.pos, r) < 2.3 && P.pos.y < 3.5) { this.i++; g.audio.play('combo', null, this.i); g.glow.burst(V(r.x, 1.6, r.z), C(0.5, 1.8, 2.4), 30, 4, 0.6, 0.12); this.g.updateObjective(); }
       this.W.hud.set(this, { label: lead > 0 ? `Vız ${Math.round(lead)} m önde` : `${Math.round(-lead)} m öndesin`, pips: this.route.map((_, k) => (k < this.i ? 2 : k === this.i ? 1 : 0)), color: '#6fe0ff' });

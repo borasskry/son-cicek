@@ -9,7 +9,7 @@ function helpers() {
     put(x, y, z, yaw = 0) { P.setPosition(new V(x, y, z), yaw); P.vel.set(0, 0, 0); g.camera.yaw = yaw + Math.PI; g.camera.snap(P.pos, yaw + Math.PI); },
     steer(x, z) { const dx = x - P.pos.x, dz = z - P.pos.z, d = Math.hypot(dx, dz) || 1, c = Math.cos(g.camera.yaw), s = Math.sin(g.camera.yaw); g.input.touchMove.x = (dx * c - dz * s) / d; g.input.touchMove.y = (-dx * s - dz * c) / d; return d; },
     walk(t) { const p = g.world.events.grid.path(P.pos, t); return p?.length ? this.steer(p[0].x, p[0].z) : this.steer(t.x, t.z); },
-    stop() { g.input.touchMove.x = g.input.touchMove.y = 0; g.input.keys = {}; }, key(k) { g.input.keys[k] = true; this.step(1 / 30); g.input.keys[k] = false; this.step(1 / 30); },
+    stop() { g.input.touchMove.x = g.input.touchMove.y = 0; g.input.keys = {}; g.input.touchSprint = false; }, key(k) { g.input.keys[k] = true; this.step(1 / 30); g.input.keys[k] = false; this.step(1 / 30); },
   };
   for (const e of g.enemies) e.dispose(); g.enemies = []; M.put(-36, 0.1, 50); M.step(0.5); window.E = g.world.events;
 }
@@ -26,15 +26,15 @@ const TESTS = {
   },
   yaris() {
     const g = game, P = g.player, out = [], ok = (n, v, x) => out.push([n, !!v, x]); let c; for (let i = 0; i < 5 && !c; i++) c = E.start('yaris'); if (!c) { ok('starts', 0); return out; } M.step(0.2); M.put(c.at.x + 1, 0.1, c.at.z); M.step(0.3); M.key('interact'); ok('accepted', c.phase === 1, c.route.length); M.step(3.2);
-    const t = M.step(90, () => { const r = c.route[c.i]; if (r) M.walk(r); g.input.keys.sprint = true; return c.phase !== 2; }); M.stop(); ok('a runner who never stops wins', c.phase === 3 && c.i >= c.route.length, [t, c.i, c.j, c.route.length]); M.step(5); ok('over', !E.cur);
+    const t = M.step(90, () => { const r = c.route[c.i]; if (r) M.walk(r); g.input.touchSprint = true; return c.phase !== 2; }); M.stop(); ok('a runner who never stops wins', c.phase === 3 && c.i >= c.route.length, [t, c.i, c.j, c.route.length]); M.step(5); ok('over', !E.cur);
     M.put(-36, 0.1, 50); E.last = []; c = null; for (let i = 0; i < 5 && !c; i++) c = E.start('yaris'); M.put(c.at.x + 1, 0.1, c.at.z); M.step(0.3); M.key('interact'); M.step(80, () => c.phase === 3 || c.gone); ok('standing still loses', c.phase === 3 && c.i < c.route.length, [c.i, c.j]); return out;
   },
   av() {
     const g = game, P = g.player, out = [], ok = (n, v, x) => out.push([n, !!v, x]); const c = E.start('av'); if (!c) { ok('starts', 0); return out; } const t = M.step(25, () => P.hp < 100); ok('finds and hurts someone who waits', P.hp < 100, t); P.damage = () => false; ok('music is tense', E.tense);
-    const q = { x: P.pos.x, z: P.pos.z }, goal = [[-36, 100], [-36, -30], [-100, 36], [30, 36]].map(([x, z]) => ({ x, z })).sort((a, b) => Math.hypot(b.x - c.h.pos.x, b.z - c.h.pos.z) - Math.hypot(a.x - c.h.pos.x, a.z - c.h.pos.z))[0]; const u = M.step(60, () => { M.walk(goal); g.input.keys.sprint = true; return c.over; }); M.stop(); ok('can be outrun or outlasted', c.over, [u, c.left, c.h.state]); M.step(3); ok('over', !E.cur); void q; return out;
+    const q = { x: P.pos.x, z: P.pos.z }, goal = [[-36, 100], [-36, -30], [-100, 36], [30, 36]].map(([x, z]) => ({ x, z })).sort((a, b) => Math.hypot(b.x - c.h.pos.x, b.z - c.h.pos.z) - Math.hypot(a.x - c.h.pos.x, a.z - c.h.pos.z))[0]; const u = M.step(60, () => { M.walk(goal); g.input.touchSprint = true; return c.over; }); M.stop(); ok('can be outrun or outlasted', c.over, [u, c.left, c.h.state]); M.step(3); ok('over', !E.cur); void q; return out;
   },
   auto() { // left alone in the street, something happens by itself; never inside a district's yard
-    const g = game, P = g.player, out = [], ok = (n, v, x) => out.push([n, !!v, x]); P.damage = () => false; const t = M.step(60, () => E.cur); ok('comes by itself', E.cur?.id === 'kargo', t); E.stop(); E.wait = 1; M.put(-72, 0.2, 72); M.step(6); ok('not in a yard', !E.cur); M.put(-36, 0.1, 50); E.wait = 0.5; M.step(20, () => E.cur); ok('another kind next', E.cur && E.cur.id !== 'kargo' && E.cur.id !== 'av', E.cur?.id); M.put(150, 0.2, 36); M.step(0.5); ok('walk away and it passes', !E.cur); const s = g.scene.children.length; for (let i = 0; i < 6; i++) { M.put(-36, 0.1, 50); E.start(['kargo', 'kurtar', 'av'][i % 3]); M.step(0.3); E.stop(); } for (const e of g.enemies) e.dispose(); g.enemies = []; M.step(1); ok('nothing left behind', g.scene.children.length <= s + 2, [s, g.scene.children.length]); return out;
+    const g = game, P = g.player, out = [], ok = (n, v, x) => out.push([n, !!v, x]); P.damage = () => false; const t = M.step(60, () => E.cur); ok('comes by itself', E.cur?.id === 'kargo', t); E.stop(); E.wait = 1; M.put(-72, 0.2, -72); M.step(6); ok('not in a yard', !E.cur); M.put(-36, 0.1, 50); E.wait = 0.5; M.step(20, () => E.cur); ok('another kind next', E.cur && E.cur.id !== 'kargo' && E.cur.id !== 'av', E.cur?.id); M.put(150, 0.2, 36); M.step(0.5); ok('walk away and it passes', !E.cur); const s = g.scene.children.length; for (let i = 0; i < 6; i++) { M.put(-36, 0.1, 50); E.start(['kargo', 'kurtar', 'av'][i % 3]); M.step(0.3); E.stop(); } for (const e of g.enemies) e.dispose(); g.enemies = []; M.step(1); ok('nothing left behind', g.scene.children.length <= s + 2, [s, g.scene.children.length]); return out;
   },
 };
 (async () => {
