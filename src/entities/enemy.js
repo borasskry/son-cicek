@@ -71,7 +71,7 @@ export class Enemy {
     this.alert = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTexture('!'), transparent: true, depthTest: false, color: new THREE.Color(2, 2, 2) }));
     this.alert.scale.setScalar(0.5); this.alert.position.y = T.height + 0.6; this.alert.visible = false; this.root.add(this.alert);
     this.lastSeen = this.pos.clone(); this.seeT = 0; this.sees = false; this.orbitA = Math.random() * Math.PI * 2; this.orbitS = Math.random() < 0.5 ? 1 : -1; this.dodgeCd = 0;
-    if (T.guard) {
+    if (T.guard && !this.rig.hasShield) { // a model that carries its own shield raises it itself
       // carried in front of the chest (stable whatever the arm animation does); the left arm reaches to it
       this.shield = shieldMesh(this.mats); this.rig.parts.chest.add(this.shield); this.guardBroken = 0;
     }
@@ -457,7 +457,7 @@ export class Enemy {
       speed: OPEN.has(st) ? 0 : hs * (this.type === 'cakal' ? 0.8 : 1.2), onGround: !air, vy: this.vel.y, attack: this.attackP, attackType: a?.pose || 'jab', attackSide: a?.side ?? 1,
       gait: this.type === 'cakal' ? 'prowl' : this.type === 'hantal' ? 'heavy' : null, strafe: lat, guard: !!T.duel && st !== 'patrol',
       hurt: st === 'hurt' || this.ctlT > 0, dead: this.dead, stunned: st === 'broken', down: st === 'down' && this.t < 0.45, getUp: st === 'down' ? Math.max(0, (this.t - 0.45) / 0.25) : 0,
-      dodge: st === 'hop' ? 'b' : null, dodgeP: st === 'hop' ? Math.min(1, this.t / 0.34) : 0, block: this.turnT > g.time, blockHit: this.turnT > g.time + 0.12,
+      dodge: st === 'hop' ? 'b' : null, dodgeP: st === 'hop' ? Math.min(1, this.t / 0.34) : 0, block: this.turnT > g.time || (!!this.rig.hasShield && (this.guarding() || st === 'strike')), blockHit: this.turnT > g.time + 0.12,
       tilt: this.ctlT > 0 ? Math.sin(g.time * 22) * 0.16 : Math.sin(g.time * 3 + this.seed) * (T.duel ? 0.03 : 0.12),
     };
     this.anim.update(dt, S); this.poses.update(dt, S);

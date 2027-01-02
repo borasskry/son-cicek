@@ -5,3 +5,4 @@ docs/screens/*.png
 *.log
 dist-test
 /combo.png
+__pycache__/
