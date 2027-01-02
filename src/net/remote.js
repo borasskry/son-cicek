@@ -7,6 +7,7 @@ import { PLAYER_LOOK } from '../entities/player.js';
 import { FightPoses } from '../entities/fightPoses.js';
 import { disposeTree } from '../core/dispose.js';
 import { blobShadowTexture } from '../gfx/textures.js';
+import { WEAPONS, arm, disarm } from '../game/weapons.js';
 import { Timeline, mix, mixAngle, mixPose } from './interp.js';
 
 // slot 0 is whoever opened the room
@@ -17,6 +18,7 @@ export const SLOTS = [
   { css: '#ff7fd0', eye: '#ff6ac8', base: [0.62, 0.44, 0.58], tint: '#f0b0dc' },
 ];
 export const F = { dead: 1, shield: 2, volt: 4, wind: 8, away: 16, hide: 64, run: 128 };
+export const ARMS = Object.keys(WEAPONS);
 const n0 = (v) => (Number.isFinite(v) ? v : 0);
 
 export class RemotePlayer {
@@ -50,6 +52,7 @@ export class RemotePlayer {
     const c = this.g.camera.cam.position, vis = this.g.level && Math.hypot(this.pos.x - c.x, this.pos.z - c.z) < 75 && !this.hidden; this.root.visible = this.shadow.visible = vis;
     this.root.position.copy(this.pos); this.root.rotation.y = this.yaw; this.bubble.visible = !!(this.flags & F.shield);
     if (!vis) return;
+    const w = ARMS[((this.flags >> 9) & 7) - 1]; if (w !== this.held) { if (this.arm) disarm(this.arm); this.held = w; this.arm = w ? arm(this.rig, w) : null; }
     const gy = this.g.level.col.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.1, 0.1); this.shadow.position.set(this.pos.x, (isFinite(gy) ? gy : -100) + 0.02, this.pos.z);
     const pose = mixPose(a[10] || {}, b[10] || {}, k); pose.onGround = !!pose.onGround; pose.land = this.land || 0; this.land = 0;
     const S = { speed: 0, attack: 0, attackType: 'shoot', attackSide: -1, hitAt: 0, lookYaw: 0, lookPitch: 0, tilt: 0, vy: 0, slamLand: 0, flip: 0, ...pose, dead: this.dead };
