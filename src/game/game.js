@@ -14,6 +14,7 @@ import { Combat } from './combat.js';
 import { Bombs } from './bombs.js';
 import { Fight } from './fight.js';
 import { Workshop } from './workshop.js';
+import { Weapons } from './weapons.js';
 import { FollowCamera } from './camera.js';
 import { Cutscene } from './cutscene.js';
 import { Player, PLAYER_LOOK } from '../entities/player.js';
@@ -111,7 +112,7 @@ export class Game {
     this.sparks = new Sparks(this.scene, 1200);
     this.splashes = new RainSplashes(this.scene); this.splashes.setRate(this.q.splash || 0);
     this.steam = new SteamPlumes(this.scene); this.steam.setRate(this.q.steam ?? 1);
-    this.combat = new Combat(this); this.bombs = new Bombs(this); this.fight = new Fight(this); this.workshop = new Workshop(this);
+    this.combat = new Combat(this); this.bombs = new Bombs(this); this.fight = new Fight(this); this.workshop = new Workshop(this); this.weapons = new Weapons(this);
     // GLB characters (models.js): loaded before the entities exist; a failed or slow file leaves the
     // procedural robot in place (preloadModels never throws, each file has its own timeout)
     this.ui.setLoading(0.85, 'Robotlar uyanıyor…'); await nextFrame();
@@ -197,7 +198,7 @@ export class Game {
     this.ui.holoSub(null);
   }
   loadLevel(idx) {
-    this.timers = []; this.workshop.clear();
+    this.timers = []; this.workshop.clear(); this.weapons.clear();
     this.clearLevel();
     this.levelIdx = idx;
     const def = this.arenaMode?.active ? this.arenaMode.def : this.levels[idx];
@@ -453,7 +454,7 @@ export class Game {
     if (e.spawnIdx != null) this.deadSpawns?.add(e.spawnIdx);
     this.kills++; this.addCombo(2);
     this.addScore(e.T ? e.T.points : 500, e.T ? e.T.name : '', e.chestPos(), '#ff9ab0');
-    this.hitStop(0.09); this.workshop.drop(e);
+    this.hitStop(0.09); this.workshop.drop(e); this.weapons.fallen(e);
   }
   onPlayerHit() { this.combo = 0; this.comboT = 0; this.damageTaken++; }
   onPlayerDied() {
@@ -687,7 +688,7 @@ export class Game {
   updatePlay(dt, rawDt) {
     const p = this.player, inp = this.input;
     if (this.state === 'play') this.levelTime += rawDt;
-    this.fight.update(rawDt); this.workshop.update(rawDt);
+    this.fight.update(rawDt); this.workshop.update(rawDt); this.weapons.update(dt);
     p.update(dt, inp, this.camera);
     this.camera.update(rawDt, p, inp, this.level.col);
     const W = this.world;

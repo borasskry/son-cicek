@@ -122,7 +122,7 @@ export class Player {
     // attack
     if (ctl && !this.fin && this.guardLock <= 0 && input.pressed('attack')) {
       const above = this.pos.y - col.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.1, this.radius);
-      const open = this.dashT <= 0 && !this.slamming && above < 0.9 && g.fight?.finishable(this), flyer = !open && !this.onGround && g.enemies.find((e) => !e.dead && e.T.fly && e.pos.distanceTo(this.pos) < 3);
+      const open = this.dashT <= 0 && !this.slamming && above < 0.9 && g.fight?.finishable(this), flyer = !open && !this.onGround && g.enemies.find((e) => !e.dead && e.T?.fly && e.pos.distanceTo(this.pos) < 3);
       if (open) this.startFinisher(open);
       else if (flyer && !this.atk && !this.slamming) { this.startAttack(-2, flyer); this.vel.y = Math.max(this.vel.y, 2.5); }
       else if (!this.onGround && above > 0.9 && !this.slamming && this.slamCd <= 0) this.startSlam();
@@ -140,7 +140,7 @@ export class Player {
     }
     if (this.atk && !this.chg) {
       const p = this.atkT / this.atk.dur;
-      if (!this.atk.hit && p >= this.atk.hitAt) { this.atk.hit = true; g.combat.playerMelee(this, this.atk); if (this.atk.quake) g.combat.pulse(this.pos, 3.6, 12, 'quake', new THREE.Color(1.8, 1.2, 0.4)); }
+      if (!this.atk.hit && p >= this.atk.hitAt) { this.atk.hit = true; if (this.atk.weapon) g.weapons.hit(this, this.atk); else g.combat.playerMelee(this, this.atk); if (this.atk.quake) g.combat.pulse(this.pos, 3.6, 12, 'quake', new THREE.Color(1.8, 1.2, 0.4)); }
       if (p >= 1) {
         const step = this.atk.step;
         this.atk = null; this.combo = step; this.comboWindow = 0.5;
@@ -283,7 +283,7 @@ export class Player {
     let attack = 0, attackType = 'shoot', attackSide = -1;
     if (this.slamming) { attack = 0.2; attackType = 'slam'; }
     else if (this.fin) { attack = Math.max(0.001, this.fin.t / FIN.dur); attackType = 'finisher'; attackSide = 1; }
-    else if (this.chg > 0.06) { const H = HEAVY[this.atk.step]; attackType = H.type; attackSide = H.side; attack = H.hitAt * 0.62 * Math.min(1, this.chg / 0.3); }
+    else if (this.chg > 0.06) { const H = HEAVY[this.atk.step]; attackType = H.type; attackSide = H.side; attack = H.hitAt * (this.rig.glb ? 0.42 : 0.62) * Math.min(1, this.chg / 0.3); }
     else if (this.atk) { attack = Math.max(0.001, this.atkT / this.atk.dur); attackType = this.atk.type; attackSide = this.atk.side; }
     else if (this.throwAnim > 0) { attack = clamp(1 - this.throwAnim / 0.4, 0.001, 1); attackType = 'throw'; }
     else if (this.shootAnim > 0) attack = clamp(1 - this.shootAnim / 0.25, 0.001, 1);
@@ -303,7 +303,7 @@ export class Player {
     this.game.audio.play('whooshBig');
   }
   startAttack(step, at) {
-    const a = step === -2 ? AIR_STRIKE : step < 0 ? DASH_STRIKE : ATTACKS[step];
+    const a = (step >= 0 && this.game.weapons?.attack()) || (step === -2 ? AIR_STRIKE : step < 0 ? DASH_STRIKE : ATTACKS[step]);
     this.atk = { ...a, step, t: 0, hit: false };
     this.atkT = 0; this.queued = false; this.chg = 0; this.empower();
     // go for the robot the stick points at; a little out of reach is fine, the punch steps in
@@ -357,7 +357,8 @@ export class Player {
         let to = null, bd = 9.5;
         if (!tough) for (const o of g.enemies) { const q = o.pos.distanceTo(e.pos); if (o !== e && !o.dead && q < bd && Math.abs(o.pos.y - e.pos.y) < 1.2) { bd = q; to = o; } }
         if (to) e.launch(to.pos.clone().sub(e.pos).setY(0).normalize(), 16, true);
-        else e.damage(boss ? e.maxHp * 0.06 : tough ? e.maxHp / 3 : 9999, dir, 10, { kind: 'finisher' });
+        else { e.finished = true; e.damage(boss ? e.maxHp * 0.06 : tough ? e.maxHp / 3 : 9999, dir, 10, { kind: 'finisher' }); }
+        e.finished = true;
         g.sparks.burst(c, dir.clone().setY(0.6), new THREE.Color(2.4, 1.7, 0.7), 50, 12); g.glow.burst(c, new THREE.Color(1.8, 1.2, 0.5), 30, 5, 0.5, 0.3, 0); g.combat.flash(c, new THREE.Color(2.2, 1.6, 0.8), 3); g.combat.ringFx(e.pos, 2.4, new THREE.Color(1.8, 1.3, 0.5));
         g.audio.play('finisher'); g.camera.addShake(0.6); g.input.rumble?.(1, 120); g.hitStop(0.14); g.addCombo(2); g.addScore(120, 'Bitiriş!', c, '#ffd24a'); g.fight?.move('finisher'); if (this.has('zincir')) g.combat.pulse(this.pos, 4.5, 8, 'boom', new THREE.Color(1.9, 1.4, 0.5), e);
         this.hp = Math.min(this.maxHp, this.hp + 8); this.energy = Math.min(this.maxEnergy, this.energy + 35);
@@ -376,10 +377,11 @@ export class Player {
       g.fight?.parryFx(this, from, strong); g.fight?.move('parry'); g.addScore(40, 'Savuşturma!', this.pos.clone().setY(this.pos.y + 1.5), '#ffd24a'); g.addCombo(1); src?.parried?.(); if (this.has('kivilcim')) g.combat.pulse(this.pos, 3.4, 14, 'zap', new THREE.Color(0.6, 1.3, 2.6));
       return 'parry';
     }
-    if (info?.gold && this.guarding && this.shield <= 0) {
+    const carried = g.weapons?.id === 'kalkan' && !g.weapons.air.length; // a carried shield stops red blows too
+    if ((info?.gold || (carried && info)) && this.guarding && this.shield <= 0) {
       const dx = from ? from.x - this.pos.x : 0, dz = from ? from.z - this.pos.z : 0, l = Math.hypot(dx, dz) || 1;
       if (!from || (dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw)) / l > 0.1) {
-        this.hp = Math.max(1, this.hp - Math.max(1, Math.round(n * 0.2 * (g.diff?.dmg ?? 1)))); this.energy -= GUARD_COST; this.blockHitT = 0.2; this.invuln = 0.1;
+        this.hp = Math.max(1, this.hp - Math.max(1, Math.round(n * 0.2 * (g.diff?.dmg ?? 1)))); this.energy -= carried ? 4 : GUARD_COST; this.blockHitT = 0.2; this.invuln = 0.1;
         this.vel.x -= (dx / l) * 4; this.vel.z -= (dz / l) * 4; g.audio.play('block'); g.camera.addShake(0.15); g.input.rumble?.(0.4, 50); g.sparks.burst(this.pos.clone().setY(this.pos.y + 0.8), new THREE.Vector3(0, 1, 0), new THREE.Color(1.2, 1.4, 2), 12, 5);
         if (this.energy < 0) { this.energy = 0; this.guardLock = 0.8; this.guarding = false; g.audio.play('shieldBreak'); g.ui.toast('Savunman kırıldı! Enerjin bitti', 1.6); }
         return 'guard';

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import './fight.css';
 
 export const RANKS = [[95, 'ÇİÇEK', '#ffd24a'], [75, 'PARLAK', '#ff9ad8'], [52, 'KESKİN', '#9ad8ff'], [30, 'ISLAK', '#7dffb0'], [12, 'PASLI', '#d8a070']];
-const WORTH = { jab: 3, hook: 5, heavy: 13, uppercut: 14, spin: 12, slam: 14, dash: 10, orb: 6, parry: 18, dodge: 16, finisher: 20, wall: 14, thrown: 18, bomb: 12, reflect: 14 };
+const WORTH = { jab: 3, hook: 5, heavy: 13, uppercut: 14, spin: 12, slam: 14, dash: 10, orb: 6, parry: 18, dodge: 16, finisher: 20, wall: 14, thrown: 18, bomb: 12, reflect: 14, blade: 8, throw: 12 };
 const T = () => document.body.classList.contains('touch-ui');
 const key = (touch, kb) => (T() ? `<b>${touch}</b>` : `<b>${kb}</b>`);
 // key: [text, touch button to light up, seconds of slow time]
@@ -29,7 +29,7 @@ export class Fight {
     const c = document.querySelector('.combo'); if (c) { this.el = document.createElement('div'); this.el.className = 'style-rank'; c.after(this.el); }
     this.btn = document.querySelector('#touch [data-action=attack]'); this.btnText = this.btn?.querySelector('i');
   }
-  reset() { this.style = 0; this.recent = []; this.slowT = 0; this.endLesson(); }
+  reset() { this.g.weapons?.clear(); this.style = 0; this.recent = []; this.slowT = 0; this.readT = 0; this.endLesson(); }
   // ---------------------------------------------------------------- time
   slow(sec, k = 0.3) { if (this.noSlow) return; this.slowT = Math.max(this.slowT, sec); this.slowK = k; }
   scale(dt) { if (this.slowT <= 0) return dt; this.slowT -= dt; return dt * this.slowK; }

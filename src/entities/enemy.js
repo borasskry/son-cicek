@@ -5,7 +5,6 @@ import * as THREE from 'three';
 import { disposeTree } from '../core/dispose.js';
 import { robotMaterials } from './robotModel.js';
 import { createRig } from './glbRig.js';
-import { modelFor } from './models.js';
 import { buildDrone, DroneAnimator } from './drone.js';
 import { FightPoses } from './fightPoses.js';
 import { ENEMY_TYPES, POISE, LIGHT } from './enemyTypes.js';
@@ -41,9 +40,9 @@ export class Enemy {
     this.game = game; this.type = type; this.T = ENEMY_TYPES[type];
     const T = this.T;
     this.mats = robotMaterials({ damage: 0.75, ...T.model });
-    if (T.fly && !modelFor(type)) { this.rig = buildDrone({ mats: this.mats, scale: T.scale }); this.anim = new DroneAnimator(this.rig); this.glb = false; }
     // smaller eye glow: a full-size halo hid the whole head
-    else ({ rig: this.rig, anim: this.anim, glb: this.glb } = createRig(type, { haloScale: 3.2, ...T.model, mats: this.mats, scale: T.scale }));
+    ({ rig: this.rig, anim: this.anim, glb: this.glb } = createRig(type, { haloScale: 3.2, ...T.model, mats: this.mats, scale: T.scale }));
+    if (T.fly && !this.glb) { this.rig = buildDrone({ mats: this.mats, scale: T.scale }); this.anim = new DroneAnimator(this.rig); } // its model is not here (yet)
     this.poses = new FightPoses(this.rig);
     this.root = this.rig.root;
     this.pos = pos.clone(); this.home = pos.clone(); this.vel = new THREE.Vector3();
@@ -442,7 +441,7 @@ export class Enemy {
     if (this.bar.visible) this.fillBar();
     this.aimLine(this.aim || 0);
     if (this.frozen) this.mats.body.emissive.setRGB(0.05, 0.22 + this.flash * 0.5, 0.4 + this.flash * 0.5);
-    else this.mats.body.emissive.setRGB(this.flash * 0.55, this.flash * 0.2, this.flash * 0.1);
+    else this.mats.body.emissive.setRGB(this.flash * 0.2, this.flash * 0.1, this.flash * 0.06);
     const pulse = 0.6 + Math.sin(g.time * 4 + this.seed) * 0.4;
     if (!this.glowC) this.glowC = new THREE.Color(T.model.glowColor || '#8cff3a');
     this.mats.glow.color.copy(this.glowC).multiplyScalar(3 * pulse);
@@ -460,6 +459,12 @@ export class Enemy {
       dodge: st === 'hop' ? 'b' : null, dodgeP: st === 'hop' ? Math.min(1, this.t / 0.34) : 0, block: this.turnT > g.time || (!!this.rig.hasShield && (this.guarding() || st === 'strike')), blockHit: this.turnT > g.time + 0.12,
       tilt: this.ctlT > 0 ? Math.sin(g.time * 22) * 0.16 : Math.sin(g.time * 3 + this.seed) * (T.duel ? 0.03 : 0.12),
     };
+    if (this.glb) {
+      if (S.attack > 0) S.hitAt = 0.5;
+      if (S.attackType === 'charge') { if (st === 'strike') { S.attack = 0; S.gait = 'charge'; } else S.attackType = 'bash'; } else if (S.attackType === 'stun') S.attackType = 'detonate';
+      const X = this.rig.extra, core = this.T.bomb && this.rig.parts.core; if (core) core.scale.setScalar(st === 'windup' ? 1 + this.t * 0.9 + Math.sin(g.time * 30) * 0.2 : 1 + Math.sin(g.time * 7) * 0.12);
+      if (X?.lamp) X.lamp.scale.setScalar(this.mending ? 1.5 + Math.sin(g.time * 14) * 0.2 : 1);
+    }
     this.anim.update(dt, S); this.poses.update(dt, S);
     if (!this.glb && !this.rig.drone) { const lie = st === 'down' ? Math.min(1, this.t * 8) * (1 - S.getUp) : st === 'launched' ? 1 : 0; this._lie = (this._lie || 0) + (lie - (this._lie || 0)) * Math.min(1, dt * 14); if (this._lie > 0.01 && !this.dead) { this.rig.parts.body.rotation.x = -1.35 * this._lie; this.rig.parts.body.position.y = 0.16 * this._lie; } }
     if (this.shield) {
@@ -525,7 +530,7 @@ export class Enemy {
     if (T.bomb && dir && (light || ['dash', 'heavy', 'uppercut', 'spin', 'gale'].includes(kind))) { g.addScore(60, 'Geri al!', this.chestPos(), '#ffb06a'); this.flash = 1; this.launch(dir, light ? 11 : 15); return; }
     if (this.state === 'hop' && this.t < 0.28 && (light || orb)) { this.say('KAÇTI', '#9ad8ff'); return 'evaded'; }
     if (light) { this.lightRun++; this.lightT = 1.7; } else if (POISE[kind] > 14) this.lightRun = 0;
-    const answer = light && !open && !this.frozen && !this.ctlT && T.patience && this.lightRun > T.patience;
+    const answer = light && !open && !this.frozen && !this.ctlT && T.patience && this.lightRun > (g.time < (g.fight?.readT || 0) ? 1 : T.patience); // once one has read your fists, they all have
     // shields and blades turn frontal hits aside
     const turn = T.duel && !open && !this.frozen && !this.ctlT && this.state !== 'strike' && this.state !== 'hurt' && this.state !== 'patrol' && (light || orb);
     if (!this.frozen && !this.ctlT && this.frontal(dir) && (this.guarding() || turn)) {
@@ -541,12 +546,13 @@ export class Enemy {
         return 'blocked';
       }
     } else if (answer && !BUSY.has(this.state)) {
+      if (g.fight) g.fight.readT = g.time + 7;
       if (T.react === 'hop') { this.lightRun = 0; this.hop(1); this.say('KAÇTI', '#9ad8ff'); g.fight?.teach('mash', this); return 'evaded'; }
       if (T.attacks[T.react]) { this.begin(T.react); this.lightRun = 0; g.fight?.teach('mash', this); }
     }
     // jabs only chip an upright robot; once its balance is gone everything hurts
     const weak = orb && this.atk?.weak && this.state === 'windup'; // shooting into a charging eye
-    n *= open ? 1.5 : light ? 0.55 : 1;
+    n *= open ? 1.5 : light ? 0.45 : 1;
     this.hp -= n; this.flash = 1; this.hitTaken = true; this.healStop = 1.6; this.showBar();
     const k = knock / T.mass;
     if (dir) { this.vel.x += dir.x * k; this.vel.z += dir.z * k; }
