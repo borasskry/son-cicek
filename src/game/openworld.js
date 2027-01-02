@@ -24,7 +24,8 @@ export class OpenWorld {
       yard.kok = g.flowers.find((f) => f.t.goal && this.inside(yard, f.pos, 0));
       const cage = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 2.6, 24, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 1.4, 0.2), transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, wireframe: true }));
       cage.position.copy(yard.kok.pos).setY(yard.kok.pos.y + 1.3); g.scene.add(cage); yard.cage = cage;
-      yard.beam = this.beam(yard.kok.pos, '#ffcf7a');
+      yard.kok.sealed = true; // the golden flower blooms only once its guards are down
+      yard.beam = this.beam(yard.kok.pos, '#9fc4ff');
       return yard;
     });
     this.treeBeam = this.beam(new THREE.Vector3(0, 9, 0), '#b6ff8a'); this.treeBeam.visible = false;
@@ -80,7 +81,13 @@ export class OpenWorld {
     return { mesh, box };
   }
   ring(x, z, rx, rz, lenX, lenZ, y) { return [this.wall(x, z - rz, lenX, true, y), this.wall(x, z + rz, lenX, true, y), this.wall(x - rx, z, lenZ, false, y), this.wall(x + rx, z, lenZ, false, y)]; }
+  // a guard lured, thrown or pulled out of its yard can't be reached through the barrier: bring it home
+  recall(e) {
+    const g = this.g; e.outT = 0; e.ctlT = 0; e.frozen = false; e.pos.copy(e.home); e.vel.set(0, 0, 0); e.lastSeen.copy(g.player.pos); e.setState('alert'); e.sync();
+    g.glow.burst(e.chestPos(), new THREE.Color(0.4, 1.4, 0.25), 24, 3, 0.7, 0.1, -1);
+  }
   lock(y) {
+    for (const e of y.enemies) if (!e.dead && !this.inside(y, e.pos, 0.8)) this.recall(e); // standing in the gateway counts as outside
     const g = this.g; y.locked = true; y.hits = g.damageTaken; g.arena = y;
     g.arenaWalls = y.roof ? this.ring(y.x, y.z, y.rx, y.rz, y.rx * 2, y.rz * 2, y.y) : this.ring(y.x, y.z, y.rx + 0.6, y.rz + 0.6, 6, 6, 0);
     g.ui.toast('VİRÜS BARİYERİ! Bölgeyi temizle'); g.audio.play('gate');
@@ -90,11 +97,14 @@ export class OpenWorld {
     for (const w of g.arenaWalls || []) { g.scene.remove(w.mesh); disposeTree(w.mesh); w.box.active = false; }
     g.arenaWalls = []; y.locked = false; g.arena = null;
     if (!cleared) return;
-    this.open(y); g.ui.toast('Bariyer çöktü. Kök Çiçeği serbest!'); g.audio.play('checkpoint');
+    this.open(y); g.ui.toast('Mahalle temizlendi. <b>Kök Çiçeği</b> açıyor!', 3); g.audio.play('checkpoint'); g.audio.play('grow');
+    g.glow.burst(y.kok.pos.clone().setY(y.kok.pos.y + 0.5), new THREE.Color(1.8, 1.4, 0.6), 60, 4, 1.3, 0.16, -1);
     if (g.damageTaken === y.hits) g.ach.unlock('kusursuz');
     g.saveRun();
   }
-  open(y) { y.cleared = true; if (y.cage) { this.g.scene.remove(y.cage); disposeTree(y.cage); y.cage = null; } }
+  open(y) {
+    y.cleared = true; y.kok.sealed = false; if (y.beam) y.beam.material.uniforms.uC.value.set('#ffcf7a');
+    if (y.cage) { this.g.scene.remove(y.cage); disposeTree(y.cage); y.cage = null; } }
   canTake(f) { const y = this.yards.find((q) => q.kok === f); return !y || y.cleared; }
   onKok(f) {
     const g = this.g, y = this.yards.find((q) => q.kok === f); if (!y) return;
@@ -181,6 +191,7 @@ export class OpenWorld {
       if (y.cleared) continue;
       const alive = y.enemies.some((e) => !e.dead);
       if (!alive) { if (!y.locked) { y.hits = -1; g.arena = y; } this.unlock(y, true); continue; }
+      if (y.locked) for (const e of y.enemies) { if (e.dead || this.inside(y, e.pos, -1)) e.outT = 0; else if ((e.outT = (e.outT || 0) + dt) > 3) this.recall(e); }
       if (!y.locked && this.inside(y, p.pos, 1.5)) this.lock(y);
       else if (y.locked && !this.inside(y, p.pos, -3)) this.unlock(y, false); // knocked off the roof: walk back in when ready
     }
