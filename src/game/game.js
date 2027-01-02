@@ -13,6 +13,7 @@ import { disposeTree } from '../core/dispose.js';
 import { Combat } from './combat.js';
 import { Bombs } from './bombs.js';
 import { Fight } from './fight.js';
+import { Workshop } from './workshop.js';
 import { FollowCamera } from './camera.js';
 import { Cutscene } from './cutscene.js';
 import { Player, PLAYER_LOOK } from '../entities/player.js';
@@ -110,7 +111,7 @@ export class Game {
     this.sparks = new Sparks(this.scene, 1200);
     this.splashes = new RainSplashes(this.scene); this.splashes.setRate(this.q.splash || 0);
     this.steam = new SteamPlumes(this.scene); this.steam.setRate(this.q.steam ?? 1);
-    this.combat = new Combat(this); this.bombs = new Bombs(this); this.fight = new Fight(this);
+    this.combat = new Combat(this); this.bombs = new Bombs(this); this.fight = new Fight(this); this.workshop = new Workshop(this);
     // GLB characters (models.js): loaded before the entities exist; a failed or slow file leaves the
     // procedural robot in place (preloadModels never throws, each file has its own timeout)
     this.ui.setLoading(0.85, 'Robotlar uyanıyor…'); await nextFrame();
@@ -196,7 +197,7 @@ export class Game {
     this.ui.holoSub(null);
   }
   loadLevel(idx) {
-    this.timers = [];
+    this.timers = []; this.workshop.clear();
     this.clearLevel();
     this.levelIdx = idx;
     const def = this.arenaMode?.active ? this.arenaMode.def : this.levels[idx];
@@ -213,7 +214,7 @@ export class Game {
     // player
     if (!this.player.root.parent) this.player.addTo(this.scene);
     this.levelDiff = this._runDiff || this.save.difficulty || 'normal'; this._runDiff = null;
-    this.player.maxHp = this.diff.playerHp;
+    this.player.maxHp = this.diff.playerHp + (this.workshop.has('zirh') ? 25 : 0);
     this.player.reset();
     const sp = this.level.spawns;
     this.player.setPosition(sp.player.pos, sp.player.yaw ?? Math.PI);
@@ -452,7 +453,7 @@ export class Game {
     if (e.spawnIdx != null) this.deadSpawns?.add(e.spawnIdx);
     this.kills++; this.addCombo(2);
     this.addScore(e.T ? e.T.points : 500, e.T ? e.T.name : '', e.chestPos(), '#ff9ab0');
-    this.hitStop(0.09);
+    this.hitStop(0.09); this.workshop.drop(e);
   }
   onPlayerHit() { this.combo = 0; this.comboT = 0; this.damageTaken++; }
   onPlayerDied() {
@@ -686,7 +687,7 @@ export class Game {
   updatePlay(dt, rawDt) {
     const p = this.player, inp = this.input;
     if (this.state === 'play') this.levelTime += rawDt;
-    this.fight.update(rawDt);
+    this.fight.update(rawDt); this.workshop.update(rawDt);
     p.update(dt, inp, this.camera);
     this.camera.update(rawDt, p, inp, this.level.col);
     const W = this.world;

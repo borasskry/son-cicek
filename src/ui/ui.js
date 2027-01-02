@@ -27,7 +27,7 @@ export class UI {
     this._scoreShown = 0;
   }
   show(name, on = true) { this.el[name].classList.toggle('show', on); }
-  only(name) { for (const k of ['menu', 'archive', 'achievements', 'settings', 'controls', 'credits', 'pause', 'note', 'levelEnd', 'dead']) this.show(k, k === name); }
+  only(name) { for (const k of ['menu', 'archive', 'achievements', 'settings', 'controls', 'credits', 'pause', 'note', 'levelEnd', 'dead', 'workshop']) if (this.el[k]) this.show(k, k === name); }
   open(name) { this.stack.push(this.current); this.current = name; this.only(name); this.focusFirst(name); }
   back() { const prev = this.stack.pop(); this.current = prev; if (prev) { this.only(prev); this.focusFirst(prev); } else this.only(null); }
   setRoot(name) { document.body.classList.toggle('paused', name === 'pause'); this.stack = []; this.current = name; this.only(name); this.focusFirst(name); }
