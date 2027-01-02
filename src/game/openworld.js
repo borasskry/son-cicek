@@ -60,7 +60,9 @@ export class OpenWorld {
   goalOf(key) { if (key === 'plaza') return new THREE.Vector3(0, 0, 0); const y = this.yards.find((q) => q.key === key); return (!y.cleared && y.mission?.target()) || y.kok.pos; }
   get total() { return this.yards.length; }
   // every player in the world (co-op adds the others); missions ask these instead of reading g.player
-  get players() { const g = this.g; return g.coop?.players?.() || [g.player]; }
+  get players() { return this.g.net.bodies; }
+  // a clock both sides of a shared city agree on: whatever moves by itself reads this
+  get time() { return this.g.net.time; }
   anyPlayer(fn) { return this.players.some((p) => !p.dead && fn(p)); }
   nearest(pos) { let b = null, bd = 1e9; for (const p of this.players) { if (p.dead) continue; const d = Math.hypot(p.pos.x - pos.x, p.pos.z - pos.z); if (d < bd) { bd = d; b = p; } } return b; }
   get active() { return this.missions.find((m) => m.running) || null; }
@@ -184,7 +186,7 @@ export class OpenWorld {
     this.treeBeam.material.uniforms.uT.value = g.time;
     const vis = g.state !== 'menu'; for (const y of this.yards) if (y.beam) y.beam.visible = vis;
   }
-  awake(pos, r = ACTIVE_R) { const p = this.g.player.pos, dx = pos.x - p.x, dz = pos.z - p.z; return dx * dx + dz * dz < r * r; }
+  awake(pos, r = ACTIVE_R) { return this.players.some((p) => (pos.x - p.pos.x) ** 2 + (pos.z - p.pos.z) ** 2 < r * r); }
 
   update(dt) {
     const g = this.g, p = g.player;
@@ -195,11 +197,12 @@ export class OpenWorld {
     } else this.pend = null;
     if (this.cardT > 0 && (this.cardT -= dt) <= 0) g.ui.chapterCard(null, false);
     if (this.sayT > 0 && (this.sayT -= dt) <= 0 && !g.interactables.some((i) => i.playing)) g.ui.holoSub(null);
-    this.rides(dt);
-    for (const m of this.missions) if (!m.done || m.lingers) m.update(dt);
-    if (p.dead) return;
+    this.rides(dt); g.net.simming = g.net.onMission = true;
+    for (const m of this.missions) if (!m.done || m.lingers) { if (g.net.guest) m.guest(dt); else m.update(dt); } // in a shared city the host runs the missions
+    g.net.simming = g.net.onMission = false;
+    if (p.dead && !g.net.live) return;
     // beacons
-    for (const c of g.checkpoints) {
+    for (const c of p.dead ? [] : g.checkpoints) {
       const d = Math.hypot(c.root.position.x - p.pos.x, c.root.position.z - p.pos.z); if (d > 4.5 || Math.abs(c.root.position.y - p.pos.y) > 2) continue;
       if (c.activate()) {
         g.cp = g.cpSpawn(c); g.ui.toast('Kontrol noktası: ilerleme kaydedildi'); g.audio.play('checkpoint'); p.hp = Math.min(p.maxHp, p.hp + g.diff.cpHeal);
@@ -207,20 +210,21 @@ export class OpenWorld {
         this.cpIdx = g.checkpoints.indexOf(c); g.saveRun();
       } else if (d < 3) this.restAt(c);
     }
+    const mine = !g.net.guest; // in a shared city the host keeps the yards and wakes KOLOS
     // guarded yards
-    for (const y of this.yards) {
+    for (const y of mine ? this.yards : []) {
       if (y.cleared) continue;
       if (y.mission) { if (y.mission.done) { y.hits = -1; this.unlock(y, true); } continue; }
       const alive = y.enemies.some((e) => !e.dead);
       if (!alive) { if (!y.locked) { y.hits = -1; g.arena = y; } this.unlock(y, true); continue; }
       if (y.locked) for (const e of y.enemies) { if (e.dead || this.inside(y, e.pos, -1)) e.outT = 0; else if ((e.outT = (e.outT || 0) + dt) > 3) this.recall(e); }
-      if (!y.locked && this.inside(y, p.pos, 1.5)) this.lock(y);
-      else if (y.locked && !this.inside(y, p.pos, -3)) this.unlock(y, false); // knocked off the roof: walk back in when ready
+      if (!y.locked && this.anyPlayer((q) => !q.dead && this.inside(y, q.pos, 1.5))) this.lock(y);
+      else if (y.locked && !this.players.some((q) => this.inside(y, q.pos, -3))) this.unlock(y, false); // knocked off the roof: walk back in when ready
     }
     // the heart of the city
     const b = g.boss, near = Math.max(Math.abs(p.pos.x), Math.abs(p.pos.z));
     if (b && !b.active && !b.dead) {
-      if (this.ready && near < BOSS_R - 3) g.bossIntro();
+      if (mine && this.ready && this.players.some((q) => !q.dead && Math.max(Math.abs(q.pos.x), Math.abs(q.pos.z)) < BOSS_R - 3)) g.bossIntro();
       else if (!this.ready && near < 15 && !(this.hintT > g.time)) { this.hintT = g.time + 25; this.say(`Gri Çürüme köklere sarılmış. ${NUM[this.total]} Kök Çiçeği olmadan uyandırmamalıyım. (${this.taken}/${this.total})`, 'PAS-7', 5); }
     }
     const fight = b && b.active && !b.dead && near < 60;
@@ -261,7 +265,7 @@ export class OpenWorld {
   }
   rides(dt, force) {
     const L = this.g.level, w = L.wheel; if (!w || (!force && !this.awake({ x: WHEEL.x, z: WHEEL.z }, 80))) return;
-    w.a += dt * 0.085; w.rim.rotation.x = w.a;
+    w.a = this.time * 0.085; w.rim.rotation.x = w.a;
     w.cabins.forEach((c, i) => {
       const a = w.a + (i / WHEEL.n) * Math.PI * 2, y = WHEEL.y - Math.cos(a) * WHEEL.r, z = WHEEL.z - Math.sin(a) * WHEEL.r;
       c.root.position.set(WHEEL.x - 144, y - 0.0, z); L.col.moveTo(c.box, WHEEL.x, y - 0.2, z, this.players);

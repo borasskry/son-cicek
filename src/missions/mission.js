@@ -21,9 +21,25 @@ export class Mission {
     const root = o.root || new THREE.Group(), it = { kind: 'spot', root, pos: o.pos, playing: false, prompt: () => (!o.on || o.on() ? o.prompt() : ''), interact: () => { if (!o.on || o.on()) o.use(); }, update() {}, dispose() {}, def: { id: o.id || 'spot' } };
     root.position.copy(o.pos); if (!root.parent) this.add(root); this.g.interactables.push(it); this.spots.push(it); return it;
   }
-  say(t, who = 'PAS-7', dur = 4.5) { this.W.say(t, who, dur); }
-  toast(t, d) { this.g.ui.toast(t, d); }
+  say(t, who = 'PAS-7', dur = 4.5) { this.g.net.tell(this, 'say', t, dur, who); if (this.here) this.W.say(t, who, dur); }
+  toast(t, d) { this.g.net.tell(this, 'toast', t, d); if (this.here) this.g.ui.toast(t, d); }
   near(p, r) { return this.W.anyPlayer((q) => Math.hypot(q.pos.x - p.x, q.pos.z - p.z) < r); }
+  // --- a shared city: the host runs update(), a guest shows what arrives (netRestore, fastIn) and asks with act()
+  get here() { const p = this.g.player.pos; return !this.g.net.live || Math.hypot(p.x - this.y.x, p.z - this.y.z) < 85; }
+  act(name, i) { if (this.g.net.guest) { this.g.audio.play('uiOk'); this.g.net.emit({ k: 'mu', m: this.y.key, a: name, i }); } else this[name](i); }
+  acts = []; // names act() may ask the host for
+  // cutscene alone; with friends around nobody is stopped: the same events and words, in passing
+  scene(shots, cb) {
+    const g = this.g; if (!g.net.live) { g.playCutscene(shots, cb); return; }
+    let at = 0; shots.forEach((s, i) => { if (s.event) g.after(0.1 + i * 0.6, () => this.events?.[s.event]?.()); for (const [, t, who] of s.sub || []) { g.after(at, () => this.say(t, who || 'PAS-7', 2.4)); at += 2; } });
+    g.after(0.2 + shots.length * 0.6, () => { const r = g.resumePlay; g.resumePlay = () => {}; try { cb?.(); } finally { if (Object.hasOwn(g, 'resumePlay')) delete g.resumePlay; void r; } });
+  }
+  netSnap() { return { ...this.s, done: this.done }; }
+  netRestore(s) { const was = { ...this.s, done: this.done }; this.s = { ...this.s, ...s }; delete this.s.done; if (s.done && !this.done) { this.done = true; this.W.hud.clear(this); } this.onNet(was); }
+  onNet() {} // guest: react to what changed
+  fast() { return null; } // fast-changing numbers, sent with every snapshot while the mission runs
+  fastIn() {}
+  guest() {}
   finish() { this.done = true; this.running = false; this.W.hud.clear(this); }
   pass() { this.restore({ ...this.snap(), done: true }); this.done = false; this.finish(); } // for the tests: as if it had been played
   // --- to override
