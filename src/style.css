@@ -144,12 +144,19 @@ body.touch-ui #cine .skip .tc { display: inline-block; padding: 12px 18px; borde
 #touch .stick { position: absolute; left: calc(92px + env(safe-area-inset-left)); top: calc(100% - 110px - env(safe-area-inset-bottom)); width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.03); opacity: 0.55; transition: opacity .15s; pointer-events: none; }
 #touch .stick.show { opacity: 1; border-color: rgba(255,255,255,0.3); }
 #touch .knob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: rgba(79,216,255,0.35); box-shadow: 0 0 14px rgba(79,216,255,0.6); }
+#touch .run-tip { position: absolute; left: 50%; top: -26px; transform: translateX(-50%); font: 700 10px/1 var(--font); letter-spacing: .16em; color: rgba(220,240,255,0.75); opacity: 0; transition: opacity .15s, color .15s; }
+#touch .stick.show .run-tip { opacity: .7; }
+#touch .stick.run { border-color: rgba(255,210,74,0.9); box-shadow: 0 0 18px rgba(255,210,74,0.35); }
+#touch .stick.run .knob { background: rgba(255,210,74,0.55); box-shadow: 0 0 16px rgba(255,210,74,0.7); }
+#touch .stick.run .run-tip { opacity: 1; color: #ffd24a; }
 #touch .look-hint { position: absolute; right: 22px; top: 42%; font: 11px/1 var(--mono, monospace); letter-spacing: .12em; text-transform: uppercase; color: rgba(220,240,255,0.35); pointer-events: none; animation: lookHint 6s ease forwards; }
 @keyframes lookHint { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
-#touch .tbtns { position: absolute; right: calc(18px + env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom)); width: 230px; height: 230px; }
+#touch .tbtns { position: absolute; right: calc(18px + env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom)); width: 230px; height: 230px; transform: scale(var(--ts, 1)); transform-origin: 100% 100%; }
 #touch .tb { position: absolute; width: 62px; height: 62px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.3); background: rgba(10,16,28,0.45); color: #dff; font-size: 22px; line-height: 1; padding: 0; touch-action: none; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 #touch .tb i { font-style: normal; font-size: 8px; letter-spacing: .14em; margin-top: 3px; opacity: .7; }
 #touch .tb.down { background: rgba(79,216,255,0.4); transform: scale(0.94); }
+#touch .tb.wait { color: rgba(221,255,255,0.55); }
+#touch .tb.wait::after { content: ''; position: absolute; inset: -3px; border-radius: 50%; background: conic-gradient(rgba(79,216,255,0.95) calc(var(--charge, 1) * 360deg), transparent 0); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); pointer-events: none; }
 #touch .tb.big { width: 78px; height: 78px; font-size: 28px; }
 #touch [data-action=jump] { right: 0; bottom: 0; }
 #touch [data-action=attack] { right: 92px; bottom: 8px; }
@@ -158,7 +165,7 @@ body.touch-ui #cine .skip .tc { display: inline-block; padding: 12px 18px; borde
 #touch .tb.small { width: 44px; height: 44px; font-size: 15px; }
 #touch [data-action=interact] { right: 176px; bottom: 150px; transition: transform .15s, background .15s; }
 #touch [data-action=interact].ready { background: rgba(79,216,255,0.35); border-color: rgba(160,235,255,0.9); transform: scale(1.35); box-shadow: 0 0 16px rgba(79,216,255,0.6); }
-@media (max-height: 420px) { #touch .tbtns { transform: scale(0.82); transform-origin: 100% 100%; } #touch .stick { top: calc(100% - 90px); left: 80px; } }
+@media (max-height: 420px) { #touch .tbtns { transform: scale(calc(0.82 * var(--ts, 1))); transform-origin: 100% 100%; } #touch .stick { top: calc(100% - 90px); left: 80px; } }
 #touch [data-action=pause] { position: fixed; right: calc(14px + env(safe-area-inset-right)); top: calc(14px + env(safe-area-inset-top)); }
 
 @media (max-width: 760px) {
@@ -200,7 +207,7 @@ body.touch-ui #cine .skip .tc { display: inline-block; padding: 12px 18px; borde
   .menu-nav button, .panel > button { font-size: 14px; padding: 4px 0; }
   /* 10 menu entries do not fit in ~360 px under the logo: two columns, and never taller than the screen */
   .menu-left { max-height: 100%; box-sizing: border-box; padding-top: 12px; overflow-y: auto; overscroll-behavior: contain; }
-  #menu .menu-nav { display: grid; grid-template-columns: repeat(2, max-content); grid-template-rows: repeat(5, auto); grid-auto-flow: column; column-gap: 40px; align-items: start; }
+  #menu .menu-nav { display: grid; grid-template-columns: repeat(2, max-content); grid-template-rows: repeat(6, auto); grid-auto-flow: column; column-gap: 40px; align-items: start; }
   #menu .diff-btn .cont-sub { max-width: 230px; font-size: 10px; }
   .hiscore { margin-top: 2px; font-size: 11px; }
   .panel { max-height: 94vh; overflow-y: auto; }
@@ -258,13 +265,13 @@ body.touch-ui .hud-tr { right: 76px; }
 .screen.panel, .ach-list, .arc-list, .arc-detail, .chapter-list, .note-text, #note .panel-body { touch-action: pan-y; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 @media (max-height: 520px) { .le-rows { font-size: 13px; gap: 2px 28px; } }
 /* left-handed touch layout: mirror the button cluster (labels un-mirrored), stick rests on the right */
-body.touch-left #touch .tbtns { right: auto; left: calc(18px + env(safe-area-inset-left)); transform: scaleX(-1); }
+body.touch-left #touch .tbtns { right: auto; left: calc(18px + env(safe-area-inset-left)); transform: scaleX(-1) scale(var(--ts, 1)); transform-origin: 50% 100%; margin-left: calc((var(--ts, 1) - 1) * 115px); }
 body.touch-left #touch .tbtns .tb { transform: scaleX(-1); }
 body.touch-left #touch .tbtns .tb.down { transform: scaleX(-1) scale(0.94); }
 body.touch-left #touch [data-action=interact].ready { transform: scaleX(-1) scale(1.35); }
 body.touch-left #touch .stick { left: calc(100% - 92px - env(safe-area-inset-right)); }
 body.touch-left #touch .look-hint { right: auto; left: 22px; }
-@media (max-height: 420px) { body.touch-left #touch .tbtns { transform: scaleX(-1) scale(0.82); transform-origin: 50% 100%; left: 0; } body.touch-left #touch .stick { left: calc(100% - 80px); } }
+@media (max-height: 420px) { body.touch-left #touch .tbtns { transform: scaleX(-1) scale(calc(0.82 * var(--ts, 1))); transform-origin: 50% 100%; left: 0; } body.touch-left #touch .stick { left: calc(100% - 80px); } }
 #chapters .ch-diff { font-size: 12px; letter-spacing: 0.16em; color: #7fe8ff; margin-left: 10px; }
 
 /* open world: minimap, full map, destination marker */

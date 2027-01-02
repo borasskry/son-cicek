@@ -2,7 +2,7 @@
 const CELL = 8;
 
 export class CollisionWorld {
-  constructor() { this.boxes = []; this.grid = new Map(); this.killY = -30; }
+  constructor() { this.boxes = []; this.grid = new Map(); this.killY = -30; this.movers = []; }
   key(i, j) { return i * 73856093 ^ j * 19349663; }
   add(minX, minY, minZ, maxX, maxY, maxZ, opts = {}) {
     const b = { minX, minY, minZ, maxX, maxY, maxZ, solid: opts.solid !== false, walk: opts.walk !== false, cam: opts.cam !== false, tag: opts.tag || '', ref: opts.ref || null, active: true };
@@ -14,10 +14,22 @@ export class CollisionWorld {
     return b;
   }
   addCentered(x, y, z, sx, sy, sz, opts) { return this.add(x - sx / 2, y, z - sz / 2, x + sx / 2, y + sy, z + sz / 2, opts); }
+  // boxes that move (rafts, cabins): kept out of the grid, always looked at. moveTo() carries whoever stands on top.
+  addMover(x, y, z, sx, sy, sz, opts) {
+    const b = this.add(x - sx / 2, y, z - sz / 2, x + sx / 2, y + sy, z + sz / 2, opts);
+    for (const c of this.grid.values()) { const i = c.indexOf(b); if (i >= 0) c.splice(i, 1); }
+    this.movers.push(b); return b;
+  }
+  moveTo(b, x, y, z, riders = []) {
+    const dx = x - (b.minX + b.maxX) / 2, dy = y - b.minY, dz = z - (b.minZ + b.maxZ) / 2;
+    for (const r of riders) if (r.onGround !== false && Math.abs(r.pos.y - b.maxY) < 0.12 && r.pos.x > b.minX - 0.15 && r.pos.x < b.maxX + 0.15 && r.pos.z > b.minZ - 0.15 && r.pos.z < b.maxZ + 0.15) { r.pos.x += dx; r.pos.y += dy; r.pos.z += dz; }
+    b.minX += dx; b.maxX += dx; b.minY += dy; b.maxY += dy; b.minZ += dz; b.maxZ += dz;
+  }
   near(x, z, r = 1) {
     const out = new Set();
     const i0 = Math.floor((x - r) / CELL), i1 = Math.floor((x + r) / CELL), j0 = Math.floor((z - r) / CELL), j1 = Math.floor((z + r) / CELL);
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const c = this.grid.get(this.key(i, j)); if (c) for (const b of c) if (b.active) out.add(b); }
+    for (const b of this.movers) if (b.active && x > b.minX - r - 1 && x < b.maxX + r + 1 && z > b.minZ - r - 1 && z < b.maxZ + r + 1) out.add(b);
     return out;
   }
   // highest walkable top under (x,z) not above y+step

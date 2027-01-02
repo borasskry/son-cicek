@@ -1,0 +1,31 @@
+/* mission strip: shared by every district mission (see missions/mission.js) */
+.mhud { --mc: #ffd27a; position: absolute; left: 50%; top: calc(14px + env(safe-area-inset-top)); transform: translateX(-50%); min-width: 190px; text-align: center; opacity: 0; transition: opacity .25s; pointer-events: none; }
+.mhud.on { opacity: 1; }
+.mh-l { font-size: 13px; font-weight: 600; letter-spacing: 0.04em; color: var(--mc); text-shadow: 0 1px 3px #000, 0 0 10px rgba(0,0,0,.8); }
+.mh-p { display: flex; gap: 7px; justify-content: center; margin-top: 5px; }
+.mh-p:empty { display: none; }
+.mh-p i { width: 20px; height: 6px; border-radius: 3px; background: rgba(8,12,20,.65); box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); }
+.mh-p .p1 { background: var(--mc); box-shadow: 0 0 9px var(--mc); }
+.mh-p .p2 { background: color-mix(in srgb, var(--mc) 45%, #10141f); }
+.mh-b { position: relative; height: 7px; margin: 6px auto 0; width: min(260px, 40vw); border-radius: 4px; background: rgba(8,12,20,.65); box-shadow: inset 0 0 0 1px rgba(255,255,255,.28); overflow: hidden; }
+.mh-b i { display: block; height: 100%; background: var(--mc); transform-origin: left; }
+.mh-b s, .mh-b u { display: none; position: absolute; top: 0; bottom: 0; }
+.mh-b.dial { height: 16px; }
+.mh-b.dial s { display: block; background: #6dff9a; opacity: .75; }
+.mh-b.dial u { display: block; width: 4px; margin-left: -2px; background: #fff; box-shadow: 0 0 8px #fff; }
+body.paused .mhud { display: none; }
+/* power cut: the buttons that do nothing go dark */
+body.no-power #touch [data-action=attack], body.no-power #touch [data-action=shoot], body.no-power #touch [data-action=bomb], body.no-power #touch [data-action=dash], body.no-power #touch [data-action=guard] { opacity: .16; filter: grayscale(1); }
+body.no-power .meter.en { opacity: .25; filter: grayscale(1); }
+/* inside a locker */
+.locker-view { position: absolute; inset: 0; opacity: 0; transition: opacity .18s; pointer-events: none; background: linear-gradient(90deg, #05070a 0 7%, transparent 15% 85%, #05070a 93%), repeating-linear-gradient(180deg, rgba(6,9,12,.97) 0 7.5vh, rgba(6,9,12,.55) 8vh, transparent 8.6vh 15.4vh, rgba(6,9,12,.6) 16vh, rgba(6,9,12,.97) 16.6vh); }
+.locker-view.on { opacity: .94; }
+body.no-power .bombs, body.no-power .bomb-hud { opacity: .2; }
+/* a prompt and a line of dialogue at the same time: the line moves up */
+.prompt.on { z-index: 2; }
+.prompt.on ~ .holo-sub { bottom: 34%; }
+/* hints are whole sentences now: readable first */
+body.world .toast { top: 21%; max-width: min(560px, 62vw); padding: 7px 16px; text-align: center; text-transform: none; letter-spacing: .03em; font-size: 16px; line-height: 1.35; color: #dff6ff; text-shadow: 0 1px 3px #000; background: linear-gradient(90deg, transparent, rgba(6,12,22,.72) 18% 82%, transparent); }
+body.world .toast b { color: #ffd98a; font-weight: 700; }
+/* parts counter: beside the flowers, not under the map */
+body.world .hud-tr .parts { margin-top: -28px; margin-right: 92px; }

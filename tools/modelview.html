@@ -1,0 +1,53 @@
+<!doctype html><meta charset=utf8><style>body{margin:0;background:#333}</style><script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script><script type="module">
+// Turntable for the character GLBs: modelview.html?m=pas7&a=30,150&t=Idle — used by tools/modelshot.cjs
+import * as THREE from '/node_modules/three/build/three.module.js';
+import { GLTFLoader } from '/node_modules/three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from '/node_modules/three/examples/jsm/libs/meshopt_decoder.module.js';
+import { RoomEnvironment } from '/node_modules/three/examples/jsm/environments/RoomEnvironment.js';
+const q = new URLSearchParams(location.search), W = innerWidth, H = innerHeight, angs = (q.get('a') || '25,150').split(',').map(Number);
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.25; r.shadowMap.enabled = true; document.body.append(r.domElement);
+const s = new THREE.Scene(); s.background = new THREE.Color(0x4b5866); s.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), .03).texture; s.environmentIntensity = .55;
+const k = new THREE.DirectionalLight(0xfff1dd, 2.6); k.position.set(-2.5, 4, 3); k.castShadow = true; k.shadow.mapSize.set(2048, 2048); k.shadow.normalBias = .01; Object.assign(k.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3 }); s.add(k);
+const rim = new THREE.DirectionalLight(0x66c8ff, 2); rim.position.set(3, 2, -3); s.add(rim);
+const fl = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x59636c, roughness: .9 })); fl.receiveShadow = true; s.add(fl);
+const l = new GLTFLoader(); l.setMeshoptDecoder(MeshoptDecoder);
+const ms = (q.get('m') || 'pas7').split(',');
+const gs = await Promise.all(ms.map((m) => l.loadAsync(`/public/models/${m}.glb`)));
+window.models = gs; let maxH = 0;
+gs.forEach((g, i) => { g.scene.traverse((o) => { if (o.isMesh && o.material.name === 'lo') { o.visible = false; return; } if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; if (o.material.name !== 'body' && !q.get('st') && !q.get('props')) { const c = { glow: 0xffa040, eye: 0x50d0ff, battery: 0x60ff90 }[o.material.name]; o.material = new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.3) }); } } }); s.add(g.scene); maxH = Math.max(maxH, new THREE.Box3().setFromObject(g.scene).max.y); });
+const gap = +(q.get('gap') || 1.5); const cam = new THREE.PerspectiveCamera(28, 1, .05, 100);
+const fy = +(q.get('y') || maxH * .5), dist = +(q.get('d') || maxH * 2.5);
+window.shot = () => { const n = angs.length * ms.length; r.setScissorTest(true); let i = 0; for (const g of gs) { gs.forEach((o) => { o.scene.visible = o === g; }); for (const a of angs) { const w = W / n; r.setViewport(i * w, 0, w, H); r.setScissor(i * w, 0, w, H); cam.aspect = w / H; cam.updateProjectionMatrix(); const t = a * Math.PI / 180; cam.position.set(Math.sin(t) * dist, fy + dist * +(q.get("e") || .14), Math.cos(t) * dist); cam.lookAt(0, fy, 0); r.render(s, cam); i++; } } };
+window.T = THREE;
+// contact sheet of street props: ?m=props&props=car,van&d=7&a=35
+if (q.get('props')) {
+  const K = await import('/src/world/propkit.js'); const kit = K.takeApart(gs[0]); for (const k in kit) delete kit[k].lo; const m = K.propMaterial(), names = q.get('props') === 'all' ? Object.keys(kit) : q.get('props').split(','), cols = +(q.get('c') || Math.ceil(Math.sqrt(names.length * 1.4))), rows = Math.ceil(names.length / cols), w = W / cols, h = H / rows; s.remove(gs[0].scene); r.setScissorTest(true);
+  const TINT = { car: 0x4a78a8, van: 0xd0c8a8, dumpster: 0x4a9a62, barrel: 0xc05a34, cone: 0xff5a10, vending: 0x9a3038, bag1: 0x24262b, bag2: 0x24262b, container: 0xa8432c, awning: 0xa83440, hydrant: 0xb03028, boat: 0x2a5a6a, escape: 0xffffff, door: 0x4a6a78, cabinet: 0x7a8a78, balcony: 0x6a8aa8 };
+  names.forEach((n, i) => { const grp = new THREE.Group(), box = new THREE.Box3(); for (const [k, g] of Object.entries(kit[n])) { const c = new THREE.Color(TINT[n] ?? 0xb0b4ba), arr = new Float32Array(g.attributes.position.count * 3); for (let j = 0; j < arr.length; j += 3) arr.set([c.r, c.g, c.b], j); g.setAttribute('color', new THREE.BufferAttribute(arr, 3)); const me = new THREE.Mesh(g, k === 'body' ? m : k === 'glass' ? new THREE.MeshStandardMaterial({ color: 0x1c2630, roughness: .06, metalness: .9 }) : new THREE.MeshBasicMaterial({ color: k === 'glow' ? 0xff3020 : 0xfff0d0 })); me.castShadow = me.receiveShadow = true; grp.add(me); g.computeBoundingBox(); box.union(g.boundingBox); console.log('[[' + n + ' ' + k + ' ' + g.index.count / 3 + ' ' + box.min.toArray().map((x) => x.toFixed(2)) + ' ' + box.max.toArray().map((x) => x.toFixed(2))); }
+    s.add(grp); fl.position.y = Math.min(0, box.min.y); const S = box.getBoundingSphere(new THREE.Sphere()), D = S.radius * +(q.get('z') || 2.9), t = angs[i % angs.length] * Math.PI / 180, x = i % cols, y = rows - 1 - Math.floor(i / cols); r.setViewport(x * w, y * h, w, h); r.setScissor(x * w, y * h, w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); cam.position.set(S.center.x + Math.sin(t) * D, S.center.y + D * +(q.get('e') || .3), S.center.z + Math.cos(t) * D); cam.lookAt(S.center); r.render(s, cam); s.remove(grp); });
+} else
+// the real animator, one row per state: &st=[{"speed":3},{"attack":"u","attackType":"jab"}]&T=1 ("u" = 0..1 over the row)
+if (q.get('st')) {
+  const { buildKitRig } = await import('/src/entities/glbRig.js'), { modelFor } = await import('/src/entities/models.js'), { HumanoidAnimator } = await import('/src/anim/humanoid.js'), { robotMaterials } = await import('/src/entities/robotModel.js'), M = await import('/src/anim/moves.js'); await M.loadMoves('/public/models/moves.bin');
+  s.remove(gs[0].scene); const cfg = modelFor(ms[0]), rows = JSON.parse(q.get('st')), n = +(q.get('n') || 8), T = +(q.get('T') || 1), w = W / n, h = H / rows.length; r.setScissorTest(true);
+  for (const [j, row] of rows.entries()) { gs[0].scene.traverse((o) => { if (o.isMesh && !o.material.name) o.material.name = o.userData.nm; }); const rig = buildKitRig(gs[0], { ...cfg, wet: false }, { mats: robotMaterials({}) }), an = new (cfg.Animator || HumanoidAnimator)(rig, cfg); rig.root.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } }); s.add(rig.root);
+    if (row.armed) { const { arm } = await import('/src/game/weapons.js'); arm(rig, row.armed); }
+    const at = (u) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, v === 'u' ? u : v])); const pre = at(0); for (let i = 0; i < 60; i++) an.update(1 / 60, { ...pre, attack: 0, speed: pre.speed || 0, onGround: true, dead: false, hurt: false, guard: true });
+    for (let i = 0; i < n; i++) { const S = Math.round(T * 60 / n); for (let g = 0; g < S; g++) an.update(1 / 60, { speed: 0, onGround: true, ...at((i * S + g + 1) / (n * S)) });
+      r.setViewport(i * w, H - (j + 1) * h, w, h); r.setScissor(i * w, H - (j + 1) * h, w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); const t = angs[0] * Math.PI / 180; cam.position.set(Math.sin(t) * dist, fy + dist * +(q.get('e') || .1), Math.cos(t) * dist); cam.lookAt(0, fy, 0); r.render(s, cam); }
+    s.remove(rig.root); }
+} else
+// contact sheet of movement clips on the first model: &clips=walk,run&n=8&rig=medium
+if (q.get('clips')) {
+  const M = await import('/src/anim/moves.js'); await M.loadMoves('/public/models/moves.bin');
+  const names = ['hips', 'spine', 'chest', 'head', ...['l', 'r'].flatMap((x) => ['upperarm', 'lowerarm', 'wrist', 'hand', 'upperleg', 'lowerleg', 'foot', 'toes'].map((b) => b + x))];
+  const g = gs[0]; g.scene.updateMatrixWorld(true); const bn = names.map((n) => g.scene.getObjectByName(n)); let sm; g.scene.traverse((o) => { if (o.isSkinnedMesh && !sm) sm = o; });
+  const body = new M.Body(q.get('rig') || 'medium', bn, sm.geometry, sm.skeleton.bones), cl = q.get('clips').split(','), n = +(q.get('n') || 8), P = new Float32Array(M.POSE); window.info = [];
+  r.setScissorTest(true); const w = W / n, h = H / cl.length;
+  cl.forEach((c, j) => { const k = body.clip(c); if (!k) return console.error('yok', c); window.info.push([c, k.dur.toFixed(2), (k.speed ?? 0).toFixed(2), (k.phase ?? 0).toFixed(2)]); const [f0, f1] = (q.get('f') || '0,1').split(',').map(Number);
+    for (let i = 0; i < n; i++) { M.sample(k, k.dur * (f0 + (f1 - f0) * i / (k.loop ? n : n - 1)), P, q.get('mir') === '1'); bn.forEach((b, m) => b.quaternion.fromArray(P, m * 4)); bn[0].position.set(P[80], body.rest[0].y + P[81], P[82]);
+      r.setViewport(i * w, H - (j + 1) * h, w, h); r.setScissor(i * w, H - (j + 1) * h, w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); const t = angs[0] * Math.PI / 180; cam.position.set(Math.sin(t) * dist, fy + dist * .1, Math.cos(t) * dist); cam.lookAt(0, fy, 0); r.render(s, cam); } });
+  console.log(JSON.stringify(window.info));
+} else shot();
+window.ready = true;
+</script>

@@ -26,6 +26,7 @@
           <nav class="menu-nav">
             <button data-act="continue" class="hidden">Devam Et</button>
             <button data-act="new">Yeni Oyun</button>
+            <button data-act="coop">Birlikte Oyna<small class="cont-sub">2–4 kişi, aynı şehirde</small></button>
             <button data-act="difficulty" class="diff-btn">Zorluk: <b>Normal</b><small class="cont-sub"></small></button>
             <button data-act="arena">Arena</button>
             <button data-act="archive">Arşiv</button>
@@ -37,6 +38,24 @@
           <div class="hiscore"></div>
         </div>
         <div class="menu-hint">Başlamak için tıkla veya dokun</div>
+      </div>
+
+      <div id="coop" class="screen panel">
+        <h2>Birlikte Oyna</h2>
+        <div class="co-start">
+          <label class="co-name">Robotunun adı <input type="text" maxlength="14" autocomplete="off" spellcheck="false" placeholder="PAS-7" /></label>
+          <div class="co-cols">
+            <section><h3>Oda kur</h3><p>Şehir sende açılır, sana bir kod verilir. Arkadaşların istediği an katılır.</p><button class="co-btn" data-act="coopHost">Oda Kur</button></section>
+            <section><h3>Odaya katıl</h3><p>Arkadaşının söylediği kodu yaz. Yalnız tanıdıklarınla oyna.</p><div class="co-join"><input class="co-code-in" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Oda kodu" placeholder="KOD" /><button class="co-btn" data-act="coopJoin">Katıl</button></div></section>
+          </div>
+        </div>
+        <div class="co-room">
+          <div class="co-code-row"><span>Oda kodu</span><b class="co-code"></b><button class="co-btn small" data-act="coopShare">Davet et</button></div>
+          <ul class="co-list"></ul>
+          <div class="co-go"><button class="co-btn" data-act="coopContinue">Kaldığım Yerden</button><button class="co-btn" data-act="coopNew">Yeni Oyun</button></div>
+        </div>
+        <p class="co-status" role="status"></p>
+        <button data-act="coopBack">Geri</button>
       </div>
 
       <div id="archive" class="screen panel wide">
@@ -76,6 +95,7 @@
           <label>Dokunmatik düzen
             <select data-set="touchLayout"><option value="right">Düğmeler sağda</option><option value="left">Düğmeler solda (solak)</option></select>
           </label>
+          <label>Düğme boyutu <input type="range" min="0.8" max="1.4" step="0.05" data-set="touchSize" /></label>
         </div>
         <button data-act="back">Geri</button>
       </div>
@@ -85,14 +105,14 @@
         <div class="ctl-grid">
           <div><h3>Klavye / Fare</h3>
             <p><kbd>W A S D</kbd> Hareket</p><p><kbd>Fare</kbd> Kamera</p><p><kbd>Boşluk</kbd> Zıpla</p><p><kbd>Shift</kbd> Atılma (dash)</p>
-            <p><kbd>Sol tık</kbd> / <kbd>J</kbd> Yumruk kombosu (3. vuruş elektrik)</p><p>Havada <kbd>Sol tık</kbd> Yere ezme · Atılırken <kbd>Sol tık</kbd> Atılma yumruğu</p><p><kbd>Sağ tık</kbd> / <kbd>K</kbd> Enerji atışı</p>
-            <p><kbd>E</kbd> Etkileşim (not, hologram)</p><p><kbd>Q</kbd> Kamerayı ortala</p><p><kbd>Esc</kbd> / <kbd>M</kbd> Duraklat ve harita</p></div>
+            <p><kbd>Sol tık</kbd> / <kbd>J</kbd> Vur (basılı tut: ağır vuruş)</p><p><kbd>C</kbd> / <kbd>Orta tık</kbd> Savun / savuştur</p><p>Havada <kbd>Sol tık</kbd> Yere ezme · Atılırken <kbd>Sol tık</kbd> Atılma yumruğu</p><p><kbd>Sağ tık</kbd> / <kbd>K</kbd> Enerji atışı</p>
+            <p><kbd>G</kbd> Bomba fırlat · <kbd>R</kbd> / <kbd>1</kbd>–<kbd>7</kbd> Bomba seç</p><p><kbd>E</kbd> Etkileşim (not, hologram)</p><p><kbd>Q</kbd> Kamerayı ortala</p><p><kbd>Esc</kbd> / <kbd>M</kbd> Duraklat ve harita</p></div>
           <div><h3>Gamepad</h3>
-            <p><kbd>Sol çubuk</kbd> Hareket</p><p><kbd>Sağ çubuk</kbd> Kamera</p><p><kbd>A</kbd> Zıpla</p><p><kbd>X</kbd> / <kbd>RB</kbd> Yumruk</p>
-            <p><kbd>B</kbd> / <kbd>RT</kbd> Enerji atışı</p><p><kbd>LB</kbd> / <kbd>LT</kbd> Atılma</p><p><kbd>Y</kbd> Etkileşim</p><p><kbd>Start</kbd> Duraklat</p>
-            <h3>Dokunmatik</h3><p>Sol alt: sanal çubuk (parmağı nereye koyarsan oraya gelir) · Sağ yarı: sürükleyerek kamera</p><p><kbd>ZIPLA</kbd> <kbd>VUR</kbd> <kbd>ATIŞ</kbd> <kbd>ATIL</kbd> düğmeleri · <kbd>E</kbd> yakında bir şey varsa büyür · Ara sahnede <kbd>Atla ›</kbd></p><p>Ayarlar → Dokunmatik kontroller: Otomatik / Açık / Kapalı</p></div>
+            <p><kbd>Sol çubuk</kbd> Hareket</p><p><kbd>Sağ çubuk</kbd> Kamera</p><p><kbd>A</kbd> Zıpla</p><p><kbd>X</kbd> Yumruk (basılı tut: ağır) · <kbd>RB</kbd> Savun</p>
+            <p><kbd>B</kbd> / <kbd>RT</kbd> Enerji atışı</p><p><kbd>LT</kbd> Atılma</p><p><kbd>LB</kbd> Bomba fırlat · <kbd>Select</kbd> Bomba seç</p><p><kbd>Y</kbd> Etkileşim</p><p><kbd>Start</kbd> Duraklat</p>
+            <h3>Dokunmatik</h3><p>Sol alt: sanal çubuk (parmağı nereye koyarsan oraya gelir) · Sağ yarı: sürükleyerek kamera</p><p><kbd>ZIPLA</kbd> <kbd>VUR</kbd> <kbd>SAVUN</kbd> <kbd>ATIŞ</kbd> <kbd>ATIL</kbd> <kbd>BOMBA</kbd> düğmeleri · Alttaki renkli kutulara dokunup bomba seç · <kbd>E</kbd> yakında bir şey varsa büyür · Ara sahnede <kbd>Atla ›</kbd></p><p>Ayarlar → Dokunmatik kontroller: Otomatik / Açık / Kapalı</p></div>
         </div>
-        <div class="tips"><b>İpuçları:</b> Şehir tek parça: istediğin sokaktan, istediğin sırayla git. Altın ışık sütunları Kök Çiçeklerini gösterir; haritada bir mahalleye dokunup hedefini işaretle. Vuruşları art arda bağlayıp kombo çarpanını yükselt. Uzaktan atılan virüs kürelerini yumrukla geri sektirebilirsin. Volt Çiçeği sınırsız enerji, Kalkan Çiçeği koruma, Rüzgâr Çiçeği hız ve havada ikinci zıplama verir. İki güç aynı anda açıksa sinerji oluşur (Volt+Kalkan: Fırtına Kalkanı, Volt+Rüzgâr: Yıldırım Adımı, Kalkan+Rüzgâr: Kasırga). Çiçekleri 4,5 saniye içinde art arda toplarsan zincir bonusu kazanırsın. Kalkanlı Siper'i arkadan vur ya da elektrikli aparkat / yere ezme ile kalkanını kır. Her mahallede bir gizli çiçek var: mor ışığın sızdığı yerleri ara, çürük barikatları yumrukla.</div>
+        <div class="tips"><b>İpuçları:</b> Şehir tek parça: istediğin sokaktan, istediğin sırayla git. Işık sütunları Kök Çiçeklerinin yerini gösterir; sarı Kök Çiçeği ancak oradaki robotlar temizlenince açar. Haritada bir mahalleye dokunup hedefini işaretle. Vuruşları art arda bağlayıp kombo çarpanını yükselt. Uzaktan atılan virüs kürelerini yumrukla geri sektirebilirsin. Her renkli çiçek ayrı bir bomba verir: kırmızı alev, beyaz buz, mavi şimşek, mor girdap, turkuaz kasırga, pembe yıldız, yeşil şifa. Volt Çiçeği sınırsız enerji, Kalkan Çiçeği koruma, Rüzgâr Çiçeği hız ve havada ikinci zıplama verir. İki güç aynı anda açıksa sinerji oluşur (Volt+Kalkan: Fırtına Kalkanı, Volt+Rüzgâr: Yıldırım Adımı, Kalkan+Rüzgâr: Kasırga). Çiçekleri 4,5 saniye içinde art arda toplarsan zincir bonusu kazanırsın. Dövüşte aynı yumruk işe yaramaz. <b>Vur</b> düğmesini basılı tut: ağır vuruş; bir yumruktan sonra tutarsan robotu havaya kaldırır, iki yumruktan sonra tutarsan çevreni süpürür. Sarı parıltıda <b>Savun</b>: saldırı savuşur, mermi geri döner. Kırmızı parıltı savunulmaz, atıl ya da zıpla. Son anda atılırsan zaman yavaşlar. Dengesi kırılan robotu yanına gidip bitir; hafif olanlar diğerlerinin üstüne fırlar. Duvarlar da silahtır. Her mahallede bir gizli çiçek var: mor ışığın sızdığı yerleri ara, çürük barikatları yumrukla.</div>
         <button data-act="back">Geri</button>
       </div>
 
@@ -153,6 +173,7 @@
       <div id="pause" class="screen panel">
         <h2>Duraklatıldı</h2>
         <div class="pause-stats"></div>
+        <div class="co-pause"><span></span><button class="co-btn small" data-act="coopShare">Davet et</button></div>
         <div class="pause-row">
         <div class="fullmap"><canvas></canvas><div class="fm-info"></div><button class="fm-next">Hedefi değiştir</button></div>
         <nav class="menu-nav">
@@ -188,6 +209,7 @@
       <div id="dead" class="screen">
         <div class="dead-title">PAS-7 DEVRE DIŞI</div>
         <div class="dead-sub">Yeniden başlatılıyor…</div>
+        <button class="co-btn dead-go" data-act="coopGiveUp">Kontrol noktasına dön</button>
       </div>
 
       <div id="achPop"><div class="ap-ic"></div><div><div class="ap-k">BAŞARIM AÇILDI</div><div class="ap-n"></div></div></div>
@@ -195,19 +217,22 @@
     </div>
 
     <div id="touch">
-      <div class="stick"><div class="knob"></div></div>
+      <div class="stick"><b class="run-tip">KOŞ</b><div class="knob"></div></div>
       <div class="look-hint">kamerayı çevirmek için sürükle</div>
       <div class="tbtns">
         <button data-action="jump" class="tb big" aria-label="Zıpla">⤒<i>ZIPLA</i></button>
         <button data-action="attack" class="tb big" aria-label="Saldır">✊<i>VUR</i></button>
+        <button data-action="guard" class="tb" aria-label="Savun">⛨<i>SAVUN</i></button>
         <button data-action="shoot" class="tb" aria-label="Atış">✦<i>ATIŞ</i></button>
         <button data-action="dash" class="tb" aria-label="Atıl">»<i>ATIL</i></button>
+        <button data-action="bomb" class="tb bomb" aria-label="Bomba fırlat"><span>✹</span><i>BOMBA</i><b></b></button>
         <button data-action="interact" class="tb small" aria-label="Etkileşim">E</button>
       </div>
       <button data-action="pause" class="map-tap" aria-label="Harita"></button>
       <button data-action="pause" class="tb small" aria-label="Duraklat">II</button>
     </div>
   </div>
+  <div id="bombs"></div>
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>

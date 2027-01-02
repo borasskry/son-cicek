@@ -126,3 +126,22 @@
 - Açık şehir (Bora: "düz koridor olmasın, oyuncu kendi gitmek istediği yere gitsin"): beş sokağı kapıyla bağlamak yerine 3×3 yapı adalı yeni bir harita kuruldu; sokak ızgarası her kavşakta seçim verir, meydan her yerden görünür bir yön noktasıdır. Mahalle havası (sis, ışık, yağmur) konuma göre karışır, yükleme ekranı yok.
 - Avlu savaşı oyuncu içeri girince kapanır, robotlar bitince açılır; bu tek kilitli andır. Kalp Ağacı'na dört çiçek olmadan gidilebilir ama KOLOS uyanmaz. Meydanda yenilince meydandaki fenerden devam edilir.
 - Hedef zorunlu değil, öneri: işaret en yakın çiçeği gösterir, oyuncu duraklatma haritasından değiştirebilir.
+- Kontroller (Bora: "kontrol mekanizmasını geliştir"): joystick halkasının dışına çekince koşu (1,32x; klavye/gamepad'de atılma tuşu basılı tutulunca). Otomatik kamera `sin(açı)` ile döner: kameraya doğru koşarken görüntü savrulmaz. Atış dokunmatik/gamepad'de önce kamera konisine, sonra önündeki/en yakın robota gider; duvar arkasına gitmez. Yumruk en fazla ~1,9 m'lik boşluğu adımla kapatır.
+- Kısa dokunuşlar `input.tap` ile bir sonraki kareye kadar saklanır: düşük FPS'te iki kare arasına sığan dokunuş kayboluyordu.
+- Animatör her durumu tam poz olarak yazar ve ağırlıklarla karıştırır; kalça yüksekliği bacak açılarından çözülür, ayaklar yere basar. Fırlatma: `player.throwAnim = 0.4` (bırakma ~0,12 sn).
+
+- Dövüş (Bora: "aynı tuşa 2-3 kez basınca ölüyor"): can yerine denge (Sekiro/Sifu) belirleyici oldu. Düşmanın canını şişirmek yerine her türe farklı bir karşılık verildi; hafif vuruş tek başına dengeyi kıramaz.
+- Tek yeni düğme: SAVUN. Ağır vuruşlar VUR düğmesini basılı tutmaya, bitiriş aynı düğmeye bağlandı (yazısı BİTİR olur): telefonda parmak sayısı artmasın.
+- Dersler yazıyla değil anında verilir: ilk sarı/kırmızı parıltıda zaman neredeyse durur ve doğru düğme yanar. Her ders bir kez (`save.fightSeen`).
+- Sıra kuralı: normalde aynı anda en çok 2 yakın saldırgan, art arda vuruşlar arasında en az 0,4 sn; ekran dışındaki robot bekler.
+- Atölye geliştirmeleri "Yeni Oyun"da silinmez: harcanan emek kaybolmasın.
+
+- Görevler: avlu kilidi yerine her mahalleye ayrı bir oyun türü (gizlenme, kovalamaca, süreye karşı parkur, siper alma, savunma). Hepsi aynı hareket ve tuşlarla oynanır; yeni düğme eklenmedi.
+- Avcı iki katmanlı: "yönetmen" oyuncunun yerini bilir ama Avcı'yı yalnız o tarafa iter; Avcı görmeden ya da duymadan saldırmaz (Alien: Isolation yaklaşımı). Haksız ölüm hissini önler.
+- Görevde ölmek ya da süreyi kaçırmak ilerlemeyi silmez; yapılan kısım kalır.
+- Şehir olayları zorunlu değil ve uzaklaşınca kendiliğinden biter: açık dünyada oyuncuyu bir yere zorlamamak için.
+- Uzaktaki ışık hüzmeleri MSAA altında varying taşırıp siyah kareye yol açıyordu: gölgelendiricilerde varying'ler sınırlanır.
+- Birlikte oyun (Bora: "oyunu çok oyunculu da düşünüyorum"): önce aynı şehirde 2-4 kişilik dostça oyun; yarışmalı mod sonraya kaldı. Şehri odayı kuran kişinin oyunu yürütür (robotlar, görevler, KOLOS), herkes kendi PAS-7'sini ve kendi aldığı hasarı hesaplar: gecikmede kontrol ağırlaşmaz, savuşturma adil kalır.
+- Kendi sunucumuz yok: tarayıcılar WebRTC ile doğrudan konuşur, birbirlerini Trystero'nun açık buluşma noktalarıyla bulur. Bedeli: aktarma (TURN) sunucusu olmadığı için bazı mobil veri çiftleri bağlanamayabilir ve oyuncuların IP adresi birbirine görünür. claude.ai önizlemesinde dış bağlantı kapalı, orada sayfanın canlı odası kullanılır.
+- Şehir olaylarından erzak kapsülü ve yarış birlikte oyunda da çıkar. Yarış ilk rekabetli parça: herkes Vız'a ve birbirine karşı koşar, sonucu kurucu söyler. Cıvata ve sokaktaki Avcı şimdilik tek kişilik.
+- Arkadaşlar varken ara sahneler oyunu durdurmaz, duraklatma da şehri durdurmaz. Düşen arkadaş yanında beklenerek kaldırılır; herkes düşerse takım son fenerden başlar. Misafirin kendi kaydına dokunulmaz.

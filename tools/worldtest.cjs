@@ -30,13 +30,13 @@ const dir = process.argv[3];
       }
     }
     const reach = (x, z, y, tol = 1.3) => { for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { const l = lv.get(`${Math.round(x / S) + i},${Math.round(z / S) + j}`); if (l && l.some((v) => Math.abs(v - y) < tol)) return true; } return false; };
-    const bad = [];
-    const chk = (n, o, pos, solid = true) => { const inBox = solid && !free(pos.x, pos.z, pos.y); if (inBox || !reach(pos.x, pos.z, pos.y)) bad.push([n, +pos.x.toFixed(1), +pos.y.toFixed(2), +pos.z.toFixed(1), inBox ? 'blocked' : 'unreachable']); };
+    const bad = [], RIDE = [[-36, -89], [158.6, -8]]; // only the geyser / the Ferris wheel gets you there: tools/missiontest.cjs
+    const chk = (n, o, pos, solid = true) => { if (RIDE.some(([x, z]) => Math.hypot(x - pos.x, z - pos.z) < 1.5)) return; const inBox = solid && !free(pos.x, pos.z, pos.y); if (inBox || !reach(pos.x, pos.z, pos.y)) bad.push([n, +pos.x.toFixed(1), +pos.y.toFixed(2), +pos.z.toFixed(1), inBox ? 'blocked' : 'unreachable']); };
     g.flowers.forEach((f) => { if (!f.extra) chk('flower ' + f.type, f, f.pos); });
     g.enemies.forEach((e) => chk('enemy ' + e.type, e, e.home));
     g.interactables.forEach((e) => chk(e.kind + ' ' + e.def.id, e, e.pos));
     g.checkpoints.forEach((c) => { const s = g.cpSpawn(c).pos; chk('beacon', c, s); });
-    let out = 0; for (const c of cells) { const [i, j] = c.split(',').map((v) => v * S); if (Math.abs(i) > 117.5 || Math.abs(j) > 117.5) out++; }
+    let out = 0; for (const c of cells) { const [i, j] = c.split(',').map((v) => v * S); if (i < -117.5 || i > 189.5 || Math.abs(j) > 117.5) out++; }
     return { cells: cells.size, bad, out, flowers: g.flowersTotal, enemies: g.enemies.length, yards: g.world.yards.map((y) => [y.key, y.enemies.length, !!y.kok]), boxes: col.boxes.length, em: g.pool.emitters.length };
   });
   console.log(JSON.stringify({ ...r, bad: undefined }));

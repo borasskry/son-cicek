@@ -55,6 +55,18 @@ function drawTiledCracks(ctx, S, rng, count, { width = [0.6, 2.4], len = [40, 16
   for (let i = 0; i < count; i++) walk(rng.range(0, S), rng.range(0, S), rng.range(0, Math.PI * 2), rng.int(len[0] / 6, len[1] / 6), rng.range(width[0], width[1]), 0);
 }
 
+// ---------- Painted render / cast stone: soft mottling and rain runs, light so that vertex colour decides ----------
+export function stoneTexture(S = 256, seed = 31) {
+  return cached('stone' + S + '_' + seed, () => {
+    const c = makeCanvas(S, S), x = c.getContext('2d'), img = x.createImageData(S, S), d = img.data;
+    for (let yy = 0; yy < S; yy++) for (let xx = 0; xx < S; xx++) {
+      const n = fbm(xx / S, yy / S, { seed, freq: 6, octaves: 4 }), r = fbm(xx / S, yy / S * 0.2, { seed: seed + 3, freq: 20, octaves: 2 }), g = fbm(xx / S, yy / S, { seed: seed + 7, freq: 48, octaves: 2 });
+      const v = Math.min(255, 255 * (0.62 + n * 0.3 - Math.max(0, r - 0.5) * 0.7 + (g - 0.5) * 0.14)), i = (yy * S + xx) * 4; d[i] = v; d[i + 1] = v * 0.985; d[i + 2] = v * 0.96; d[i + 3] = 255;
+    }
+    x.putImageData(img, 0, 0); return toTexture(c);
+  });
+}
+
 // ---------- Wet asphalt ----------
 export function asphaltTextures(size = 1024, seed = 7) {
   return cached('asphalt' + size + seed, () => {
