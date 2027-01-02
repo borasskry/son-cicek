@@ -26,6 +26,7 @@
           <nav class="menu-nav">
             <button data-act="continue" class="hidden">Devam Et</button>
             <button data-act="new">Yeni Oyun</button>
+            <button data-act="coop">Birlikte Oyna<small class="cont-sub">2–4 kişi, aynı şehirde</small></button>
             <button data-act="difficulty" class="diff-btn">Zorluk: <b>Normal</b><small class="cont-sub"></small></button>
             <button data-act="arena">Arena</button>
             <button data-act="archive">Arşiv</button>
@@ -37,6 +38,24 @@
           <div class="hiscore"></div>
         </div>
         <div class="menu-hint">Başlamak için tıkla veya dokun</div>
+      </div>
+
+      <div id="coop" class="screen panel">
+        <h2>Birlikte Oyna</h2>
+        <div class="co-start">
+          <label class="co-name">Robotunun adı <input type="text" maxlength="14" autocomplete="off" spellcheck="false" placeholder="PAS-7" /></label>
+          <div class="co-cols">
+            <section><h3>Oda kur</h3><p>Şehir sende açılır, sana bir kod verilir. Arkadaşların istediği an katılır.</p><button class="co-btn" data-act="coopHost">Oda Kur</button></section>
+            <section><h3>Odaya katıl</h3><p>Arkadaşının söylediği kodu yaz.</p><div class="co-join"><input class="co-code-in" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Oda kodu" placeholder="KOD" /><button class="co-btn" data-act="coopJoin">Katıl</button></div></section>
+          </div>
+        </div>
+        <div class="co-room">
+          <div class="co-code-row"><span>Oda kodu</span><b class="co-code"></b><button class="co-btn small" data-act="coopShare">Davet et</button></div>
+          <ul class="co-list"></ul>
+          <div class="co-go"><button class="co-btn" data-act="coopContinue">Kaldığım Yerden</button><button class="co-btn" data-act="coopNew">Yeni Oyun</button></div>
+        </div>
+        <p class="co-status" role="status"></p>
+        <button data-act="coopBack">Geri</button>
       </div>
 
       <div id="archive" class="screen panel wide">
@@ -154,6 +173,7 @@
       <div id="pause" class="screen panel">
         <h2>Duraklatıldı</h2>
         <div class="pause-stats"></div>
+        <div class="co-pause"><span></span><button class="co-btn small" data-act="coopShare">Davet et</button></div>
         <div class="pause-row">
         <div class="fullmap"><canvas></canvas><div class="fm-info"></div><button class="fm-next">Hedefi değiştir</button></div>
         <nav class="menu-nav">
@@ -189,6 +209,7 @@
       <div id="dead" class="screen">
         <div class="dead-title">PAS-7 DEVRE DIŞI</div>
         <div class="dead-sub">Yeniden başlatılıyor…</div>
+        <button class="co-btn dead-go" data-act="coopGiveUp">Kontrol noktasına dön</button>
       </div>
 
       <div id="achPop"><div class="ap-ic"></div><div><div class="ap-k">BAŞARIM AÇILDI</div><div class="ap-n"></div></div></div>

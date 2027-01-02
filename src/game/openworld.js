@@ -165,7 +165,8 @@ export class OpenWorld {
     this.treeBeam.material.uniforms.uT.value = g.time;
     const vis = g.state !== 'menu'; for (const y of this.yards) if (y.beam) y.beam.visible = vis;
   }
-  awake(pos, r = ACTIVE_R) { const p = this.g.player.pos, dx = pos.x - p.x, dz = pos.z - p.z; return dx * dx + dz * dz < r * r; }
+  anyPlayer(fn) { return this.g.net.live ? this.g.net.bodies.some(fn) : fn(this.g.player); }
+  awake(pos, r = ACTIVE_R) { return this.anyPlayer((p) => (pos.x - p.pos.x) ** 2 + (pos.z - p.pos.z) ** 2 < r * r); }
 
   update(dt) {
     const g = this.g, p = g.player;
@@ -176,9 +177,9 @@ export class OpenWorld {
     } else this.pend = null;
     if (this.cardT > 0 && (this.cardT -= dt) <= 0) g.ui.chapterCard(null, false);
     if (this.sayT > 0 && (this.sayT -= dt) <= 0 && !g.interactables.some((i) => i.playing)) g.ui.holoSub(null);
-    if (p.dead) return;
+    if (p.dead && !g.net.live) return;
     // beacons
-    for (const c of g.checkpoints) {
+    for (const c of p.dead ? [] : g.checkpoints) {
       const d = Math.hypot(c.root.position.x - p.pos.x, c.root.position.z - p.pos.z); if (d > 4.5 || Math.abs(c.root.position.y - p.pos.y) > 2) continue;
       if (c.activate()) {
         g.cp = g.cpSpawn(c); g.ui.toast('Kontrol noktası: ilerleme kaydedildi'); g.audio.play('checkpoint'); p.hp = Math.min(p.maxHp, p.hp + g.diff.cpHeal);
@@ -186,19 +187,20 @@ export class OpenWorld {
         this.cpIdx = g.checkpoints.indexOf(c); g.saveRun();
       } else if (d < 3) this.restAt(c);
     }
+    const mine = !g.net.guest; // in a shared city the host keeps the yards and wakes KOLOS
     // guarded yards
-    for (const y of this.yards) {
+    for (const y of mine ? this.yards : []) {
       if (y.cleared) continue;
       const alive = y.enemies.some((e) => !e.dead);
       if (!alive) { if (!y.locked) { y.hits = -1; g.arena = y; } this.unlock(y, true); continue; }
       if (y.locked) for (const e of y.enemies) { if (e.dead || this.inside(y, e.pos, -1)) e.outT = 0; else if ((e.outT = (e.outT || 0) + dt) > 3) this.recall(e); }
-      if (!y.locked && this.inside(y, p.pos, 1.5)) this.lock(y);
-      else if (y.locked && !this.inside(y, p.pos, -3)) this.unlock(y, false); // knocked off the roof: walk back in when ready
+      if (!y.locked && this.anyPlayer((q) => !q.dead && this.inside(y, q.pos, 1.5))) this.lock(y);
+      else if (y.locked && !this.anyPlayer((q) => this.inside(y, q.pos, -3))) this.unlock(y, false); // knocked off the roof: walk back in when ready
     }
     // the heart of the city
     const b = g.boss, near = Math.max(Math.abs(p.pos.x), Math.abs(p.pos.z));
     if (b && !b.active && !b.dead) {
-      if (this.ready && near < BOSS_R - 3) g.bossIntro();
+      if (mine && this.ready && this.anyPlayer((q) => !q.dead && Math.max(Math.abs(q.pos.x), Math.abs(q.pos.z)) < BOSS_R - 3)) g.bossIntro();
       else if (!this.ready && near < 15 && !(this.hintT > g.time)) { this.hintT = g.time + 25; this.say(`Gri Çürüme köklere sarılmış. Dört Kök Çiçeği olmadan uyandırmamalıyım. (${this.taken}/4)`, 'PAS-7', 5); }
     }
     const fight = b && b.active && !b.dead && near < 60;

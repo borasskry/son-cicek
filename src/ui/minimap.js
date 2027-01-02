@@ -57,6 +57,7 @@ export class MiniMap {
       if (w.goal === y.key) { x.beginPath(); x.arc(0, 0, 12, 0, 7); x.lineWidth = 2; x.strokeStyle = '#ffd27a'; x.stroke(); }
     });
     if (w.goal === 'plaza') put(0, 0, () => { x.beginPath(); x.arc(0, 0, 13, 0, 7); x.lineWidth = 2; x.strokeStyle = '#b6ff8a'; x.stroke(); });
+    for (const q of g.net.others) put(q.pos.x, q.pos.z, () => dot(q.dead ? 5.5 : 4.5, q.dead ? '#ff7a5a' : q.css, '#0a1420'));
     const p = g.player;
     put(p.pos.x, p.pos.z, () => { x.rotate(rot + Math.PI - p.yaw); x.beginPath(); x.moveTo(0, -8); x.lineTo(5.5, 6); x.lineTo(0, 3); x.lineTo(-5.5, 6); x.closePath(); x.fillStyle = '#eafcff'; x.fill(); x.lineWidth = 1.5; x.strokeStyle = '#0a1420'; x.stroke(); });
   }

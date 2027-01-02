@@ -86,6 +86,7 @@ export class Enemy {
     this.shadow.position.set(this.pos.x, (isFinite(gy) ? gy : -100) + 0.025, this.pos.z);
     if (this.bar.visible) this.bar.quaternion.copy(this.game.camera.cam.quaternion).premultiply(this.root.quaternion.clone().invert());
   }
+  get foe() { return this.game.net.foe(this); } // who this robot goes for (the nearest player in a shared city)
   chestPos() { return new THREE.Vector3(this.pos.x, this.pos.y + this.T.height * 0.6, this.pos.z); }
   face(target, dt, rate = 8) { const d = target.clone().sub(this.pos); this.yaw = dampAngle(this.yaw, Math.atan2(d.x, d.z), rate, dt); }
   moveToward(target, speed, dt) {
@@ -97,7 +98,7 @@ export class Enemy {
     return l;
   }
   canSeePlayer(d) {
-    const p = this.game.player;
+    const p = this.foe;
     if (p.dead) return false;
     if (d < 3.5) return true;
     if (d > this.T.sight) return false;
@@ -112,7 +113,7 @@ export class Enemy {
     const g = this.game;
     for (const o of g.enemies) {
       if (o === this || o.dead || (o.state !== 'patrol' && o.state !== 'search' && o.state !== 'dormant')) continue;
-      if (Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z) < 10) { o.lastSeen.copy(g.player.pos); o.setState('alert'); o.t = -0.25 - Math.random() * 0.3; }
+      if (Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z) < 10) { o.lastSeen.copy(this.foe.pos); o.setState('alert'); o.t = -0.25 - Math.random() * 0.3; }
     }
   }
   meleeBusy() { let n = 0; for (const o of this.game.enemies) if (o !== this && !o.dead && !o.T.ranged && (o.state === 'windup' || o.state === 'strike')) n++; return n; }
@@ -129,14 +130,11 @@ export class Enemy {
   frontal(dir) { return dir && (dir.x * Math.sin(this.yaw) + dir.z * Math.cos(this.yaw)) < -0.3; }
   guarding() { return this.T.guard && !this.dead && !this.guardBroken && this.state !== 'strike' && this.state !== 'dormant'; }
   update(dt) {
-    const g = this.game, T = this.T, P = g.player, col = g.level.col;
+    const g = this.game, T = this.T, P = this.foe, col = g.level.col;
     this.t += dt; this.cd -= dt; this.flash = Math.max(0, this.flash - dt * 4); this.stagger = Math.max(0, this.stagger - dt);
     if (this.ctlT > 0 && !this.dead) { this.controlled(dt); return; }
     const d = Math.hypot(P.pos.x - this.pos.x, P.pos.z - this.pos.z);
-    this.attackP = 0; let attackType = T.attack;
-    const mark = this.state === 'alert' ? '!' : this.state === 'search' ? '?' : null;
-    this.alert.visible = !!mark && !this.dead;
-    if (mark && this._mark !== mark) { this._mark = mark; this.alert.material.map = mark === '?' ? markTexture('?', '#ffd24a', '#ff9a00') : markTexture('!'); }
+    this.attackP = 0;
     if (this.dead) {
       this.deadT += dt;
       this.vel.multiplyScalar(0.9);
@@ -264,8 +262,16 @@ export class Enemy {
     const gr = col.groundAt(this.pos.x, this.pos.z, Math.max(prevY, this.pos.y), this.radius * 0.5);
     if (this.pos.y <= gr) { this.pos.y = gr; this.vel.y = 0; }
     if (this.pos.y < col.killY && !this.dead) { this.hp = 0; this.die(); this.explode(); }
+    this.present(dt);
+  }
+  // everything one sees, from the robot's own fields alone (guests of a shared city run only this)
+  present(dt) {
+    const g = this.game, T = this.T, attackType = T.attack;
+    const mark = this.state === 'alert' ? '!' : this.state === 'search' ? '?' : null;
+    this.alert.visible = !!mark && !this.dead;
+    if (mark && this._mark !== mark) { this._mark = mark; this.alert.material.map = mark === '?' ? markTexture('?', '#ffd24a', '#ff9a00') : markTexture('!'); }
     this.sync();
-    // visuals
+    if (this.frozen) { this.mats.body.emissive.setRGB(0.05, 0.22 + this.flash * 0.5, 0.4 + this.flash * 0.5); return; }
     this.mats.body.emissive.setRGB(this.flash * 1.0, this.flash * 0.28, this.flash * 0.16);
     const pulse = 0.6 + Math.sin(g.time * 4 + this.home.z) * 0.4;
     this.mats.glow.color.setRGB(0.6 * 3 * pulse, 1.0 * 3 * pulse, 0.2 * 3 * pulse);
@@ -352,7 +358,7 @@ export class Enemy {
   updateAimLine(on) {
     const L = this.aimLine; L.visible = on; if (!on) return;
     const m = new THREE.Vector3(); (this.rig.parts.muzzle || this.rig.parts.head).getWorldPosition(m);
-    const P = this.game.player, tgt = P.pos.clone().setY(P.pos.y + 0.6);
+    const P = this.foe, tgt = P.pos.clone().setY(P.pos.y + 0.6);
     const a = L.geometry.attributes.position; a.setXYZ(0, m.x, m.y, m.z); a.setXYZ(1, tgt.x, tgt.y, tgt.z); a.needsUpdate = true;
     const k = this.t / this.T.windup; L.material.opacity = 0.15 + k * 0.6 + (k > 0.7 ? Math.sin(this.t * 60) * 0.25 : 0);
   }

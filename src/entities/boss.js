@@ -33,6 +33,7 @@ export class Boss {
     this.sync();
   }
   get phase() { const k = this.hp / this.maxHp; return k > 0.66 ? 1 : k > 0.33 ? 2 : 3; }
+  get foe() { return this.game.net.foe(this); }
   chestPos() { return new THREE.Vector3(this.pos.x, this.pos.y + 2.8, this.pos.z); }
   activate() { if (this.active) return; this.active = true; this.state = 'idle'; this.t = 0; this.cd = 2.2; this.game.audio.play('bossRoar'); this.game.camera.addShake(0.6); }
   reset() { this.pos.copy(this.home); this.hp = Math.max(this.hp, this.maxHp * 0.5); this.state = this.active ? 'idle' : 'dormant'; this.t = 0; this.cd = 2.5; this.beam.visible = false; }
@@ -51,7 +52,7 @@ export class Boss {
     });
   }
   update(dt) {
-    const g = this.game, P = g.player;
+    const g = this.game, P = this.foe;
     this.t += dt; this.flash = Math.max(0, this.flash - dt * 7);
     const toP = P.pos.clone().sub(this.pos); toP.y = 0; const d = toP.length();
     let atk = 0, atype = 'slam';
@@ -201,8 +202,10 @@ export class Boss {
     // push player out of boss body
     const pd = P.pos.clone().sub(this.pos); pd.y = 0; const pl = pd.length();
     if (pl < this.radius + 0.3 && pl > 0.01) P.pos.addScaledVector(pd.normalize(), this.radius + 0.3 - pl);
-    this.sync();
-    // visuals
+    this.present(dt, atk, atype);
+  }
+  present(dt, atk = 0, atype = 'slam') {
+    const g = this.game; this.sync();
     const stunned = this.state === 'stunned';
     { const f = this.flash * this.flash; this.mats.body.emissive.setRGB(f * 0.55, f * 0.22, f * 0.12); }
     const pulse = 0.6 + Math.sin(g.time * (stunned ? 14 : 4)) * 0.4;

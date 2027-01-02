@@ -1,0 +1,59 @@
+/* Birlikte Oyna: oda ekranı ve oyun içi takım göstergeleri */
+.co-btn { border: 1px solid var(--line); background: rgba(79,216,255,0.08); color: #eaf4ff; font: inherit; font-size: 16px; letter-spacing: 0.1em; padding: 12px 22px; min-height: 46px; cursor: pointer; }
+.co-btn:hover, .co-btn.focus { background: rgba(79,216,255,0.2); color: #fff; }
+.co-btn.small { padding: 6px 14px; min-height: 40px; font-size: 14px; }
+.co-btn.hidden { display: none; }
+#coop { text-align: center; }
+#coop h3 { margin: 0 0 6px; font-size: 17px; letter-spacing: 0.08em; color: var(--gold); }
+#coop p { margin: 0 0 12px; font-size: 15px; line-height: 1.45; color: #b9c8de; }
+#coop input { background: rgba(8,14,26,0.85); border: 1px solid var(--line); color: #fff; font: inherit; font-size: 18px; padding: 10px 12px; min-height: 46px; box-sizing: border-box; user-select: text; -webkit-user-select: text; }
+#coop input:focus { outline: 2px solid #4fd8ff; outline-offset: 1px; }
+.co-name { display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 15px; color: #b9c8de; margin-bottom: 20px; }
+.co-name input { width: 190px; }
+.co-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; max-width: 680px; }
+.co-cols section { display: flex; flex-direction: column; align-items: center; }
+.co-cols p { flex: 1; max-width: 290px; }
+.co-join { display: flex; gap: 8px; }
+.co-join input { width: 132px; letter-spacing: 0.22em; text-align: center; text-transform: uppercase; }
+.co-room { display: none; }
+#coop.in-room .co-room { display: block; }
+#coop.busy .co-start { display: none; }
+.co-code-row { display: flex; align-items: center; justify-content: center; gap: 16px; font-size: 15px; color: #b9c8de; }
+.co-code { font-family: var(--disp); font-size: 38px; letter-spacing: 0.2em; color: #fff; text-shadow: 0 0 16px rgba(79,216,255,0.6); user-select: text; -webkit-user-select: text; }
+.co-list { list-style: none; margin: 16px auto; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; font-size: 18px; max-width: 560px; }
+.co-list li { color: #fff; display: flex; align-items: center; gap: 8px; }
+.co-list li::before { content: ''; width: 11px; height: 11px; border-radius: 50%; background: var(--c); box-shadow: 0 0 9px var(--c); }
+.co-list small { color: #93a5bf; font-size: 13px; }
+.co-go { display: flex; gap: 12px; justify-content: center; }
+#coop.guest .co-go { display: none; }
+#coop .co-status { min-height: 1.5em; margin: 8px 0 0; color: #cfe3f7; max-width: 560px; }
+#coop .co-status.bad { color: #ffb48a; }
+.co-pause { display: none; align-items: center; justify-content: center; gap: 14px; font-size: 15px; color: #cfe3f7; }
+.co-pause.on { display: flex; }
+body.coop #pause [data-act=restartLevel] { display: none; }
+#netTags { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.net-tag { position: absolute; left: 0; top: 0; display: none; flex-direction: column; align-items: center; gap: 2px; text-shadow: 0 0 4px #000, 0 1px 2px #000; will-change: transform; }
+.net-tag.on { display: flex; }
+.net-tag b { font-size: 14px; font-weight: 600; color: var(--c); white-space: nowrap; }
+.net-tag i { display: block; width: 46px; height: 3px; background: var(--c); transform-origin: left; box-shadow: 0 0 3px #000; }
+.net-tag span { font-size: 12px; color: #e7f0fb; }
+.net-tag.off i { display: none; }
+.net-tag.down b, .net-tag.down span { color: #ff9a7a; }
+.net-team { position: absolute; left: calc(100% + 18px); top: 14px; display: flex; flex-direction: column; gap: 5px; }
+.net-team div { display: flex; align-items: center; gap: 8px; font-size: 13px; text-shadow: 0 0 4px #000; }
+.net-team b { color: var(--c); font-weight: 600; max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.net-team i { width: 64px; height: 4px; background: linear-gradient(90deg, var(--c) calc(var(--k, 1) * 100%), rgba(255,255,255,0.14) 0); }
+.net-team .down b { color: #ff9a7a; }
+.net-quiet { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); display: none; font-size: 15px; color: #ffe0b0; background: rgba(5,8,15,0.7); padding: 8px 16px; }
+.net-quiet.on { display: block; }
+.dead-go { display: none; margin-top: 18px; }
+#dead.coop-down .dead-go { display: inline-block; }
+@media (max-height: 520px) {
+  .co-pause.on { position: absolute; right: 16px; top: 8px; z-index: 1; font-size: 13px; gap: 8px; } #coop { max-height: none; }
+  #coop h2 { font-size: 18px; margin: 0; } #coop { gap: 6px; } #coop p { font-size: 13px; margin-bottom: 8px; } .co-name { margin-bottom: 8px; } .co-btn, #coop input { min-height: 42px; padding-top: 7px; padding-bottom: 7px; } .co-code { font-size: 28px; } .co-list { margin: 8px auto; font-size: 16px; }
+  .net-team div { font-size: 11px; } .net-team i { width: 46px; }
+}
+@media (max-width: 560px) { .co-cols { grid-template-columns: 1fr; gap: 18px; } .co-cols p { flex: none; } }
+#dead.coop-down .dead-go { pointer-events: auto; }
+body.net-down #touch { visibility: hidden; }
+#netTags, .net-team, .net-quiet { font-variant-numeric: tabular-nums; }

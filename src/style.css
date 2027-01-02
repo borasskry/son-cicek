@@ -207,7 +207,7 @@ body.touch-ui #cine .skip .tc { display: inline-block; padding: 12px 18px; borde
   .menu-nav button, .panel > button { font-size: 14px; padding: 4px 0; }
   /* 10 menu entries do not fit in ~360 px under the logo: two columns, and never taller than the screen */
   .menu-left { max-height: 100%; box-sizing: border-box; padding-top: 12px; overflow-y: auto; overscroll-behavior: contain; }
-  #menu .menu-nav { display: grid; grid-template-columns: repeat(2, max-content); grid-template-rows: repeat(5, auto); grid-auto-flow: column; column-gap: 40px; align-items: start; }
+  #menu .menu-nav { display: grid; grid-template-columns: repeat(2, max-content); grid-template-rows: repeat(6, auto); grid-auto-flow: column; column-gap: 40px; align-items: start; }
   #menu .diff-btn .cont-sub { max-width: 230px; font-size: 10px; }
   .hiscore { margin-top: 2px; font-size: 11px; }
   .panel { max-height: 94vh; overflow-y: auto; }
