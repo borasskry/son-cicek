@@ -51,7 +51,7 @@ body.coop #pause [data-act=restartLevel] { display: none; }
 @media (max-height: 520px) {
   .co-pause.on { position: absolute; right: 16px; bottom: 10px; z-index: 1; font-size: 13px; gap: 8px; } #coop { max-height: none; }
   #coop h2 { font-size: 18px; margin: 0; } #coop { gap: 6px; } #coop p { font-size: 13px; margin-bottom: 8px; } .co-name { margin-bottom: 8px; } .co-btn, #coop input { min-height: 42px; padding-top: 7px; padding-bottom: 7px; } .co-code { font-size: 28px; } .co-list { margin: 8px auto; font-size: 16px; }
-  .net-team div { font-size: 11px; } .net-team i { width: 46px; }
+  .net-team { top: 4px; gap: 1px; } .net-team div { font-size: 11px; } .net-team i { width: 46px; }
 }
 @media (max-width: 560px) { .co-cols { grid-template-columns: 1fr; gap: 18px; } .co-cols p { flex: none; } }
 #dead.coop-down .dead-go { pointer-events: auto; }
