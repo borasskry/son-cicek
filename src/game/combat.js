@@ -79,6 +79,7 @@ export class Combat {
       if (atk.zap) this.arc(pl.pos.clone().setY(pl.pos.y + 0.9), e.chestPos(), new THREE.Color(0.6, 1.2, 3));
     }
     for (const s of g.secrets) if (s.hit(pl.pos.clone().addScaledVector(f, 0.6), atk.range)) hits++;
+    hits += g.barrels.melee(pl, atk);
     // deflect projectiles
     for (const p of this.projectiles) {
       if (p.owner !== 'enemy') continue;
@@ -108,6 +109,7 @@ export class Combat {
       hits++;
     }
     for (const s of g.secrets) if (s.hit(c, atk.range)) hits++;
+    g.barrels.slam(c, atk.range - 0.6);
     const col = new THREE.Color(0.25, 0.7, 1.8);
     const mesh = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(0.9), transparent: true, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
     mesh.rotation.x = -Math.PI / 2; mesh.position.copy(c).setY(c.y + 0.08); g.scene.add(mesh);
@@ -221,6 +223,7 @@ export class Combat {
       e.damage(48, l > 0.01 ? d.normalize() : new THREE.Vector3(0, 0, 1), 10, { breaker: true, kind: 'boom' });
     }
     for (const s of g.secrets) s.hit(pos, r * 0.6);
+    g.barrels.blast(pos, r);
     const P = g.player; if (!P.dead && Math.hypot(P.pos.x - pos.x, P.pos.z - pos.z) < r && Math.abs(P.pos.y - pos.y) < 1.8) P.damage(dmg, pos, { kind: 'boom', knock: 9 }, src);
     this.ringFx(pos, r, new THREE.Color(2.2, 0.9, 0.25)); this.flash(c, new THREE.Color(2.4, 1.3, 0.5), r * 1.6);
     g.sparks.burst(c, new THREE.Vector3(0, 1, 0), new THREE.Color(2.2, 1.2, 0.4), 50, 11, 1.5); g.glow.burst(c, new THREE.Color(1.8, 0.6, 0.15), 40, 7, 0.7, 0.3, -1); g.glow.burst(c, new THREE.Color(0.3, 0.26, 0.24), 24, 3, 1.4, 0.5, 1);
@@ -283,13 +286,13 @@ export class Combat {
       const hitWall = col.raycast(p.pos, step.clone().normalize(), sl, 'solid') < sl;
       p.pos.add(step); p.mesh.position.copy(p.pos); p.em.pos.copy(p.pos);
       if (Math.random() < 0.6) g.glow.spawn(p.pos.x, p.pos.y, p.pos.z, 0, 0, 0, p.color, 0.25, 0.18 * p.mesh.scale.x, 1, 0);
-      let dead = p.life <= 0 || hitWall || p.pos.y < -50;
+      let dead = p.life <= 0 || hitWall || p.pos.y < -50 || g.barrels.orb(p.pos, p.radius);
       if (!dead && p.owner === 'player') {
         for (const e of this.targets()) {
           const c = e.chestPos(); const r = (e.radius || 0.5) + p.radius;
           if (c.distanceToSquared(p.pos) < r * r * 1.6) {
             const r = e.damage(p.dmg, p.vel.clone().setY(0).normalize(), 4, p.back ? { kind: 'reflect', pk: p.pk || 1 } : { orb: true, kind: 'orb' });
-            if (r === 'evaded') continue;
+            if (r === 'evaded') continue; g.puddles.zap(e);
             dead = true; if (r === 'blocked') break; g.fight?.move(p.back ? 'reflect' : 'orb');
             g.sparks.burst(p.pos, p.vel.clone().normalize().negate(), new THREE.Color(0.5, 1.0, 2.2), 18, 7);
             g.hitStop(0.04); g.audio.play('hit', null, g.combo || 0); g.addCombo(1);

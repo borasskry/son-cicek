@@ -92,7 +92,10 @@ export class Hunter {
     let near = null, nd = 1e9; for (const p of players) { const d = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z); if (!p.dead && d < nd) { nd = d; near = p; } }
     this.dist = nd; this.menace = Math.max(0, this.menace + (nd < 12 ? 0.045 : -0.05) * dt + (this.state === 'chase' ? 0.05 * dt : 0));
     // --- behaviour
-    switch (this.state) {
+    // something moved over there: it stops and stares until it is sure, or until the shape is gone
+    const stare = seen && this.meter > 0.06 && this.meter < 1 && ['patrol', 'look', 'investigate', 'search'].includes(this.state);
+    if (stare) { this.t -= dt; this.speedNow *= Math.exp(-6 * dt); this.yaw = dampAngle(this.yaw, Math.atan2(seen.pos.x - this.pos.x, seen.pos.z - this.pos.z), 5, dt); }
+    else switch (this.state) {
       case 'patrol':
         if (!this.goal) { const away = this.menace > 0.8; if (away) this.calm = 14; this.goal = near ? this.wander({ x: near.pos.x, z: near.pos.z, a: this.calm > 0 ? 24 : 5, b: this.calm > 0 ? 60 : 15 }, this.calm > 0) : this.wander({ x: this.pos.x, z: this.pos.z }); if (away) this.menace = 0.3; }
         this.calm = Math.max(0, this.calm - dt);

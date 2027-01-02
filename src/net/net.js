@@ -13,7 +13,7 @@ import './net.css';
 
 export const MAX_PLAYERS = 4;
 const LOST = 90, RETRY = 9, KEEP = 30 * 60e3; // a lost line: seconds to keep trying, seconds between attempts; a room can be returned to for half an hour
-const VERSION = 4, HELP_R = 2.1, HELP_T = 2.2, BLEED = 25;
+const VERSION = 5, HELP_R = 2.1, HELP_T = 2.2, BLEED = 25;
 const clampN = (v, a, b) => (Number.isFinite(+v) ? Math.max(a, Math.min(b, +v)) : a);
 const cleanName = (s) => String(s || '').replace(/[\p{C}<>&]/gu, '').trim().slice(0, 14) || 'PAS-7';
 // kept for this tab alone (reloads included); two tabs are two players
@@ -209,6 +209,7 @@ export class Net {
       case 'ms': if (!from) { const M = this.mission(e.m); if (e.a === 'slick') M?.slick?.(v3(e.p)); else if (e.a === 'out' && e.to === this.slot) M?.out?.(); } break;
       case 'olay': if (from && e.a === 'go') g.world?.events.cur?.go?.(); break;
       case 'rp': if (e.by !== this.slot) { g.world?.events.cur?.passed?.(from ? from.slot : clampN(e.by, 0, 3), clampN(e.i, 0, 20)); pass(); } break;
+      case 'env': if (e.w === 'zap' || e.w === 'ask') g.puddles.heard(e, from); else { g.barrels.heard(e, v3(e.p), v3(e.d), from); if (e.w === 'go') pass(); } break; // barrels and live water
       case 'shout': if (!from) g.ui.toast(rich(e.t), 2); break;
       case 'tell': if (!from) this.told(e); break;
       case 'phase': if (!from) { if (g.boss) { g.boss.lastPhase = e.n; this.phase((n) => g.onBossPhase(n), e.n); } } break;
@@ -370,11 +371,12 @@ export class Net {
   // ---------------------------------------------------------------- the world: one picture, applied as often as it comes
   picture() {
     const g = this.g, W = g.world, b = g.boss;
-    return { d: [...this.deadIds()], f: g.flowers.filter((f) => !f.alive).map((f) => this.flowerId(f)), y: W.yards.map((y) => (y.locked ? 1 : 0) | (y.cleared ? 2 : 0) | (y.taken ? 4 : 0)), s: g.secrets.map((s) => (s.broken ? 1 : 0)), b: b ? (b.active ? 1 : 0) | (b.dead ? 2 : 0) : 0, m: Object.fromEntries(W.missions.map((m) => [m.y.key, m.netSnap()])), a: g.enemies.filter((e) => typeof e.nid === 'string' && e.alive).map((e) => e.nid), v: W.events.desc() };
+    return { d: [...this.deadIds()], f: g.flowers.filter((f) => !f.alive).map((f) => this.flowerId(f)), y: W.yards.map((y) => (y.locked ? 1 : 0) | (y.cleared ? 2 : 0) | (y.taken ? 4 : 0)), s: g.secrets.map((s) => (s.broken ? 1 : 0)), k: g.barrels.used, b: b ? (b.active ? 1 : 0) | (b.dead ? 2 : 0) : 0, m: Object.fromEntries(W.missions.map((m) => [m.y.key, m.netSnap()])), a: g.enemies.filter((e) => typeof e.nid === 'string' && e.alive).map((e) => e.nid), v: W.events.desc() };
   }
   deadIds() { const g = this.g; for (const e of g.enemies) if (e.dead && e.nid != null) this.kills.add(e.nid); for (const i of g.deadSpawns) this.kills.add(i); return this.kills; }
   world(w) {
     const g = this.g, W = g.world; if (!W) return;
+    if (Array.isArray(w.k)) g.barrels.gone(w.k);
     for (const id of w.d || []) { this.kills.add(id); const e = this.byId(id); if (e && !e.dead) { e.dead = true; e.alive = false; e.dispose(); if (typeof id === 'number') g.deadSpawns.add(id); } }
     g.enemies = g.enemies.filter((e) => e.alive);
     (w.y || []).forEach((v, i) => {

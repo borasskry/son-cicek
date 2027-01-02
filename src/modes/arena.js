@@ -57,7 +57,7 @@ export class ArenaMode {
     this.alertT = 0; this.diffKey = g.levelDiff || 'normal';
     const C = this.center, P = g.player;
     P.setPosition(C.clone().add(new THREE.Vector3(0, 0, 11)), Math.PI);
-    g.cp = { pos: P.pos.clone(), yaw: Math.PI };
+    g.cp = { pos: P.pos.clone(), yaw: Math.PI }; g.barrels.clear(); g.puddles.clear(); if (!this.trial) { g.barrels.ring(C, 6, 9.5); for (const x of [-5, 5]) g.puddles.add(C.clone().setX(C.x + x)); }
     g.audio.setMusic('explore', this.def.music || {});
     g.beginPlay();
     if (trial) trialMode.begin(this, trial); else g.ui.toast('ARENA: dalgalar arasında bir çiçek seç. Tek can!', 3.5);
@@ -90,7 +90,7 @@ export class ArenaMode {
   spawnWave() {
     const g = this.g;
     this.wave++; this.phase = 'fight';
-    const plan = waveplan(this.wave);
+    const plan = waveplan(this.wave); g.barrels.reset();
     this.waveEnemies = []; this.spawned = 0;
     plan.types.forEach((type, i) => {
       g.after(i * 0.45, () => {

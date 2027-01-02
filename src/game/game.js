@@ -15,6 +15,8 @@ import { Bombs } from './bombs.js';
 import { Fight } from './fight.js';
 import { Workshop } from './workshop.js';
 import { promoteSome, promote } from './elites.js';
+import { Barrels } from './barrels.js';
+import { Puddles } from './puddles.js';
 import { Weapons } from './weapons.js';
 import { FollowCamera } from './camera.js';
 import { Cutscene } from './cutscene.js';
@@ -117,7 +119,7 @@ export class Game {
     this.sparks = new Sparks(this.scene, 1200);
     this.splashes = new RainSplashes(this.scene); this.splashes.setRate(this.q.splash || 0);
     this.steam = new SteamPlumes(this.scene); this.steam.setRate(this.q.steam ?? 1);
-    this.combat = new Combat(this); this.bombs = new Bombs(this); this.fight = new Fight(this); this.workshop = new Workshop(this); this.weapons = new Weapons(this);
+    this.combat = new Combat(this); this.bombs = new Bombs(this); this.fight = new Fight(this); this.workshop = new Workshop(this); this.weapons = new Weapons(this); this.puddles = new Puddles(this); this.barrels = new Barrels(this);
     // GLB characters (models.js): loaded before the entities exist; a failed or slow file leaves the
     // procedural robot in place (preloadModels never throws, each file has its own timeout)
     this.ui.setLoading(0.85, 'Robotlar uyanıyor…'); await nextFrame();
@@ -197,6 +199,7 @@ export class Game {
     this.boss?.dispose?.(); this.boss = null;
     for (const f of this.decor || []) f.dispose(); this.decor = [];
     this.enemies = []; this.flowers = []; this.interactables = []; this.checkpoints = [];
+    this.barrels?.clear(); this.puddles?.clear();
     this.combat?.clear(); this.bombs?.clear(); this.glow?.clear(); this.sparks?.clear(); this.splashes?.clear();
     this.arenaWalls?.forEach((w) => { this.scene.remove(w.mesh); disposeTree(w.mesh); }); this.arenaWalls = [];
     if (this.kokCage) { this.scene.remove(this.kokCage); disposeTree(this.kokCage); } this.kokCage = null;
@@ -250,6 +253,7 @@ export class Game {
     sp.flowers.forEach((f, i) => { const fl = new Flower(this, f.type, new THREE.Vector3(f.x, this.spawnY(f), f.z), { scale: f.scale }); fl.spawnIdx = i; fl.district = f.district; this.flowers.push(fl); });
     sp.enemies.forEach((e, i) => { const en = new Enemy(this, e.type, new THREE.Vector3(e.x, this.spawnY(e), e.z), { patrol: e.patrol, yaw: e.yaw ?? 0, dormant: e.dormant }); en.spawnIdx = i; this.enemies.push(en); });
     if (!this.net?.guest && this.diff.id !== 'kolay' && (this.world || this.levelIdx > 0)) promoteSome(this.enemies, this.diff.id === 'zor' ? 5 : 7, this.world ? 6 : 2, this.levelIdx || 0);
+    if (!this.def.boss || this.def.world) { this.puddles.scatter(); this.barrels.scatter(); }
     for (const n of sp.notes) this.interactables.push(new NotePickup(this, { ...n, y: this.spawnY(n) }));
     for (const h of sp.holos) this.interactables.push(new HoloProjector(this, { ...h, y: this.spawnY(h) }));
     const cps = this.def.world ? beaconLayout(this.def.beacons, this.diff.cp).map((b) => ({ ...b, px: b.x, y: this.spawnY(b) })) : checkpointLayout(sp.checkpoints, this.diff.cp, { startZ: sp.player.pos.z, col: this.level.col, hazards: this.level.hazards, arena: this.def.arena });
@@ -684,6 +688,7 @@ export class Game {
     for (const i of this.interactables) if (near(i) || i.playing) i.update(dt);
     for (const c of this.checkpoints) if (near(c)) c.update(dt);
     for (const s of this.secrets) s.update(dt);
+    this.barrels.update(dt); this.puddles.update(dt);
     this.parkour?.update(dt);
     if (this.kokCage) this.kokCage.rotation.y += dt;
     for (const f of this.decor || []) f.update(dt);

@@ -174,7 +174,7 @@ export class UI {
     h.mult.textContent = 'x' + cm.toFixed(1).replace('.0', '');
     h.cnt.textContent = g.combo + ' KOMBO';
     h.ctimer.style.transform = `scaleX(${Math.max(0, g.comboT / 3)})`;
-    h.flowers.textContent = g.flowersGot; h.ftot.textContent = g.flowersTotal;
+    h.flowers.textContent = g.world ? g.world.taken : g.flowersGot; h.ftot.textContent = g.world ? g.world.total : g.flowersTotal; // in the city the five golden ones are what counts
     let pw = '';
     if (p.overcharge > 0) pw += `<span style="color:#7fd8ff">VOLT ${Math.ceil(p.overcharge)}</span>`;
     if (p.shield > 0) pw += `<span style="color:#b9a0ff">KALKAN ${Math.ceil(p.shield)}</span>`;
