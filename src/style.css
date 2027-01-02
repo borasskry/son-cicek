@@ -53,16 +53,6 @@ kbd { font-family: var(--font); font-size: 0.82em; padding: 1px 6px; border: 1px
 .ctl-grid p { margin: 6px 0; }
 .tips { max-width: 760px; color: var(--dim); font-size: 13px; line-height: 1.6; }
 .credits-text { text-align: center; line-height: 1.7; color: #c9d6ea; max-width: 560px; }
-.chapter-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; width: min(980px, 92vw); }
-.chapter-list button { text-align: left; background: rgba(255,255,255,0.03); border: 1px solid var(--line); padding: 14px; display: flex; flex-direction: column; gap: 4px; transition: border-color .15s, background .15s; }
-.chapter-list button:hover { border-color: var(--cyan); background: rgba(79,216,255,0.07); }
-.chapter-list button[disabled] { opacity: 0.35; cursor: not-allowed; }
-.chapter-list .cn { font-size: 11px; letter-spacing: 0.2em; color: var(--gold); }
-.chapter-list .ct { font-family: var(--disp); font-size: 18px; letter-spacing: 0.06em; }
-.chapter-list .cp { font-size: 12px; color: var(--dim); }
-.chapter-list .cs { font-size: 12px; color: var(--cyan); margin-top: 6px; }
-.chapter-list .csec { font-size: 11px; letter-spacing: 0.08em; color: rgba(200,190,230,0.45); }
-.chapter-list .csec.got { color: #c9a2ff; text-shadow: 0 0 8px rgba(183,123,255,0.6); }
 
 /* HUD */
 #hud { position: absolute; inset: 0; display: none; }
@@ -125,7 +115,6 @@ body.touch-ui #cine .skip .kb { display: none; }
 body.touch-ui #cine .skip .tc { display: inline-block; padding: 12px 18px; border: 1px solid rgba(255,255,255,0.3); border-radius: 22px; background: rgba(0,0,0,0.35); font-size: 14px; color: rgba(255,255,255,0.8); }
 #chapterCard { position: absolute; left: 7vw; top: 40%; opacity: 0; transition: opacity 1s; pointer-events: none; }
 #chapterCard.on { opacity: 1; }
-.cc-num { font-size: 13px; letter-spacing: 0.5em; color: var(--gold); text-shadow: 0 0 10px var(--gold); }
 .cc-title { font-family: var(--disp); font-size: clamp(30px, 5vw, 60px); letter-spacing: 0.12em; font-weight: 700; text-shadow: 0 0 20px rgba(79,216,255,0.6); }
 .cc-place { font-size: 14px; letter-spacing: 0.35em; color: #b8c6dc; text-transform: uppercase; }
 
@@ -277,3 +266,31 @@ body.touch-left #touch .stick { left: calc(100% - 92px - env(safe-area-inset-rig
 body.touch-left #touch .look-hint { right: auto; left: 22px; }
 @media (max-height: 420px) { body.touch-left #touch .tbtns { transform: scaleX(-1) scale(0.82); transform-origin: 50% 100%; left: 0; } body.touch-left #touch .stick { left: calc(100% - 80px); } }
 #chapters .ch-diff { font-size: 12px; letter-spacing: 0.16em; color: #7fe8ff; margin-left: 10px; }
+
+/* open world: minimap, full map, destination marker */
+.minimap, .waypoint { display: none; }
+body.world .minimap { display: block; position: absolute; right: 28px; top: 132px; width: 148px; height: 148px; border-radius: 50%; border: 1px solid rgba(160,220,255,0.45); box-shadow: 0 0 0 4px rgba(6,10,18,0.45); overflow: hidden; }
+.minimap canvas { width: 100%; height: 100%; display: block; }
+/* district names are signposts, not chapter titles: small, top centre, gone quickly */
+body.world #chapterCard { left: 50%; top: 9%; transform: translateX(-50%); text-align: center; transition-duration: .4s; }
+body.world .cc-title { font-size: clamp(18px, 2.4vw, 30px); } body.world .cc-place { font-size: 11px; letter-spacing: 0.22em; }
+body.paused.world .minimap, body.paused.world .waypoint, body.paused #chapterCard { display: none; }
+body.world .toast { top: 24%; }
+.waypoint { position: absolute; left: 0; top: 0; flex-direction: column; align-items: center; gap: 1px; color: var(--gold); text-shadow: 0 0 8px rgba(255,210,122,0.8), 0 1px 3px #000; will-change: transform; }
+body.world .waypoint.on { display: flex; }
+.waypoint i { font-style: normal; font-size: 20px; line-height: 1; } .waypoint b { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
+body.touch-ui.world .minimap { top: 74px; right: calc(14px + env(safe-area-inset-right)); width: 104px; height: 104px; }
+body.touch-ui.world .hud-tr { right: calc(128px + env(safe-area-inset-right)); top: 10px; }
+#touch .map-tap { display: none; }
+body.world #touch .map-tap { display: block; position: fixed; top: 74px; right: calc(14px + env(safe-area-inset-right)); width: 104px; height: 104px; border-radius: 50%; border: 0; background: none; padding: 0; }
+body.touch-ui.world #touch [data-action=shoot] { right: 12px; }
+@media (max-width: 760px) { body.world:not(.touch-ui) .minimap { right: 14px; top: 96px; width: 104px; height: 104px; } }
+.pause-row { display: flex; gap: 40px; align-items: center; justify-content: center; }
+.fullmap { display: none; flex-direction: column; align-items: center; gap: 6px; }
+body.world .fullmap { display: flex; }
+.fullmap canvas { width: min(58vh, 44vw); height: min(58vh, 44vw); border: 1px solid var(--line); cursor: pointer; touch-action: manipulation; }
+.fm-info { font-size: 13px; color: #c9d6ea; } .fm-info b { color: var(--gold); }
+.fm-next { background: none; border: 1px solid var(--line); padding: 7px 14px; font-size: 13px; letter-spacing: 0.06em; }
+.fm-next.focus, .fm-next:hover { border-color: var(--cyan); color: #fff; }
+@media (max-width: 640px) and (orientation: portrait) { .pause-row { flex-direction: column; gap: 10px; } .fullmap canvas { width: min(40vh, 80vw); height: min(40vh, 80vw); } }
+@media (max-height: 520px) { #pause h2 { font-size: 16px; margin: 0; } #pause { gap: 4px; padding: 1vh 3vw; max-height: none; } .fullmap canvas { width: 62vh; height: 62vh; } .fm-next { padding: 4px 12px; font-size: 12px; } .pause-row .menu-nav { margin-top: 0; } }

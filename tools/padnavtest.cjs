@@ -41,7 +41,7 @@ const { chromium } = require('playwright');
   await press(14, (q) => game.settings.quality === q, q0);
   ok('left changes it back', (await p.evaluate(() => game.settings.quality)) === q0);
   // down to master volume slider
-  await press(13, () => game.ui.buttons()[game.ui._focusIdx].dataset.set === 'master');
+  while ((await state()).set !== 'master') await press(13, (i) => game.ui._focusIdx !== i, (await state()).idx);
   const m0 = await p.evaluate(() => game.settings.master);
   await press(14, (m) => game.settings.master !== m, m0);
   const m1 = await p.evaluate(() => game.settings.master);

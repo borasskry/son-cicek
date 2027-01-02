@@ -39,7 +39,7 @@ export class SecretArea {
     this.alley = al; const s = al.s, bx = al.bx, z = al.z, gw = al.gw;
     al.block.active = false;
     // floor (the sidewalk stops at the building line)
-    this.box(s * (bx + al.depth / 2), -0.03, z, al.depth, 0.18, gw, this.mats.floor);
+    if (!al.paved) this.box(s * (bx + al.depth / 2), -0.03, z, al.depth, 0.18, gw, this.mats.floor);
     // a dead end: crates, a bin and a scrawled flower on the back wall
     this.box(s * (bx + 7.2), 0.15, z + gw / 2 - 0.6, 1, 1, 1, this.mats.crate);
     this.box(s * (bx + 6.9), 0.15, z - gw / 2 + 0.5, 0.7, 0.9, 0.7, this.mats.metal);

@@ -4,7 +4,7 @@ const KEYMAP = {
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   Space: 'jump', ShiftLeft: 'dash', ShiftRight: 'dash',
   KeyJ: 'attack', KeyK: 'shoot', KeyF: 'shoot', KeyE: 'interact',
-  Escape: 'pause', KeyP: 'pause', Enter: 'confirm', KeyQ: 'recenter',
+  Escape: 'pause', KeyP: 'pause', KeyM: 'pause', Enter: 'confirm', KeyQ: 'recenter',
 };
 const ACTIONS = ['up', 'down', 'left', 'right', 'jump', 'dash', 'attack', 'shoot', 'interact', 'pause', 'confirm', 'recenter'];
 

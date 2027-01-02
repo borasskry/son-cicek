@@ -18,7 +18,7 @@ const { chromium } = require('playwright');
     out.comboFn = typeof game.addCombo;
     // level end with no damage, all flowers
     game.damageTaken = 0; game.flowersGot = game.flowersTotal; game.deaths = 0;
-    game.showResults();
+    game.finishLevel();
     out.kusursuz = game.ach.has('kusursuz'); out.bahcivan = game.ach.has('bahcivan'); out.paslanmaz = game.ach.has('paslanmaz');
     out.count = game.ach.count;
     return out;

@@ -35,3 +35,9 @@ export function checkpointLayout(defs, mode, { startZ, col, hazards = [], arena 
   }
   return out;
 }
+
+// Open-world beacons, in the order they are written per district: every one of them, or on Zor the first of each district.
+export function beaconLayout(list, mode) {
+  const all = list.map((b, id) => ({ ...b, id }));
+  return mode === 'less' ? all.filter((b, i) => i === 0 || b.district !== all[i - 1].district) : all;
+}

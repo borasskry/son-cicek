@@ -172,7 +172,7 @@ export class ArenaMode {
       kicker: 'ARENA — HAYATTA KALMA', title: `Dalga ${this.wave}`,
       rows: [['Temizlenen dalga', `${waves}` + (waves > prev.wave && prev.wave ? ' (★ yeni en iyi)' : '')], ['Etkisiz robotlar', g.kills], ['En uzun kombo', g.maxCombo],
         ['Süre', `${mm}:${String(ss).padStart(2, '0')}`], ['Zorluk', D.label + (D.score !== 1 ? ` (puan ×${String(D.score).replace('.', ',')})` : '')]],
-      total, best: rec ? '★ Yeni arena rekoru!' : `En iyi: ${prev.score.toLocaleString('tr-TR')} · dalga ${prev.wave}`, hasNext: false, final: false,
+      total, best: rec ? '★ Yeni arena rekoru!' : `En iyi: ${prev.score.toLocaleString('tr-TR')} · dalga ${prev.wave}`,
     });
     g.audio.setMusic('menu', { root: this.def.music?.root ?? 50 }); g.audio.setIntensity(0);
     this.hud(false); this.refreshMenu();

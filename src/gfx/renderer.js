@@ -7,12 +7,13 @@ import { N8AOPostPass } from 'n8ao';
 import { PlanarReflection } from './reflection.js';
 import { VolumetricPass, VolumeEffect } from './volumetric.js';
 import { GradeEffect } from './grade.js';
+import { followKey, tagShadows } from './lighting.js';
 
 export const QUALITY = {
-  low: { label: 'Düşük', pr: 1.0, refl: 0.2, rain: 2500, lights: 4, smaa: false, msaa: 0, bloomRes: 0.5, ripples: 120, splash: 30, steam: 0.5, chroma: false, texSize: 512, vol: null, ao: null, dof: false },
-  medium: { label: 'Orta', pr: 1.0, refl: 0.35, rain: 5000, lights: 6, smaa: true, msaa: 0, bloomRes: 0.5, ripples: 250, splash: 60, steam: 0.8, chroma: true, texSize: 1024, vol: { scale: 0.25, steps: 10, lights: 8 }, ao: { half: true, samples: 8 }, dof: false },
-  high: { label: 'Yüksek', pr: 1.5, refl: 0.5, rain: 8000, lights: 8, smaa: true, msaa: 0, bloomRes: 0.5, ripples: 400, splash: 100, steam: 1, chroma: true, texSize: 1024, vol: { scale: 0.33, steps: 14, lights: 10 }, ao: { half: true, samples: 12 }, dof: true },
-  ultra: { label: 'Ultra', pr: 2.0, refl: 0.75, rain: 12000, lights: 10, smaa: true, msaa: 0, bloomRes: 0.75, ripples: 600, splash: 160, steam: 1.25, chroma: true, texSize: 1024, vol: { scale: 0.5, steps: 20, lights: 12 }, ao: { half: false, samples: 16 }, dof: true },
+  low: { label: 'Düşük', pr: 1.0, refl: 0.2, rain: 2500, lights: 4, smaa: false, msaa: 0, bloomRes: 0.5, ripples: 120, splash: 30, steam: 0.5, shadow: 0, chroma: false, texSize: 512, vol: null, ao: null, dof: false },
+  medium: { label: 'Orta', pr: 1.25, refl: 0.35, rain: 5000, lights: 6, smaa: true, msaa: 0, bloomRes: 0.5, ripples: 250, splash: 60, steam: 0.8, shadow: 1024, chroma: true, texSize: 1024, vol: { scale: 0.25, steps: 10, lights: 8 }, ao: { half: true, samples: 8 }, dof: false },
+  high: { label: 'Yüksek', pr: 1.5, refl: 0.5, rain: 8000, lights: 8, smaa: true, msaa: 0, bloomRes: 0.5, ripples: 400, splash: 100, steam: 1, shadow: 2048, chroma: true, texSize: 1024, vol: { scale: 0.33, steps: 14, lights: 10 }, ao: { half: true, samples: 12 }, dof: true },
+  ultra: { label: 'Ultra', pr: 2.0, refl: 0.75, rain: 12000, lights: 10, smaa: true, msaa: 0, bloomRes: 0.75, ripples: 600, splash: 160, steam: 1.25, shadow: 2048, chroma: true, texSize: 1024, vol: { scale: 0.5, steps: 20, lights: 12 }, ao: { half: false, samples: 16 }, dof: true },
 };
 
 export class Renderer {
@@ -22,6 +23,7 @@ export class Renderer {
     r.setClearColor(0x05070c, 1);
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.NoToneMapping;
+    r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false; // drawn once per frame (see render)
     container.appendChild(r.domElement);
     r.domElement.id = 'game-canvas';
     this.scene = null; this.camera = null;
@@ -34,9 +36,18 @@ export class Renderer {
   setQuality(q) {
     this.qName = q; this.q = QUALITY[q] || QUALITY.high; this.resScale = 1;
     this.reflection.setScale(this.q.refl);
+    this._setShadows(this.q.shadow);
     this._composerDirty = true;
     this.resize();
   }
+
+  // shadows on/off changes every lit program, so materials are flagged for a rebuild
+  _setShadows(size) {
+    const sm = this.renderer.shadowMap, on = size > 0;
+    if (sm.enabled !== on) { sm.enabled = on; this.scene?.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }); }
+  }
+  // player's brightness setting (1 = as designed)
+  setBrightness(v) { this.brightness = v; if (this.grade) this.grade.brightness = v; }
 
   // volumetric fog source: light pool + per-theme tuning
   setVolume(pool, params = {}) { this.volPool = pool; this.volParams = params; if (this.vol) { this.vol.pool = pool; } }
@@ -68,12 +79,12 @@ export class Renderer {
       this.dof = new DepthOfFieldEffect(this.camera, { focusDistance: 4, focusRange: 6, bokehScale: 1.2, resolutionScale: 0.5 });
       pre.push(this.dof);
     }
-    this.bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 0.6, luminanceSmoothing: 0.25, intensity: 1.35, radius: 0.72, levels: 8, resolutionScale: q.bloomRes });
+    this.bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 1.0, luminanceSmoothing: 0.35, intensity: 1.15, radius: 0.72, levels: 8, resolutionScale: q.bloomRes });
     this.tone = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
-    this.vignette = new VignetteEffect({ offset: 0.28, darkness: 0.72 });
-    this.grade = new GradeEffect();
+    this.vignette = new VignetteEffect({ offset: 0.3, darkness: 0.42 });
+    this.grade = new GradeEffect(); this.grade.brightness = this.brightness ?? 1;
     this.noise = new NoiseEffect({ blendFunction: BlendFunction.OVERLAY, premultiply: false });
-    this.noise.blendMode.opacity.value = 0.14;
+    this.noise.blendMode.opacity.value = 0.07;
     comp.addPass(new EffectPass(this.camera, ...pre, this.bloom, this.tone, this.grade, this.vignette));
     if (q.smaa) comp.addPass(new EffectPass(this.camera, new SMAAEffect({ preset: SMAAPreset.MEDIUM })));
     const last = [];
@@ -119,6 +130,14 @@ export class Renderer {
   render(dt, time) {
     if (!this.scene || !this.camera) return;
     if (this._composerDirty) this._buildComposer();
+    const key = this.scene.userData.key;
+    if (this.renderer.shadowMap.enabled && key) {
+      const n = this.q.shadow;
+      if (key.shadow.mapSize.x !== n) { key.shadow.mapSize.set(n, n); key.shadow.map?.dispose(); key.shadow.map = null; }
+      if (!((this._tagT = (this._tagT ?? 0) - dt) > 0)) { this._tagT = 0.5; tagShadows(this.scene); } // new enemies, flowers…
+      followKey(key, this.camera, n);
+      this.renderer.shadowMap.needsUpdate = true; // the first pass (reflection or main) draws it, the rest reuse it
+    }
     this.reflection.update(this.scene, this.camera, time);
     if (this.dof && this.focus) {
       const c = this.dof.cocMaterial, f = this.focus, k = Math.min(1, dt * 4);

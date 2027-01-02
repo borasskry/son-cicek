@@ -1,13 +1,14 @@
 // DOM overlay: menus, HUD, cinematic subtitles, notes, results.
 import { ACHIEVEMENTS } from '../game/achievements.js';
 import { getDiff } from '../game/difficulty.js';
+import { DISTRICTS } from '../world/city.js';
 const $ = (s, r = document) => r.querySelector(s);
 
 export class UI {
   constructor(game) {
     this.g = game; this.stack = [];
     this.el = {
-      loading: $('#loading'), menu: $('#menu'), chapters: $('#chapters'), archive: $('#archive'), achievements: $('#achievements'), settings: $('#settings'), controls: $('#controls'), credits: $('#credits'),
+      loading: $('#loading'), menu: $('#menu'), archive: $('#archive'), achievements: $('#achievements'), settings: $('#settings'), controls: $('#controls'), credits: $('#credits'),
       hud: $('#hud'), pause: $('#pause'), note: $('#note'), levelEnd: $('#levelEnd'), dead: $('#dead'), cine: $('#cine'), card: $('#chapterCard'), fade: $('#fade'), damage: $('#damage'),
     };
     this.hud = {
@@ -26,10 +27,10 @@ export class UI {
     this._scoreShown = 0;
   }
   show(name, on = true) { this.el[name].classList.toggle('show', on); }
-  only(name) { for (const k of ['menu', 'chapters', 'archive', 'achievements', 'settings', 'controls', 'credits', 'pause', 'note', 'levelEnd', 'dead']) this.show(k, k === name); }
+  only(name) { for (const k of ['menu', 'archive', 'achievements', 'settings', 'controls', 'credits', 'pause', 'note', 'levelEnd', 'dead']) this.show(k, k === name); }
   open(name) { this.stack.push(this.current); this.current = name; this.only(name); this.focusFirst(name); }
   back() { const prev = this.stack.pop(); this.current = prev; if (prev) { this.only(prev); this.focusFirst(prev); } else this.only(null); }
-  setRoot(name) { this.stack = []; this.current = name; this.only(name); this.focusFirst(name); }
+  setRoot(name) { document.body.classList.toggle('paused', name === 'pause'); this.stack = []; this.current = name; this.only(name); this.focusFirst(name); }
   focusFirst(name) { const el = this.el[name]; if (!el) return; this._focusIdx = 0; this.updateFocus(); }
   // settings controls ([data-set]) are focus stops too, so a gamepad can reach them
   buttons() { const el = this.el[this.current]; return el ? [...el.querySelectorAll('button:not(.hidden):not([disabled]), [data-set]')] : []; }
@@ -77,7 +78,6 @@ export class UI {
     switch (act) {
       case 'new': g.newGame(); break;
       case 'continue': g.continueGame(); break;
-      case 'chapters': this.fillChapters(); this.open('chapters'); break;
       case 'arena': g.arenaMode.start(); break;
       case 'archive': this.fillArchive(); this.open('archive'); break;
       case 'achievements': this.fillAchievements(); this.open('achievements'); break;
@@ -91,25 +91,8 @@ export class UI {
       case 'restartLevel': g.retryLevel(); break;
       case 'quit': g.toMenu(); break;
       case 'closeNote': g.closeNote(); break;
-      case 'next': g.nextLevel(); break;
-      case 'roll': g.playRoll(); break;
       case 'retry': g.retryLevel(); break;
-      case 'chapter': g.startLevel(+btn.dataset.idx); break;
     }
-  }
-  fillChapters() {
-    const list = $('.chapter-list'); list.innerHTML = '';
-    const save = this.g.save;
-    $('#chapters h2').innerHTML = `Bölümler <small class="ch-diff">Zorluk: ${this.g.diffChoice.label}</small>`;
-    this.g.levels.forEach((L, i) => {
-      const b = document.createElement('button');
-      b.dataset.act = 'chapter'; b.dataset.idx = i;
-      const best = save.best[L.id] || 0;
-      b.innerHTML = `<span class="cn">${L.name.toUpperCase()}</span><span class="ct">${L.title}</span><span class="cp">${L.place}</span><span class="cs">${best ? 'En iyi: ' + best.toLocaleString('tr-TR') : ''}</span>${L.secret ? `<span class="csec${(save.secrets || []).includes(L.id) ? ' got' : ''}">${(save.secrets || []).includes(L.id) ? '❁ Gizli çiçek bulundu' : '❁ Gizli çiçek: ?'}</span>` : ''}`;
-      if (i > save.unlocked) b.disabled = true;
-      b.addEventListener('click', (e) => { e.stopPropagation(); this.g.audio.play('uiOk'); this.action('chapter', b); });
-      list.appendChild(b);
-    });
   }
   // every note and hologram record in story order; found ones can be re-read from the menu
   fillArchive() {
@@ -118,15 +101,16 @@ export class UI {
     let n = 0, got = 0;
     const show = (e, L) => {
       const holo = !!e.lines;
-      $('.arc-kicker').textContent = `${L.name.toUpperCase()} · ${L.place.toUpperCase()} · ${holo ? (e.merkez ? 'MERKEZ KAYDI' : 'HOLOGRAM KAYDI') : 'NOT'}`;
+      $('.arc-kicker').textContent = `${L.title.toLocaleUpperCase('tr-TR')} · ${holo ? (e.merkez ? 'MERKEZ KAYDI' : 'HOLOGRAM KAYDI') : 'NOT'}`;
       $('.arc-title').textContent = holo ? e.speaker : e.title;
       const t = $('.arc-text'); t.classList.toggle('merkez', !!e.merkez);
       t.textContent = holo ? e.lines.map((l) => '“' + l + '”').join('\n\n') : e.text;
       this.g.audio.play('holo');
     };
-    this.g.levels.forEach((L) => {
-      const h = document.createElement('div'); h.className = 'arc-head'; h.textContent = `${L.name} — ${L.title}`; list.appendChild(h);
-      for (const e of [...(L.notes || []), ...(L.holos || [])]) {
+    const city = this.g.city;
+    Object.values(DISTRICTS).forEach((L) => {
+      const h = document.createElement('div'); h.className = 'arc-head'; h.textContent = L.title; list.appendChild(h);
+      for (const e of [...city.notes, ...city.holos].filter((q) => q.district === L.key)) {
         n++; const ok = found.has(e.id); if (ok) got++;
         const b = document.createElement('button'); b.className = 'arc-item' + (e.lines ? ' holo' : '') + (e.merkez ? ' merkez' : '');
         b.innerHTML = ok ? `<span class="ai-ic">${e.lines ? '◉' : '▤'}</span>${e.lines ? e.speaker + ' · ' + e.id.toUpperCase() : e.title}` : '<span class="ai-ic">?</span>Bulunmadı';
@@ -137,7 +121,7 @@ export class UI {
       }
     });
     $('.arc-count').textContent = `${got}/${n}`;
-    $('.arc-kicker').textContent = ''; $('.arc-title').textContent = ''; $('.arc-text').textContent = got ? 'Bir kayıt seç.' : 'Henüz kayıt bulunmadı. Bölümlerdeki notları ve hologram projektörlerini ara.';
+    $('.arc-kicker').textContent = ''; $('.arc-title').textContent = ''; $('.arc-text').textContent = got ? 'Bir kayıt seç.' : 'Henüz kayıt bulunmadı. Şehirdeki notları ve hologram projektörlerini ara.';
   }
   fillAchievements() {
     const A = this.g.ach, list = $('.ach-list'); list.innerHTML = '';
@@ -181,7 +165,8 @@ export class UI {
     h.en.style.transform = `scaleX(${p.energy / p.maxEnergy})`;
     this.el.damage.classList.toggle('low', hpk < 0.3 && !p.dead);
     // score roll
-    this._scoreShown += (g.score - this._scoreShown) * 0.2; if (Math.abs(g.score - this._scoreShown) < 1) this._scoreShown = g.score;
+    const score = g.score + (g.scoreCarry || 0);
+    this._scoreShown += (score - this._scoreShown) * 0.2; if (Math.abs(score - this._scoreShown) < 1) this._scoreShown = score;
     h.score.textContent = Math.round(this._scoreShown).toLocaleString('tr-TR');
     const cm = g.comboMult();
     h.combo.classList.toggle('on', g.combo >= 2);
@@ -196,7 +181,7 @@ export class UI {
     const syn = g.combat.synergy(p);
     if (syn) pw += `<span class="syn">${{ storm: 'FIRTINA KALKANI', bolt: 'YILDIRIM ADIMI', gale: 'KASIRGA' }[syn]}</span>`;
     if (pw !== this._pw) { h.powers.innerHTML = pw; this._pw = pw; }
-    if (g.boss && !g.boss.dead && g.boss.active) { h.boss.classList.add('on'); h.bossFill.style.transform = `scaleX(${Math.max(0, g.boss.hp / g.boss.maxHp)})`; } else h.boss.classList.remove('on');
+    if (g.boss && !g.boss.dead && g.boss.active && g.bossNear !== false) { h.boss.classList.add('on'); h.bossFill.style.transform = `scaleX(${Math.max(0, g.boss.hp / g.boss.maxHp)})`; } else h.boss.classList.remove('on');
   }
   objective(t) { this.hud.objective.innerHTML = t; this.hud.objective.style.display = t ? '' : 'none'; }
   touchReady(on) { if (on !== this._tr) { this._tr = on; document.querySelector('#touch [data-action=interact]')?.classList.toggle('ready', on); } }
@@ -215,7 +200,7 @@ export class UI {
   // ---------- cinematic ----------
   cine(on) { this.el.cine.classList.toggle('show', on); requestAnimationFrame(() => this.el.cine.classList.toggle('bars', on)); if (!on) this.subtitle(null); }
   subtitle(text, speaker) { const s = $('#cine .sub'); if (!text) { s.classList.remove('on'); return; } s.innerHTML = (speaker ? `<b>${speaker}</b>` : '') + text; s.classList.add('on'); }
-  chapterCard(L, on) { if (on) { $('.cc-num').textContent = L.name.toUpperCase(); $('.cc-title').textContent = L.title; $('.cc-place').textContent = L.place; } this.el.card.classList.toggle('on', on); }
+  chapterCard(L, on) { if (on && L) { $('.cc-title').textContent = L.title; $('.cc-place').textContent = L.place; } this.el.card.classList.toggle('on', on); }
   fade(on) { this.el.fade.classList.toggle('on', on); }
   setLoading(k, txt) { $('.loadbar i').style.width = Math.round(k * 100) + '%'; if (txt) $('.loadtxt').textContent = txt; }
   // ---------- note & results ----------
@@ -225,17 +210,15 @@ export class UI {
     $('.le-rows').innerHTML = r.rows.map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('');
     $('.le-total').textContent = r.total.toLocaleString('tr-TR');
     $('.le-best').textContent = r.best;
-    $('#levelEnd [data-act=next]').classList.toggle('hidden', !r.hasNext);
-    $('#levelEnd [data-act=roll]').classList.toggle('hidden', !r.final);
     this.setRoot('levelEnd');
   }
   setMenuInfo(save, levels) {
     this.g.arenaMode?.refreshMenu();
     const cont = $('#menu [data-act=continue]');
-    cont.classList.toggle('hidden', !(save.unlocked > 0 || save.lastLevel > 0 || save.run));
-    const r = save.run, L = levels[Math.min(save.lastLevel ?? 0, levels.length - 1)];
-    const rd = r && r.diff && r.diff !== (save.difficulty || 'normal') ? ` (${getDiff(r.diff).label})` : '';
-    cont.innerHTML = 'Devam Et' + (L ? `<small class="cont-sub">${L.name} · ${L.title}${r && r.level === levels.indexOf(L) ? ` — kontrol noktası ${r.cp + 1}${rd}` : ''}</small>` : '');
+    const r = save.run, L = r && levels[r.level];
+    cont.classList.toggle('hidden', !L);
+    const rd = r && r.diff && r.diff !== (save.difficulty || 'normal') ? ` · ${getDiff(r.diff).label}` : '';
+    cont.innerHTML = 'Devam Et' + (L ? `<small class="cont-sub">${L.world ? `Kök Çiçekleri ${r.world?.t?.length || 0}/4 · ✿ ${r.flowers?.length || 0}` : `${L.name} · ${L.title}`}${rd}</small>` : '');
     this.setDiffLabel(this.g.diffChoice);
     const ab = $('#menu [data-act=achievements]');
     if (ab && this.g.ach) ab.innerHTML = `Başarımlar <small class="ach-mini">${this.g.ach.count}/${ACHIEVEMENTS.length}</small>`;

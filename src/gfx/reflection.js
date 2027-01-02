@@ -23,7 +23,7 @@ export class PlanarReflection {
       look: new THREE.Vector3(), target: new THREE.Vector3(), rot: new THREE.Matrix4(),
       plane: new THREE.Plane(), clip: new THREE.Vector4(), q: new THREE.Vector4(), view: new THREE.Vector3(),
     };
-    this.hidden = [];
+    this.hidden = []; this.far = [];
   }
   setScale(s) { this.scale = s; this.enabled = s > 0; this.uniforms.uReflOn.value = this.enabled ? 1 : 0; this.resize(); }
   resize() {
@@ -62,6 +62,7 @@ export class PlanarReflection {
     pm[2] = v.clip.x; pm[6] = v.clip.y; pm[10] = v.clip.z + 1.0 - 0.003; pm[14] = v.clip.w;
 
     for (const o of this.hidden) o.visible = false;
+    const far = this.far.filter((o) => o.visible); for (const o of far) o.visible = false; // too distant to matter in a blurred wet street
     const r = this.renderer, prevRT = r.getRenderTarget();
     const fog = scene.fog;
     r.setRenderTarget(this.rt); r.clear();
@@ -69,6 +70,7 @@ export class PlanarReflection {
     r.setRenderTarget(prevRT);
     scene.fog = fog;
     for (const o of this.hidden) o.visible = true;
+    for (const o of far) o.visible = true;
   }
 }
 

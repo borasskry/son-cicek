@@ -51,15 +51,17 @@ Sonra ayrı bir terminalde (Playwright + headless Chromium):
 
 | Komut | Ne doğrular |
 |---|---|
-| `node tools/playthrough.cjs http://localhost:4173/ 1,2,3,4,5 normal` | Oynanış botu 5 bölümü (KOLOS dahil) baştan sona oynar |
+| `node tools/worldplay.cjs http://localhost:4173/ roofs,market,factory,canal` | Oynanış botu açık şehri verilen mahalle sırasıyla, hiç ışınlanmadan jeneriğe kadar oynar |
+| `node tools/worldtest.cjs` · `worldsave` | Haritada her şeye yürünebilir mi, harita dışına çıkılabiliyor mu; kayıt, devam, ölüm, meydan savaşı |
+| `node tools/playthrough.cjs http://localhost:4173/ 1,2,3,4,5 normal` | Eski düz test sokakları (`?level=1..5`) |
 | `node tools/arenatest.cjs` · `speedtest` · `parkourtest` · `secrettest` | Arena, hız koşusu, parkur, gizli alanlar |
-| `node tools/difftest.cjs` · `achtest` · `combotest` · `aitest` · `savetest` | Zorluk, başarımlar, çiçek güçleri/kombo, düşman YZ, kontrol noktası kaydı |
+| `node tools/difftest.cjs` · `achtest` · `combotest` · `aitest` | Zorluk, başarımlar, çiçek güçleri/kombo, düşman YZ |
 | `node tools/touchtest.cjs` · `padnavtest` | Dokunmatik kontroller, gamepad ile menü/ayarlar |
 | `node tools/audiotest.cjs` | Tüm ses efektleri, müzik modları, boss fazları, kırpılma yok |
 | `node tools/glbtest.cjs` | GLB karakter altyapısı: varsayılan prosedürel, meshopt + Draco test modeli, animasyon durumları, eksik dosyada geri dönüş, düşman/boss GLB |
 | `node tools/glbperf.cjs` | Telefon emülasyonunda (Pixel 7, Orta, CPU 4×) prosedürel ve GLB karakter maliyeti |
 
-Geliştirici URL parametreleri: `?level=3` (doğrudan bölüm), `&skip` (giriş sahnesini atla), `&q=low|medium|high|ultra` (grafik kalitesini sabitle).
+Geliştirici URL parametreleri: `?level=6` (açık şehir), `?level=1..5` (eski düz test sokakları), `&skip` (giriş sahnesini atla), `&q=low|medium|high|ultra` (grafik kalitesini sabitle).
 GLB karakter denemesi: `?pas7=robot-expressive` (CC0 test modeli; `cakal`, `hantal`, `gozcu`, `siper`, `kolos` da olur), `?pas7=models/x.glb` (public/ altındaki dosya), `?glb=0` (her şey prosedürel). Meshy model planı ve kredi kuralları: [ASSETS.md](ASSETS.md).
 
 ## Kontroller
@@ -96,12 +98,12 @@ Dokunmatik kontroller telefonda kendiliğinden açılır; Ayarlar'dan zorlanabil
   5. **Final: Kalp Ağacı**: merkez meydan ve boss **KOLOS**
 - Çiçek türleri: Işık (puan), Yıldız (nadir, çok puan), Şifa (can), Volt (geçici aşırı yük: bedava enerji atışı), Kalkan (geçici koruma), **Rüzgâr** (hız + havada ikinci zıplama), Kök Çiçeği (bölüm hedefi)
 - **Güç sinerjileri**: iki güç aynı anda açıkken — Volt+Kalkan = *Fırtına Kalkanı* (yakındaki robotları otomatik çarpar), Volt+Rüzgâr = *Yıldırım Adımı* (atılırken geçtiğin robotlar çarpılır), Kalkan+Rüzgâr = *Kasırga* (dokunduğun robotlar savrulur)
-- **Çiçek zinciri**: 4,5 sn içinde art arda toplanan çiçekler artan bonus verir; sonuç ekranında en uzun zincir ödülü
+- **Çiçek zinciri**: 4,5 sn içinde art arda toplanan çiçekler artan bonus verir
 - Dövüş: 3 vuruşluk yumruk kombosu (3. vuruş elektrikli aparkat), havadan **yere ezme**, **atılma yumruğu**, enerji atışı, küre sektirme
 - 4 zombi robot tipi: **Hantal** (yavaş, dayanıklı; ezmeden önce yerde kırmızı uyarı), **Çakal** (yandan sarar, kürelerden kaçar), **Gözcü** (uzaktan ateş; atıştan önce kırmızı nişan çizgisi), **Siper** (Bölüm 3–4: önden kalkanla bloklar — arkasından vur ya da aparkat/yere ezme ile kalkanını kır)
 - Yapay zekâ: devriye → fark etme → grup alarmı → kovalama → oyuncuyu kaybedince son görülen yerde **arama**; aynı anda en fazla 2 yakın dövüşçü saldırır, diğerleri çevrede döner
 - **KOLOS**: 3 faz, faz geçişlerinde kısa ara sahne ve destek çiçekleri; ezme, süpürme, mermi yağmuru, **kök dikenleri** (yerde uyarı halkası), lazer (önce nişan ışını), minyon çağırma
-- Hit-stop, ekran sarsıntısı, kıvılcımlar, kombo ve skor sistemi, bölüm sonu skor ekranı, localStorage en yüksek skor
+- Hit-stop, ekran sarsıntısı, kıvılcımlar, kombo ve skor sistemi, bölümler arası kesintisiz geçiş (istatistik ekranı yok, puan devam eder), localStorage en yüksek skor
 - **Kalıcı kontrol noktaları**: yakılan işaret ilerlemeyi kaydeder; ana menüdeki *Devam Et* son kontrol noktasından açar. Duraklatmada *Kontrol noktasından başla* ve *Bölümü yeniden başlat*. Ayarlar: grafik kalitesi, ses seviyeleri, hassasiyet, Y ekseni, sarsıntı, FPS
 - Ara sahneler (sinema bantları + altyazı): bölüm giriş/çıkışları, bölüm içinde tetiklenen sahneler (ör. Bölüm 3'te yarım kalmış KOLOS prototipi), boss faz geçişleri, final sinematiği ve jenerik
 - Bulunabilir notlar, Dr. Elif Arslan'ın hologram kayıtları ve kırmızı **MERKEZ** kayıtları; ana menüdeki **Arşiv**'den bulunanlar yeniden okunabilir
