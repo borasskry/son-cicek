@@ -52,7 +52,9 @@ const order = (process.argv[3] || 'roofs,market,factory,canal,garden').split(','
         const sight = (q) => col().raycast(P.pos.clone().setY(P.pos.y + 0.6), q.clone().setY(P.pos.y + 0.6).sub(P.pos.clone().setY(P.pos.y + 0.6)).normalize(), q.distanceTo(P.pos), 'solid') >= q.distanceTo(P.pos) - 0.8;
         // water or a drop between us: walk around (or jump where the route says so) instead of straight at it
         const gap = (q) => { const n = Math.ceil(q.distanceTo(P.pos)); for (let i = 1; i < n; i++) { const v = P.pos.clone().lerp(q, i / n); if (!(col().groundAt(v.x, v.z, P.pos.y, 0.1) > P.pos.y - 3)) return true; } return false; };
-        const near = boss || (foe && sight(foe.pos) && !gap(foe.pos) ? foe : null);
+        // a fight that goes nowhere: walk on, like a person would (and say which robot it was)
+        if (foe && foe === this.ff) { if ((this.fft += dt) > 25) { this.skip = foe; this.skipT = this.t + 20; this.fft = 0; this.log.push(`${this.t.toFixed(0)}s walked away from ${foe.type} ${foe.state} hp ${foe.hp | 0} d ${foe.pos.distanceTo(P.pos).toFixed(1)}`); this.path = null; } } else { this.ff = foe; this.fft = 0; }
+        const near = boss || (foe && !(foe === this.skip && this.t < this.skipT) && sight(foe.pos) && !gap(foe.pos) ? foe : null);
         if (near && (boss || near.pos.distanceTo(P.pos) < 9)) {
           aim(near.pos.x, near.pos.z); const r = boss ? 2.6 : 1.7, tell = near.state === 'windup' || (boss && ['stomp', 'laser', 'roots', 'sweep'].includes(near.state) && near.t > 0.5);
           if (d < 10 && d > 2.5 && this.t > (this.bt || 0) && g.bombs?.sel) { this.bt = this.t + 1.5; I.keys.bomb = true; this.thrown = (this.thrown || 0) + 1; }
