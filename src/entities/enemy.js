@@ -442,7 +442,7 @@ export class Enemy {
     if (this.bar.visible) this.fillBar();
     this.aimLine(this.aim || 0);
     if (this.frozen) this.mats.body.emissive.setRGB(0.05, 0.22 + this.flash * 0.5, 0.4 + this.flash * 0.5);
-    else this.mats.body.emissive.setRGB(this.flash * 0.55, this.flash * 0.2, this.flash * 0.1);
+    else this.mats.body.emissive.setRGB(this.flash * 0.2, this.flash * 0.1, this.flash * 0.06);
     const pulse = 0.6 + Math.sin(g.time * 4 + this.seed) * 0.4;
     if (!this.glowC) this.glowC = new THREE.Color(T.model.glowColor || '#8cff3a');
     this.mats.glow.color.copy(this.glowC).multiplyScalar(3 * pulse);
@@ -525,7 +525,7 @@ export class Enemy {
     if (T.bomb && dir && (light || ['dash', 'heavy', 'uppercut', 'spin', 'gale'].includes(kind))) { g.addScore(60, 'Geri al!', this.chestPos(), '#ffb06a'); this.flash = 1; this.launch(dir, light ? 11 : 15); return; }
     if (this.state === 'hop' && this.t < 0.28 && (light || orb)) { this.say('KAÇTI', '#9ad8ff'); return 'evaded'; }
     if (light) { this.lightRun++; this.lightT = 1.7; } else if (POISE[kind] > 14) this.lightRun = 0;
-    const answer = light && !open && !this.frozen && !this.ctlT && T.patience && this.lightRun > T.patience;
+    const answer = light && !open && !this.frozen && !this.ctlT && T.patience && this.lightRun > (g.time < (g.fight?.readT || 0) ? 1 : T.patience); // once one has read your fists, they all have
     // shields and blades turn frontal hits aside
     const turn = T.duel && !open && !this.frozen && !this.ctlT && this.state !== 'strike' && this.state !== 'hurt' && this.state !== 'patrol' && (light || orb);
     if (!this.frozen && !this.ctlT && this.frontal(dir) && (this.guarding() || turn)) {
@@ -541,12 +541,13 @@ export class Enemy {
         return 'blocked';
       }
     } else if (answer && !BUSY.has(this.state)) {
+      if (g.fight) g.fight.readT = g.time + 7;
       if (T.react === 'hop') { this.lightRun = 0; this.hop(1); this.say('KAÇTI', '#9ad8ff'); g.fight?.teach('mash', this); return 'evaded'; }
       if (T.attacks[T.react]) { this.begin(T.react); this.lightRun = 0; g.fight?.teach('mash', this); }
     }
     // jabs only chip an upright robot; once its balance is gone everything hurts
     const weak = orb && this.atk?.weak && this.state === 'windup'; // shooting into a charging eye
-    n *= open ? 1.5 : light ? 0.55 : 1;
+    n *= open ? 1.5 : light ? 0.45 : 1;
     this.hp -= n; this.flash = 1; this.hitTaken = true; this.healStop = 1.6; this.showBar();
     const k = knock / T.mass;
     if (dir) { this.vel.x += dir.x * k; this.vel.z += dir.z * k; }

@@ -14,3 +14,8 @@
 @media (max-height: 520px) { .style-rank { font-size: 15px; } }
 .bossbar .bar { position: relative; }
 .bossbar .bar::after { content: ''; position: absolute; left: 0; right: 0; bottom: -5px; height: 3px; background: #ffd24a; transform: scaleX(var(--poise, 1)); transform-origin: left; transition: transform .15s; }
+#touch .ammo { position: absolute; right: -3px; top: -3px; min-width: 20px; height: 20px; border-radius: 10px; background: #ffd24a; color: #1a1204; font: 700 13px/20px sans-serif; text-decoration: none; text-align: center; display: none; }
+#touch .armed .ammo { display: block; }
+#touch .armed { border-color: #ffd24a; }
+.weapon-hud { font-size: 13px; color: #ffe2a6; text-align: right; margin-top: 2px; }
+.touch-ui .weapon-hud { display: none; }

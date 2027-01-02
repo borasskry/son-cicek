@@ -37,11 +37,12 @@ export class Boss {
   // about to land a blow that can be left at the last moment
   striking() { return (this.state === 'sweep' && this.t > 0.6 && this.t < 0.95) || (this.state === 'stomp' && this.t > 0.78 && this.t < 1.08); }
   parried() {
+    if (this.chain > 0) { this.flash = 1; this.takePoise(70); return; } // more of the string is coming
     this._did = false; this.cd = 1; this.setState('idle'); this.flash = 1; this.takePoise(115);
   }
   takePoise(n) {
     if (this.open || this.dead) return; this.poise -= n; if (this.poise > 0) return;
-    const g = this.game; this.poise = this.poiseMax; this.beam.visible = false; this._did = false; this._shots = -1; this.setState('stunned'); this.open = true; this.stunFor = 4.5;
+    const g = this.game; this.poise = this.poiseMax; this.beam.visible = false; this._did = false; this._shots = -1; this.chain = 0; this.setState('stunned'); this.open = true; this.stunFor = 4.5;
     g.audio.play('stagger', this.pos); g.audio.play('slam', this.pos); g.camera.addShake(0.6); g.addScore(200, 'Dengesi kırıldı', this.chestPos(), '#ffe08a'); g.fight?.teach('finish', this);
   }
   cue(at, color) { if (!this._cued && this.t >= at - 0.34) { this._cued = true; this.game.combat.cue(this, color); } }
@@ -49,7 +50,7 @@ export class Boss {
   chestPos() { return new THREE.Vector3(this.pos.x, this.pos.y + 2.8, this.pos.z); }
   activate() { if (this.active) return; this.active = true; this.state = 'idle'; this.t = 0; this.cd = 2.2; this.game.audio.play('bossRoar'); this.game.camera.addShake(0.6); }
   reset() { this.pos.copy(this.home); this.hp = Math.max(this.hp, this.maxHp * 0.5); this.state = this.active ? 'idle' : 'dormant'; this.t = 0; this.cd = 2.5; this.beam.visible = false; }
-  setState(s) { if (s !== 'idle' && s !== 'stunned') this._lastAtk = s; this.state = s; this.t = 0; this._cued = false; this.open = false; this.stunFor = 0; }
+  setState(s) { if (s !== 'idle' && s !== 'stunned') this._lastAtk = s; this.state = s; this.t = 0; this._did = false; this._cued = false; this.open = false; this.stunFor = 0; }
   sync() {
     this.root.position.copy(this.pos); this.root.rotation.y = this.yaw;
     this.shadow.position.set(this.pos.x, 0.03, this.pos.z);
@@ -103,7 +104,8 @@ export class Boss {
         if (fromC.length() > 16) this.vel.addScaledVector(fromC.normalize(), -2 * dt * 10);
         if (this.cd <= 0 && !P.dead) {
           const r = Math.random();
-          if (d < 5.5 && r < 0.5) this.setState('sweep');
+          if (d < 5.5 && r < 0.5) { this.chain = ph === 3 ? 2 : ph === 2 ? 1 : 0; this.setState('sweep'); } // one blow, two, then three in a row
+          else if (ph >= 2 && d > 4.5 && r < 0.72 && this._lastAtk !== 'hurl') this.setState('hurl');
           else if (ph >= 3 && r < 0.35) this.setState('laser');
           else if (ph >= 2 && r < 0.55 && this._lastAtk !== 'roots') this.setState('roots');
           else if (ph >= 2 && r < 0.6) this.setState(Math.random() < 0.3 && g.enemies.filter((e) => !e.dead).length < 3 ? 'summon' : 'barrage');
@@ -154,8 +156,21 @@ export class Boss {
           const ang = Math.abs(angleDiff(this.yaw, Math.atan2(toP.x, toP.z)));
           if (d < 6 && ang < 1.2) P.damage(25, this.pos, { gold: true, kind: 'sweep', knock: 10 }, this);
         }
-        if (this.state === 'sweep' && this.t > 1.3) { this._did = false; this.cd = 1.2; this.setState('idle'); }
+        if (this.state === 'sweep' && this.chain > 0 && this.t > 1.15) { this.chain--; this._did = false; this.setState('sweep'); this.t = 0.28; }
+        else if (this.state === 'sweep' && this.t > 1.3) { this._did = false; this.cd = 1.2; this.setState('idle'); }
         break;
+      case 'hurl': {
+        // tears a glowing lump out of the paving and throws it: parried at the last moment it goes straight back
+        this.vel.multiplyScalar(0.8); faceP(4); atype = 'throw'; atk = this.t < 0.9 ? this.t / 0.9 * 0.34 : Math.min(1, 0.34 + (this.t - 0.9) * 1.6);
+        const from = this.chestPos().add(new THREE.Vector3(Math.sin(this.yaw) * 1.6, 1.6, Math.cos(this.yaw) * 1.6));
+        if (this.t < 0.9) { if (Math.random() < 0.7) g.glow.burst(from, new THREE.Color(1.8, 1.3, 0.3), 3, 2.5 * this.t, 0.4, 0.3, 0); this.cue(0.9, 'gold'); }
+        else if (!this._did) {
+          this._did = true; g.audio.play('whooshBig', this.pos); g.audio.play('enemyShoot', this.pos);
+          const q = g.combat.makeOrb(from, P.pos.clone().setY(P.pos.y + 0.7).addScaledVector(P.vel, 0.25).sub(from).normalize().multiplyScalar(13), 'enemy', 24, new THREE.Color(1.8, 1.2, 0.25), 3.2); q.from = this; q.pk = 3;
+        }
+        if (this.t > 1.7) { this._did = false; this.cd = 1.2; this.setState('idle'); }
+        break;
+      }
       case 'barrage': {
         faceP(3); atk = 0.3; atype = 'shoot';
         const n = ph === 3 ? 14 : 10, iv = 1.6 / n;
