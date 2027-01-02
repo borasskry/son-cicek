@@ -25,6 +25,7 @@ export class Mission {
   toast(t, d) { this.g.ui.toast(t, d); }
   near(p, r) { return this.W.anyPlayer((q) => Math.hypot(q.pos.x - p.x, q.pos.z - p.z) < r); }
   finish() { this.done = true; this.running = false; this.W.hud.clear(this); }
+  pass() { this.restore({ ...this.snap(), done: true }); this.done = false; this.finish(); } // for the tests: as if it had been played
   // --- to override
   update() {} // per frame while playing
   ambient() {} // per frame in every state (scenery)

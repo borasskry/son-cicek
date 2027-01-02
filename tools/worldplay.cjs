@@ -45,7 +45,7 @@ const order = (process.argv[3] || 'roofs,market,factory,canal,garden').split(','
         while (this.order.length && W.yards.find((y) => y.key === this.order[0]).taken) this.order.shift();
         const y = this.order.length ? W.yards.find((q) => q.key === this.order[0]) : null, boss = g.boss.active && !g.boss.dead && W.ready ? g.boss : null;
         // the district missions have their own test (tools/missiontest.cjs); this bot walks there and counts them as done
-        if (y?.mission && !y.mission.done && Math.hypot(y.kok.pos.x - P.pos.x, y.kok.pos.z - P.pos.z) < 34) { const m = y.mission; m.restore({ ...m.snap(), done: true }); m.done = false; m.finish(); this.log.push(`${this.t.toFixed(0)}s mission ${y.key} passed on`); this.path = null; }
+        if (y?.mission && !y.mission.done && Math.hypot(y.kok.pos.x - P.pos.x, y.kok.pos.z - P.pos.z) < 34) { y.mission.pass(); this.log.push(`${this.t.toFixed(0)}s mission ${y.key} passed on`); this.path = null; }
         const foe = g.enemies.filter((e) => !e.dead && !(y?.locked && !y.enemies.includes(e)) && Math.abs(e.pos.y - P.pos.y) < 1.5 && e.pos.distanceTo(P.pos) < (y && y.locked ? 30 : 7) && (e.sees || e.state !== 'patrol' || (y && y.locked))).sort((a, c) => a.pos.distanceTo(P.pos) - c.pos.distanceTo(P.pos))[0];
         let dx, dz, d, jump = false;
         const aim = (x, z) => { dx = x - P.pos.x; dz = z - P.pos.z; d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d; };
