@@ -56,8 +56,12 @@ const PLAY = () => {
 
   out.default = await run(b, '', (p) => p.evaluate(PLAY));
   check('default models', out.default.glb === true && ['pas7', 'cakal', 'hantal', 'gozcu', 'siper', 'kolos'].every((r) => out.default.glbReq.includes(r + '.glb')), out.default.glbReq);
+  check('default on our model', out.default.glb === true, out.default.models);
+  check('default head height', out.default.anchors.head[1] > 0.7 && out.default.anchors.head[1] < 1.5, out.default.anchors);
+  check('default hands apart', Math.abs(out.default.anchors.handL[0] - out.default.anchors.handR[0]) > 0.2, out.default.anchors);
   out.off = await run(b, 'glb=0', (p) => p.evaluate(PLAY));
-  check('glb=0 procedural', out.off.glb === false && out.off.glbReq.length === 0, out.off);
+  check('glb=0 procedural', out.off.glb === false, out.off);
+  check('glb=0 no glb fetch', out.off.glbReq.length === 0, out.off.glbReq);
 
   for (const v of ['robot-expressive', 'robot-expressive-draco']) {
     const r = (out[v] = await run(b, 'pas7=' + v, (p) => p.evaluate(PLAY)));
