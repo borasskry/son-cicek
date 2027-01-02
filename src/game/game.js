@@ -769,7 +769,7 @@ export class Game {
     if (!W && this.boss && !this.boss.active && !this.boss.dead && p.pos.z < this.def.center.z + this.def.radius + 1) this.bossIntro();
     // music intensity
     const chasing = this.enemies.some((e) => !e.dead && ['chase', 'windup', 'strike', 'alert', 'recover', 'hurt'].includes(e.state));
-    this.audio.setIntensity(chasing || W?.active?.tense || (a && a.locked) || bossOn ? 1 : 0);
+    this.audio.setIntensity(chasing || W?.active?.tense || W?.events.tense || (a && a.locked) || bossOn ? 1 : 0);
     if (this.boss && this.boss.active && !this.boss.dead) this.audio.setBossPhase(this.boss.phase);
     this.updateObjective();
     this.ui.updateHUD(this);
