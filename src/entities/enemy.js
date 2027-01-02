@@ -528,6 +528,7 @@ export class Enemy {
   // returns undefined (hit), 'blocked' or 'evaded'. info holds plain values only: { kind, breaker, orb, dot, pk (balance x) }
   damage(n, dir, knock = 3, info = {}) {
     if (this.dead) return;
+    const no = this.game.arenaMode?.active && this.game.arenaMode.trial?.no; if (no && no(info.kind, this.game, info)) { this.say('İŞLEMEZ', '#9ad8ff'); this.game.audio.play('block', this.pos); this.hitTaken = true; return 'blocked'; }
     const g = this.game, T = this.T, kind = info.kind, light = LIGHT.has(kind), open = OPEN.has(this.state), orb = !!info.orb;
     if (this.frozen) { n *= 1.5; knock = 0; }
     // a walking bomb is a ball: punch it at the others

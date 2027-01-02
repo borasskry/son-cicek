@@ -66,8 +66,11 @@ export class Weapons {
   // a beaten robot leaves what it fought with
   fallen(e) {
     const id = BY[e.type]; if (!id || !(e.finished || e.elite || Math.random() < 0.3) || this.ground.length > 3) return;
-    const m = build(id), y = this.g.level.col.groundAt(e.pos.x, e.pos.z, e.pos.y + 0.5, 0.2); if (!isFinite(y)) { free(m); return; }
-    m.position.set(e.pos.x, y + 0.9, e.pos.z); this.g.scene.add(m); this.ground.push({ id, m, t: 0, y: y + 0.75 });
+    this.place(id, e.pos);
+  }
+  place(id, at) {
+    const m = build(id), y = this.g.level.col.groundAt(at.x, at.z, at.y + 0.5, 0.2); if (!isFinite(y)) { free(m); return; }
+    m.position.set(at.x, y + 0.9, at.z); this.g.scene.add(m); this.ground.push({ id, m, t: 0, y: y + 0.75 });
   }
   update(dt) {
     const g = this.g, P = g.player;

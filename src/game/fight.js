@@ -2,6 +2,7 @@
 //   style      varied moves raise a rank (and the score), repeating one lowers its worth
 //   openings   a robot whose balance breaks can be finished; parries and last-moment dodges make openings
 //   lessons    the first time a question comes up, time nearly stops and the answer is shown
+import { trialMode } from '../modes/trials.js';
 import * as THREE from 'three';
 import './fight.css';
 
@@ -40,6 +41,7 @@ export class Fight {
   // ---------------------------------------------------------------- style
   move(kind) {
     const w = WORTH[kind]; if (!w) return;
+    if (this.g.arenaMode?.trial) trialMode.onMove(this.g.arenaMode, kind);
     const same = this.recent.filter((k) => k === kind).length;
     this.style = Math.min(110, this.style + w / (1 + same * 1.2)); this.recent.push(kind); if (this.recent.length > 6) this.recent.shift(); this.idle = 0;
   }

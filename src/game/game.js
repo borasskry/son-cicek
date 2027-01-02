@@ -39,6 +39,7 @@ import { DISTRICTS } from '../world/city.js';
 import { Achievements } from './achievements.js';
 import { SpeedRun } from '../modes/speedrun.js';
 import { ArenaMode } from '../modes/arena.js';
+import { Trials } from '../modes/trials.js';
 import { Parkour } from '../world/parkour.js';
 
 const SETTINGS_KEY = 'soncicek.settings.v1', SAVE_KEY = 'soncicek.save.v1';
@@ -76,7 +77,7 @@ export class Game {
     this.ui = new UI(this);
     this.map = new MiniMap(this);
     this.speed = new SpeedRun(this);
-    this.arenaMode = new ArenaMode(this);
+    this.arenaMode = new ArenaMode(this); this.trials = new Trials(this);
     this.ach = new Achievements(this);
     this.applySettings();
     this.enemies = []; this.flowers = []; this.interactables = []; this.checkpoints = [];

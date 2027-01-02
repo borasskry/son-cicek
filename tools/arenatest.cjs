@@ -13,7 +13,7 @@ const { chromium } = require('playwright');
     const g = game, A = g.arenaMode, o = { waves: [] };
     try { localStorage.removeItem('soncicek.arena.v1'); } catch (e) {} A.data = {};
     g.save.run = { level: 2, cp: 1, score: 1234, diff: 'normal' }; g.writeSave(); // a story checkpoint must survive the arena
-    document.querySelector('#menu [data-act=arena]').click();
+    document.querySelector('#menu [data-act=arena]').click(); document.querySelector('#trials [data-trial=dalga]').click();
     o.start = { state: g.state, id: g.def.id, boss: !!g.boss, enemies: g.enemies.length, flowers: g.flowers.length, hud: document.querySelector('.arena-hud')?.classList.contains('on') };
     const P = g.player;
     const run = (sec) => { for (let i = 0; i < sec * 30; i++) { P.invuln = 9; P.hp = P.maxHp; g.step(1 / 30); } };
