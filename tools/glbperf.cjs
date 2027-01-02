@@ -8,7 +8,7 @@ const { chromium, devices } = require('playwright');
 const url = process.argv[2] || 'http://localhost:4173/';
 const level = +(process.argv[3] || 1);
 const ALL = 'pas7=robot-expressive&cakal=robot-expressive&hantal=robot-expressive&gozcu=robot-expressive&siper=robot-expressive&kolos=robot-expressive';
-const VARIANTS = [['prosedürel', ''], ['PAS-7 GLB', 'pas7=robot-expressive'], ['tüm karakterler GLB', ALL]];
+const VARIANTS = [['prosedürel', 'glb=0'], ['bizim modeller', '']];
 (async () => {
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const rows = [];
