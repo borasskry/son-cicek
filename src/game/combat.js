@@ -286,7 +286,7 @@ export class Combat {
         for (const e of this.targets()) {
           const c = e.chestPos(); const r = (e.radius || 0.5) + p.radius;
           if (c.distanceToSquared(p.pos) < r * r * 1.6) {
-            const r = e.damage(p.dmg, p.vel.clone().setY(0).normalize(), 4, p.back ? { kind: 'reflect' } : { orb: true, kind: 'orb' });
+            const r = e.damage(p.dmg, p.vel.clone().setY(0).normalize(), 4, p.back ? { kind: 'reflect', pk: p.pk || 1 } : { orb: true, kind: 'orb' });
             if (r === 'evaded') continue;
             dead = true; if (r === 'blocked') break; g.fight?.move(p.back ? 'reflect' : 'orb');
             g.sparks.burst(p.pos, p.vel.clone().normalize().negate(), new THREE.Color(0.5, 1.0, 2.2), 18, 7);

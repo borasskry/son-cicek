@@ -87,5 +87,5 @@ export const ENEMY_TYPES = {
 };
 
 // how much balance (denge) a hit takes; anything not listed takes none
-export const POISE = { jab: 8, hook: 15, dash: 18, orb: 9, heavy: 48, uppercut: 36, spin: 26, slam: 42, zap: 16, bomb: 60, gale: 6, thrown: 50, wall: 35, boom: 60, reflect: 45, quake: 22 };
+export const POISE = { jab: 8, hook: 15, dash: 18, orb: 9, heavy: 48, uppercut: 36, spin: 26, slam: 42, zap: 16, bomb: 60, gale: 6, thrown: 50, wall: 35, boom: 60, reflect: 45, quake: 22, blade: 17, disc: 40 };
 export const LIGHT = new Set(['jab', 'hook']);
