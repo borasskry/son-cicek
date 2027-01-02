@@ -1,5 +1,6 @@
 // Weapons torn off fallen robots: a few powerful uses, then they break. VUR swings (or throws) whatever PAS-7 carries.
 import * as THREE from 'three';
+import { loose } from '../world/propkit.js';
 
 const swing = (o) => ({ side: 1, heavy: true, stop: 0.09, knock: 8, ...o });
 export const WEAPONS = {
@@ -12,8 +13,12 @@ const BY = Object.fromEntries(Object.entries(WEAPONS).map(([k, w]) => [w.from, k
 
 const steel = () => new THREE.MeshStandardMaterial({ color: '#8d99a6', metalness: 0.9, roughness: 0.35 });
 const glow = (c) => new THREE.MeshBasicMaterial({ color: new THREE.Color(...c) });
+// modelled in tools/blender/props.py; [paint, glow]. Without the file the simple shapes below stand in
+const LOOK = { cekic: ['#b5502a', [2.2, 0.9, 0.3]], kilic: ['#8a2a3c', [2.4, 0.4, 0.6]], kalkan: ['#47708f', [2.0, 1.4, 0.4]], top: ['#5f7d4a', [0.9, 2.2, 0.5]] }, KIT = {};
 function build(id) {
-  const g = new THREE.Group(), add = (geo, mat, x = 0, y = 0, z = 0, rx = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.castShadow = true; g.add(m); return m; }, S = steel(), D = new THREE.MeshStandardMaterial({ color: '#2b3036', metalness: 0.7, roughness: 0.5 });
+  const g = new THREE.Group(), L = LOOK[id], K = (KIT[id] ||= loose('w_' + id, L[0])); if (K && !K.lit) K.lit = glow(L[1]);
+  if (K) { for (const [geo, mat] of [[K.geo, K.mat], [K.glow, K.lit], [K.eye, K.lit]]) if (geo) { const m = new THREE.Mesh(geo, mat); m.castShadow = geo === K.geo; m.userData.shared = true; g.add(m); } return g; }
+  const add = (geo, mat, x = 0, y = 0, z = 0, rx = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.castShadow = true; g.add(m); return m; }, S = steel(), D = new THREE.MeshStandardMaterial({ color: '#2b3036', metalness: 0.7, roughness: 0.5 });
   if (id === 'cekic') { add(new THREE.CylinderGeometry(0.028, 0.034, 0.95, 10), D, 0, -0.3); add(new THREE.BoxGeometry(0.44, 0.24, 0.24), S, 0, -0.8); for (const x of [-0.23, 0.23]) add(new THREE.CylinderGeometry(0.135, 0.135, 0.05, 16), D, x, -0.8, 0, 0, Math.PI / 2); add(new THREE.BoxGeometry(0.3, 0.035, 0.25), glow([2.2, 0.9, 0.3]), 0, -0.8, 0.005); }
   else if (id === 'kilic') { add(new THREE.CylinderGeometry(0.02, 0.02, 0.16, 8), D, 0, 0.02); add(new THREE.BoxGeometry(0.16, 0.025, 0.05), D, 0, -0.07); add(new THREE.BoxGeometry(0.055, 0.82, 0.012), S, 0, -0.5); add(new THREE.BoxGeometry(0.01, 0.8, 0.018), glow([2.4, 0.4, 0.6]), 0.025, -0.5); }
   else if (id === 'kalkan') { add(new THREE.CylinderGeometry(0.33, 0.36, 0.05, 6), S, 0, 0, 0, Math.PI / 2); add(new THREE.TorusGeometry(0.34, 0.022, 6, 6), D, 0, 0, 0.01); add(new THREE.CylinderGeometry(0.08, 0.1, 0.06, 12), glow([2.0, 1.4, 0.4]), 0, 0, 0.03, Math.PI / 2); }
@@ -25,16 +30,17 @@ export function arm(rig, id) {
   const mesh = build(id), A = rig.parts, hand = (id === 'top' ? A.armR : A.armL)?.hand || A.chest; // the arm that leads the swing (top: the shooting arm)
   hand.add(mesh); mesh.scale.setScalar(({ kalkan: 1, top: 0.8 })[id] || 1.3);
   if (rig.kit) grip(mesh, rig, hand, id); else if (id === 'kalkan') mesh.position.set(0, 0, 0.12); else if (id !== 'top') mesh.rotation.x = -0.9;
-  return mesh;
+  rig.armed = { id, mesh }; mesh.userData.rig = rig; return mesh; // (the animator holds it up)
 }
-export const disarm = (mesh) => { mesh.removeFromParent(); free(mesh); };
+const lower = (mesh) => { const r = mesh.userData.rig; if (r?.armed?.mesh === mesh) r.armed = null; };
+export const disarm = (mesh) => { lower(mesh); mesh.removeFromParent(); free(mesh); };
 // modelled rigs: the hand bone has its own axes, so aim the weapon in the bind pose (arms straight out to the sides)
 function grip(mesh, rig, hand, id) {
   let sk = null; rig.model.traverse((o) => { if (o.isSkinnedMesh && o.skeleton.bones.includes(hand)) sk = o.skeleton; });
   const q = new THREE.Quaternion().setFromEuler(id === 'top' ? new THREE.Euler(0, 0, -Math.PI / 2) : new THREE.Euler(-Math.PI / 2, 0, 0));
   if (sk) mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().extractRotation(sk.boneInverses[sk.bones.indexOf(hand)])).multiply(q); else mesh.quaternion.copy(q);
 }
-const free = (o) => o.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); m.material.dispose(); } });
+const free = (o) => o.traverse((m) => { if (m.isMesh && !m.userData.shared) { m.geometry.dispose(); m.material.dispose(); } });
 
 export class Weapons {
   constructor(g) {
@@ -45,7 +51,7 @@ export class Weapons {
   }
   ui() { const W = WEAPONS[this.id]; if (this.icon) this.icon.nodeValue = W ? W.icon : '✊'; this.badge.textContent = W ? this.n : ''; this.btn?.classList.toggle('armed', !!W); this.hud.innerHTML = W ? `${W.icon} ${W.name} <b>${this.n}</b>` : ''; }
   clear() { this.drop(); for (const q of [...this.ground, ...this.air, ...this.seen]) { this.g.scene.remove(q.m); free(q.m); } this.ground = []; this.air = []; this.seen = []; }
-  drop() { if (this.mesh) { this.mesh.removeFromParent(); free(this.mesh); this.mesh = null; } this.id = null; this.n = 0; this.ui(); }
+  drop() { if (this.mesh) { lower(this.mesh); this.mesh.removeFromParent(); free(this.mesh); this.mesh = null; } this.id = null; this.n = 0; this.ui(); }
   take(id) {
     const P = this.g.player, W = WEAPONS[id]; this.drop(); this.id = id; this.n = W.uses; this.mesh = arm(P.rig, id);
     this.ui(); this.g.audio.play('guardUp'); this.g.audio.play('checkpoint'); this.g.ui.toast(`${W.name}: ${W.tip}`, 2.4);

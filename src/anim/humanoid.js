@@ -23,12 +23,23 @@ const ATK = {
     jab: { c: 'punch', t: [0.2, 0.42, 0.58, 1.15] }, heavy: { c: 'punch', t: [0, 0.42, 0.58, 1.2], amp: 1.4 }, hook: { c: 'dualSlice', t: [0.05, 0.3, 0.45, 0.95] }, kick: { c: 'kick', t: [0.2, 0.55, 0.75, 1.5] }, slam: { c: 'slam2', t: [0.35, 0.95, 1.25, 2.4] }, overhead: { c: 'chop2', t: [0.1, 0.45, 0.65, 1.25] },
     chop: { c: 'chop2', t: [0.1, 0.45, 0.65, 1.25] }, smash: { c: 'smash', t: [0.5, 1.1, 1.4, 3.1] }, slash: { c: 'slash', t: [0.1, 0.45, 0.62, 1.35] }, stab: { c: 'stab', t: [0.1, 0.45, 0.6, 1.2] }, combo: { c: 'dualCombo', t: [0.05, 0.35, 0.5, 1.4] }, bash: { c: 'bash', t: [0.05, 0.3, 0.45, 0.95] },
     lunge: { c: 'punch', t: [0.2, 0.42, 0.58, 1.15], low: 1 }, shoot: { c: 'punch', t: [0.42, 0.42, 0.5, 0.9], upper: 1 }, throw: { c: 'slash', t: [0.1, 0.45, 0.62, 1.35], upper: 1 }, uppercut: { c: 'chop2', t: [0.75, 0.65, 0.45, 0.3], rise: 1 }, spin: { c: 'dualCombo', t: [0.05, 0.35, 0.5, 1.4] },
+    // KOLOS: a string of three different sweeps (B comes from the other side), and a lump torn out of the paving, hoisted and thrown (k = clip time by progress)
+    sweepA: { c: 'slash', t: [0.1, 0.45, 0.62, 1.35], amp: 1.5 }, sweepB: { c: 'dualSlice', t: [0.05, 0.3, 0.45, 0.95], amp: 1.3 }, sweepC: { c: 'dualCombo', t: [0.05, 0.35, 0.5, 1.4], amp: 1.4 },
+    hurl: { c: 'slam2', t: [1.5, 0.75, 1.02, 1.0], k: [[0, 1.5], [0.17, 1.3], [0.36, 0.72], [0.42, 0.74], [0.5, 0.95], [0.62, 1.0], [1, 0.97]], fade: 0.24 },
   },
 };
 const ALIAS = { launcher: 'uppercut', backfist: 'hook', detonate: 'cast', sweep: 'hook' };
 
 const _m = new THREE.Matrix4(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _q4 = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), V = (x, y, z) => new THREE.Vector3(x, y, z);
 const REST = new THREE.Quaternion(), FRONT = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(-1, 0, 0), V(0, 0, 1), V(0, 1, 0))), SIDE = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, 0, 1), V(1, 0, 0), V(0, 1, 0)));
+const _cx = V(0, 0, 0), _cy = V(0, 0, 0), _cz = V(0, 0, 0), _qa = [0, 0, 0, 1], _qb = new Float32Array(POSE), _qa4 = (b) => { for (let i = 0; i < 4; i++) _qb[b * 4 + i] = _qa[i]; return _qb; };
+// each: [standing, fists up, running]
+const CARRY = {
+  cekic: { arm: [[0.25, -0.75, 0.45], [0.35, -0.6, 0.6]], fore: [[0.05, 0.75, 0.35], [0.1, 0.85, 0.3]], pole: [[-0.3, 0.3, 0.9]], hand: [[0.1, 0.8, -0.2]], weapon: [[0.25, 0.25, -0.95], [0.3, 0.6, -0.75], [0.3, 0.1, -0.95]] },
+  kilic: { arm: [[0.35, -0.9, 0.1], [0.45, -0.7, 0.45], [0.4, -0.85, -0.1]], fore: [[0.2, -0.25, 0.9], [-0.1, 0.2, 0.95], [0.3, -0.1, 0.9]], pole: [[0, 1, 0.3]], hand: [[-0.2, -0.45, 0.85], [-0.45, 0, 0.85], [0.2, -0.4, 0.9]], weapon: [[0.15, 0.85, 0.5], [-0.25, 0.9, 0.4], [0.35, 0.75, -0.5]] },
+  kalkan: { arm: [[0.5, -0.8, 0.25], [0.5, -0.6, 0.6], [0.5, -0.8, 0.1]], fore: [[0.05, -0.1, 1], [-0.5, 0.25, 0.85], [0.1, 0, 1]], pole: [[0, 1, 0]], hand: [[-0.9, 0.1, 0.35], [-0.95, 0.15, 0.1], [-0.6, 0, 0.7]], weapon: [[0, 1, 0.1]] },
+  top: { right: 1, arm: [[0.3, -0.9, 0.05], [0.35, -0.7, 0.4]], fore: [[0.05, -0.25, 0.95], [-0.1, 0.05, 1]], pole: [[0, 1, 0.1]], hand: [[0, -0.2, 1], [-0.05, 0.02, 1]], weapon: [[0, 1, 0.1]] },
+};
 class Spring { constructor(k, d) { this.k = k; this.d = d; this.x = 0; this.v = 0; } step(to, dt) { const n = dt > 0.02 ? 2 : 1, h = dt / n; for (let i = 0; i < n; i++) { this.v += ((to - this.x) * this.k - this.v * this.d) * h; this.x += this.v * h; } return this.x; } kick(v) { this.v += v; } }
 
 export class HumanoidAnimator {
@@ -93,10 +104,11 @@ export class HumanoidAnimator {
       const ty = this.atkTable[s.attackType] ? s.attackType : ALIAS[s.attackType] && this.atkTable[ALIAS[s.attackType]] ? ALIAS[s.attackType] : 'jab', A = this.atkTable[ty], [t0, tw, ti, te] = A.t, pl = s.hitAt !== undefined && s.hitAt > 0;
       const g = pl ? s.hitAt * 0.42 : 0.34, h = pl ? s.hitAt : 0.5, a = Math.min(1, s.attack);
       let t = a < g ? mix(t0, tw, Math.sin(a / g * Math.PI / 2)) : a < h ? mix(tw, ti, ((a - g) / (h - g)) ** 1.7) : mix(ti, te, 1 - (1 - (a - h) / (1 - h)) ** 1.5);
+      if (A.k) { let i = 0; while (i < A.k.length - 2 && a > A.k[i + 1][0]) i++; const [a0, v0] = A.k[i], [a1, v1] = A.k[i + 1]; t = mix(v0, v1, sm(a0, a1, a)); }
       if (s.attackType === 'shoot') t = pl || a > h ? mix(ti, te, a) : 0.02;
       if (s.slamDive) return { key: 'dive', c: c('jumpChop', 'slam2'), t: M ? 0.6 : 0.95, fade: 0.1 };
       this.atkOn = { A, k: a < g ? -sm(0, g, a) : sm(g, h, a) * (1 - sm(h + 0.15, 1, a)), type: ty };
-      return { key: 'atk' + ty + (s.attackSide || 1) + (this.atkN || 0), c: c(A.c), t, mir: (s.attackSide || 1) > 0 && !this.rig.extra.shield, up: A.upper, fade: pl ? 0.055 : 0.13 };
+      return { key: 'atk' + ty + (s.attackSide || 1) + (this.atkN || 0), c: c(A.c), t, mir: (s.attackSide || 1) > 0 && !this.rig.extra.shield, up: A.upper, fade: A.fade || (pl ? 0.055 : 0.13) };
     }
     if (s.slamLand > 0) return { key: 'slamLand', c: c('jumpChop', 'slam2'), t: M ? mix(1.15, 0.74, sm(0, 0.75, s.slamLand)) : 1.3, fade: 0.03 };
     if (s.dodge) { const n = { f: 'dodgeF', b: 'dodgeB', l: 'dodgeL', r: 'dodgeR' }[s.dodge] || 'dodgeF'; return prog(n, 'dodge' + s.dodge, s.dodgeP ?? 0.6, 0.06); }
@@ -148,6 +160,7 @@ export class HumanoidAnimator {
     } else out.set(this.base);
 
     // ---- layered reactions, before the fade so they never snap
+    if (R.armed && M) this.carry(out, dt, s, p);
     const act = !!p && !p.up, loose = act && s.attack > 0 ? 0.35 : act ? 0.15 : 1;
     const A = this.atkOn; if (A) {
       const k = A.k, sd = s.attackSide || 1, amp = A.A.amp || 1;
@@ -190,6 +203,22 @@ export class HumanoidAnimator {
     this.face(dt, s);
     if (X.shield) this.shieldArm(dt, s);
     this.trail(dt, pit, rol + lag, act); this.first = false;
+  }
+  // a weapon in the hand (rig.armed, see game/weapons.js) is held, not dragged: hammer on the shoulder, blade raised, disc
+  // before the chest, cannon level. Directions are in the body's frame for the left arm: +x outwards, +y up, +z forward.
+  carry(o, dt, s, p) {
+    const R = this.rig, C = CARRY[R.armed.id], off = !C || !R.armed.mesh.visible || p || s.attack > 0 || s.dead ? 0 : 1; this.cw = (this.cw || 0) + (off - (this.cw || 0)) * (off ? ease(9, dt) : 1); if (this.cw < 0.01) return;
+    const bones = R.bones, sd = C.right ? -1 : 1, b0 = C.right ? B.armR : B.armL, run = this.wMove, g = this.wGuard * (1 - run), sw = Math.sin(this.phase * 12.566) * run;
+    if (!this.bindW) { // turn of every bone in the bind pose, seen from the body
+      const sk = []; R.model.traverse((m) => m.isSkinnedMesh && sk.push(m.skeleton)); this.bindW = bones.map((b) => { for (const k of sk) { const i = k.bones.indexOf(b); if (i >= 0) return new THREE.Quaternion().setFromRotationMatrix(_m.extractRotation(k.boneInverses[i])).invert(); } return null; });
+    }
+    const par = _q2.identity(); for (const b of [B.hips, B.spine, B.chest]) par.multiply(_q3.fromArray(o, b * 4));
+    const dir = (k, out) => { const a = C[k][0], c = C[k][1] || a, d = C[k][2] || a; return out.set((a[0] + (c[0] - a[0]) * g + (d[0] - a[0]) * run) * sd, a[1] + (c[1] - a[1]) * g + (d[1] - a[1]) * run + sw * 0.07, a[2] + (c[2] - a[2]) * g + (d[2] - a[2]) * run).normalize(); };
+    const limb = dir; for (const [b, k, n] of [[b0, 'arm', 'pole'], [b0 + 1, 'fore', 'pole'], [b0 + 3, 'hand', 'weapon']]) {
+      if (!this.bindW[b]) return; const x = limb(k, _cx).multiplyScalar(sd), z = limb(n, _cz); _cy.crossVectors(z, x).normalize(); z.crossVectors(x, _cy); // rest pose: arm along x, palm down, z forward
+      if (b === b0 + 3) { par.multiply(_q3.fromArray(o, (b0 + 2) * 4)); }
+      const W = _q3.setFromRotationMatrix(_m.makeBasis(x, _cy, z)).multiply(this.bindW[b]); _q4.copy(par).invert().multiply(W).toArray(_qa); slerp1(o, b * 4, _qa4(b), this.cw); par.multiply(_q4.fromArray(o, b * 4));
+    }
   }
   // a carried shield: square in front of the body while guarding, upright at the side otherwise, loose when beaten
   shieldArm(dt, s) {

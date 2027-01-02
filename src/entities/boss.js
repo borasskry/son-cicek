@@ -151,6 +151,7 @@ export class Boss {
         break;
       case 'sweep':
         faceP(4); this.cue(0.85, 'gold'); atk = this.t < 0.7 ? this.t / 0.7 * 0.34 : 0.34 + Math.min(0.66, (this.t - 0.7) / 0.3 * 0.66); atype = 'hook';
+        if (this.glb) { const t0 = this.follow ? 0.28 : 0, t = this.t; atype = 'sweep' + 'ABC'[(this.follow || 0) % 3]; atk = Math.max(0.01, t < 0.64 ? (t - t0) / (0.64 - t0) * 0.34 : t < 0.85 ? 0.34 + (t - 0.64) / 0.21 * 0.16 : Math.min(1, 0.5 + (t - 0.85) / 0.9)); } // three different swings in a string; each lands at 0.85 s
         if (this.t > 0.85 && !this._did) {
           this._did = true; g.audio.play('whooshBig', this.pos);
           for (const q of g.net.bodies) if (this.sees(q, this.yaw, 6, 1.2) && q.damage(this.follow ? 15 : 22, this.pos, { gold: true, kind: 'sweep', knock: 10 }, this) === true) this.chain = 0; // one that lands ends the string
@@ -160,7 +161,7 @@ export class Boss {
         break;
       case 'hurl': {
         // tears a glowing lump out of the paving and throws it: parried at the last moment it goes straight back
-        this.vel.multiplyScalar(0.8); faceP(4); atype = 'throw'; atk = this.t < 0.9 ? this.t / 0.9 * 0.34 : Math.min(1, 0.34 + (this.t - 0.9) * 1.6);
+        this.vel.multiplyScalar(0.8); faceP(4); atype = 'throw'; atk = this.t < 0.9 ? this.t / 0.9 * 0.34 : Math.min(1, 0.34 + (this.t - 0.9) * 1.6); if (this.glb) { atype = 'hurl'; atk = Math.max(0.01, this.t < 0.9 ? this.t / 0.9 * 0.5 : Math.min(1, 0.5 + (this.t - 0.9) * 0.7)); }
         const from = this.chestPos().add(new THREE.Vector3(Math.sin(this.yaw) * 1.6, 1.6, Math.cos(this.yaw) * 1.6));
         if (this.t < 0.9) { if (Math.random() < 0.7) g.glow.burst(from, new THREE.Color(1.8, 1.3, 0.3), 3, 2.5 * this.t, 0.4, 0.3, 0); this.cue(0.9, 'gold'); }
         else if (!this._did) {
@@ -242,7 +243,7 @@ export class Boss {
     if (this.rig.parts.core) this.rig.parts.core.scale.setScalar(stunned ? 2.2 + pulse : 1);
     if (this.state !== 'laser') this.mats.eye.color.setRGB(1.5, 4.5, 0.8).multiplyScalar(stunned ? 0.3 : 1);
     this.emitter.intensity = 40 * (0.6 + pulse * 0.4); this.emitter.pos.copy(this.chestPos()).add(new THREE.Vector3(Math.sin(this.yaw) * 2, 0, Math.cos(this.yaw) * 2));
-    this.anim.update(dt, { speed: this.vel.length() * 0.8, onGround: true, attack: atk, attackType: atype, attackSide: this.follow % 2 ? -1 : 1, hitAt: this.glb && atype === 'hook' ? 0.5 : undefined, hurt: this.flash > 0.5, tilt: stunned ? Math.sin(g.time * 3) * 0.3 : 0 });
+    this.anim.update(dt, { speed: this.vel.length() * 0.8, onGround: true, attack: atk, attackType: atype, attackSide: (this.glb ? atype === 'sweepB' : this.follow % 2) ? -1 : 1, hurt: this.flash > 0.5, tilt: stunned ? Math.sin(g.time * 3) * 0.3 : 0 });
   }
   damage(n, dir, knock, info = {}) {
     if (this.dead || !this.active) return;

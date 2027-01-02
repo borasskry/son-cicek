@@ -30,11 +30,12 @@ if (q.get('props')) {
 if (q.get('st')) {
   const { buildKitRig } = await import('/src/entities/glbRig.js'), { modelFor } = await import('/src/entities/models.js'), { HumanoidAnimator } = await import('/src/anim/humanoid.js'), { robotMaterials } = await import('/src/entities/robotModel.js'), M = await import('/src/anim/moves.js'); await M.loadMoves('/public/models/moves.bin');
   s.remove(gs[0].scene); const cfg = modelFor(ms[0]), rows = JSON.parse(q.get('st')), n = +(q.get('n') || 8), T = +(q.get('T') || 1), w = W / n, h = H / rows.length; r.setScissorTest(true);
-  rows.forEach((row, j) => { gs[0].scene.traverse((o) => { if (o.isMesh && !o.material.name) o.material.name = o.userData.nm; }); const rig = buildKitRig(gs[0], { ...cfg, wet: false }, { mats: robotMaterials({}) }), an = new (cfg.Animator || HumanoidAnimator)(rig, cfg); rig.root.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } }); s.add(rig.root);
+  for (const [j, row] of rows.entries()) { gs[0].scene.traverse((o) => { if (o.isMesh && !o.material.name) o.material.name = o.userData.nm; }); const rig = buildKitRig(gs[0], { ...cfg, wet: false }, { mats: robotMaterials({}) }), an = new (cfg.Animator || HumanoidAnimator)(rig, cfg); rig.root.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } }); s.add(rig.root);
+    if (row.armed) { const { arm } = await import('/src/game/weapons.js'); arm(rig, row.armed); }
     const at = (u) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, v === 'u' ? u : v])); const pre = at(0); for (let i = 0; i < 60; i++) an.update(1 / 60, { ...pre, attack: 0, speed: pre.speed || 0, onGround: true, dead: false, hurt: false, guard: true });
     for (let i = 0; i < n; i++) { const S = Math.round(T * 60 / n); for (let g = 0; g < S; g++) an.update(1 / 60, { speed: 0, onGround: true, ...at((i * S + g + 1) / (n * S)) });
       r.setViewport(i * w, H - (j + 1) * h, w, h); r.setScissor(i * w, H - (j + 1) * h, w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); const t = angs[0] * Math.PI / 180; cam.position.set(Math.sin(t) * dist, fy + dist * +(q.get('e') || .1), Math.cos(t) * dist); cam.lookAt(0, fy, 0); r.render(s, cam); }
-    s.remove(rig.root); });
+    s.remove(rig.root); }
 } else
 // contact sheet of movement clips on the first model: &clips=walk,run&n=8&rig=medium
 if (q.get('clips')) {

@@ -326,10 +326,49 @@ def bug(ch, at):
         dz = (1-i)*.16; k = np.array([.50, .40, z+dz*.7]); f = np.array([.64, .0, z+dz*1.5]); p.ball(.05, STEEL, M=T(.30, .24, z), n=8, m=5, both=True); p.bar((.28, .24, z), k, .026, STEEL, both=True, sq=True); p.ball(.036, BRASS, M=T(*k), n=8, m=5, both=True); p.tube([k, (k+f)/2+np.array([.04, .02, 0]), f], lambda t: .024*(1-.7*t), BARE, n=5, sub=2, both=True)
     for x, z, h in ((.10, -.10, .14), (-.14, .05, .11), (.02, -.30, .10)): p.lathe([(.03, 0), (.018, h*.6), (1e-4, h)], GLOW, M=T(x, .50, z) @ R('Z', -x*2), n=6)
 
+# the four weapons PAS-7 can take (src/game/weapons.js): the hand closes at the origin, the weapon hangs down -Y
+def w_hammer(ch, at):
+    p = Prop(ch, 'w_cekic', at, 2.2, ground=False); H = T(0, -.80, 0)
+    p.lathe([(.020, .19), (.040, .18), (.042, .145), (.030, .135), (.027, .10), (.033, .095), (.033, -.095), (.027, -.10), (.027, -.52), (.040, -.53), (.044, -.60), (.050, -.68)][::-1], STEEL, n=12)
+    for y in (-.06, -.03, 0, .03, .06): p.ring(.034, .006, RUB, M=T(0, y, 0), n=10, m=4)
+    for y in (-.20, -.40): p.ring(.029, .007, BRASS, M=T(0, y, 0), n=10, m=4)
+    M = H @ frame((0, 0, 0), X, Y)
+    p.loft([(-.150, .20, .20, 6), (-.130, .235, .235, 6), (-.055, .235, .235, 6), (-.040, .19, .19, 6), (.040, .19, .19, 6), (.055, .235, .235, 6), (.130, .235, .235, 6), (.150, .20, .20, 6)], A, M=M, n=24, seams=[lambda x, y, z: np.abs(y)-.095])
+    for s in (-1, 1): p.lathe([(.100, s*.145), (.108, s*.165), (.135, s*.180), (.140, s*.200), (.140, s*.236), (.126, s*.252), (1e-4, s*.256)][::s], BARE, M=M, n=20); p.ring(.112, .012, BRASS, M=M @ T(0, s*.158, 0), n=18, m=5)
+    for s in (-1, 1):
+        for x in (-.022, .022): p.rbox(.018, .12, .012, .004, GLOW, M=H @ T(x, 0, s*.097), n=8)
+    for s in (-1, 1): p.tube([(s*.06, -.62, .03), (s*.10, -.66, .06), (s*.10, -.70, .09)], .010, RUB, n=6)
+    p.lathe([(.05, -.90), (.045, -.935), (1e-4, -.95)][::-1], STEEL, n=12)
+def w_blade(ch, at):
+    p = Prop(ch, 'w_kilic', at, 2.2, ground=False)
+    p.lathe([(1e-4, .135), (.022, .125), (.026, .10), (.017, .09), (.018, -.05), (.024, -.06)][::-1], STEEL, n=10)
+    for i in range(6): p.ring(.019, .005, RUB, M=T(0, .07-.022*i, 0) @ R('X', .25), n=8, m=4)
+    p.loft([(-.088, .05, .030, 3), (-.078, .17, .042, 3), (-.066, .19, .044, 3), (-.055, .05, .030, 3)], A, n=16); p.ball(.016, BRASS, M=T(-.092, -.07, 0), n=8, m=5); p.ball(.016, BRASS, M=T(.092, -.07, 0), n=8, m=5)
+    # single-edged, clipped point, a saw-toothed heel, hollow fuller that glows
+    o = [(-.030, -.085), (-.032, -.20), (-.040, -.215), (-.032, -.235), (-.040, -.25), (-.032, -.27), (-.034, -.80), (.000, -.93), (.034, -.985), (.046, -.80), (.040, -.30), (.032, -.085)]
+    v = [(x, y, 0) for x, y in o]; n = len(o); mid = [(.000, -.085+i*-.075, 0) for i in range(12)]
+    for sz in (1, -1):
+        rim = [(x, y, 0) for x, y in o]; c = [(x*.35+.004, max(y, -.90), sz*.0085) for x, y in o]; f = [(i, (i+1) % n, n+(i+1) % n, n+i) for i in range(n)]+[tuple(range(n, 2*n))]
+        p.add(rim+c, [q if sz > 0 else q[::-1] for q in f], BARE)
+        p.rbox(.007, .56, .004, .001, EYE, M=T(.005, -.44, sz*.009), n=8)
+def w_shield(ch, at):
+    p = Prop(ch, 'w_kalkan', at, 1.8, ground=False); hexa = lambda r, k=1.12: [(r*math.sin(a)*(1), r*k*math.cos(a)) for a in np.arange(6)*pi/3]
+    p.plate(hexa(.33), .030, A, M=T(0, 0, .005), chip=1.2); p.plate(hexa(.25), .020, A, M=T(0, 0, .028), chip=1.2)
+    q = [np.array([x, y, .018]) for x, y in hexa(.335)]
+    for i in range(6): p.bar(q[i], q[(i+1) % 6], .017, STEEL, sq=True); p.cyl(.028, .05, BRASS, M=frame(q[i], Z, Y), n=8); p.bar(q[i]*.34+np.array([0, 0, .03]), q[i]*.96+np.array([0, 0, .012]), .011, STEEL, sq=True)
+    p.lathe([(.125, .030), (.130, .045), (.110, .062), (.085, .066)], STEEL, M=frame((0, 0, 0), Z, Y), n=18, cap=False); p.lathe([(.085, .050), (.06, .070), (1e-4, .082)], GLOW, M=frame((0, 0, 0), Z, Y), n=16, cap=False)
+    p.tube([(-.10, 0, -.01), (-.09, 0, -.05), (.09, 0, -.05), (.10, 0, -.01)], .014, RUB, n=6)
+def w_cannon(ch, at):
+    p = Prop(ch, 'w_top', at, 2.0, ground=False); M = T(0, 0, .02)
+    p.lathe([(.060, .135), (.098, .125), (.108, .10), (.108, .03), (.096, .015), (.096, -.09), (.112, -.10), (.116, -.16), (.104, -.175), (.092, -.30), (.100, -.31), (.118, -.37), (.120, -.405), (.104, -.42), (.088, -.41), (.082, -.33)][::-1], A, M=M, n=22, seams=[lambda x, y, z: np.where(y > 0, x, 9)])
+    p.ring(.114, .011, BRASS, M=M @ T(0, -.13, 0), n=20, m=5); p.ring(.111, .010, STEEL, M=M @ T(0, -.345, 0), n=20, m=5); p.lathe([(.084, -.345), (.05, -.335), (1e-4, -.33)][::-1], EYE, M=M, n=16, cap=False)
+    for i in range(4): a = i*pi/2+.4; k = M @ R('Y', a); p.rbox(.018, .12, .022, .005, STEEL, M=k @ T(0, -.235, .100), n=8); p.rbox(.022, .07, .008, .003, GLOW, M=k @ T(0, -.05, .099), n=8)
+    p.cyl(.030, .15, STEEL, M=M @ frame((0, -.06, .125), Y), n=12); p.tube([(.02, .0, .145), (.06, .05, .13), (.085, .09, .09)], .010, RUB, n=6); p.rbox(.05, .05, .03, .008, STEEL, M=M @ T(0, .07, .115), n=8)
+
 def props():
     ch = Char('props', seed=5, lod=.72, size=2.4, rust=.20, wear=.36, stains=.5, dirt=.6, paint=(.86, .86, .85), accent=(.74, .70, .58), steel=(.25, .26, .285), tintable=True, seamw=1.5); ch.bone('root', None, (0, 0, 0))
     g = iter([(x*11.0, z*11.0) for z in range(5) for x in range(6)])
     for f in (car, van, dumpster, barrel, crate, cone, barrier, vending, ac): f(ch, next(g))
     bags(ch, next(g), 'bag1', 3); bags(ch, next(g), 'bag2', 8)
-    for f in (lamp, cabinet, bench, hydrant, boat, container, balcony, escape, awning, tank, hvac, pole, door, bug): f(ch, next(g))
+    for f in (lamp, cabinet, bench, hydrant, boat, container, balcony, escape, awning, tank, hvac, pole, door, bug, w_hammer, w_blade, w_shield, w_cannon): f(ch, next(g))
     return ch
