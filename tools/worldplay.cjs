@@ -10,6 +10,7 @@ const order = (process.argv[3] || 'roofs,market,factory,canal').split(','), diff
   const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); else if (/^\s*\d+s |^ {3}died/.test(m.text())) console.log(m.text()); });
   await p.goto((process.argv[2] || 'http://localhost:4173/') + '?q=low', { waitUntil: 'load' });
   await p.waitForFunction(() => window.game && game.state === 'menu', null, { timeout: 90000 });
+  await p.evaluate(require('./fightbot.cjs'));
   await p.evaluate(([order, diff]) => {
     const g = game; g.save.difficulty = diff; g.newGame(); g.renderer.render = () => {}; g.loop = () => {}; // simulation only
     const S = 0.5, col = () => g.level.col, free = (x, z, y) => !col().resolve({ x, y, z }, 0.36, 1.2);
@@ -31,7 +32,7 @@ const order = (process.argv[3] || 'roofs,market,factory,canal').split(','), diff
       return null;
     };
     const fell = g.onPlayerFell.bind(g); g.onPlayerFell = () => { if (g.player.dead) return; B.falls = (B.falls || 0) + 1; B.fallAt = [g.player.pos.x, g.player.pos.z].map(Math.round).join(); fell(); };
-    const hurt = g.player.damage.bind(g.player); g.player.damage = (n, from) => { const r = hurt(n, from); if (r) B.hurt = `${n} from ${from ? [from.x, from.z].map(Math.round) : '?'}`; return r; };
+    const hurt = g.player.damage.bind(g.player); g.player.damage = (n, from, ...a) => { const r = hurt(n, from, ...a); if (r === true) B.hurt = `${n} from ${from ? [from.x, from.z].map(Math.round) : '?'}`; return r; };
     const SQUARE = { x: 0, y: 0, z: 14 };
     window.B = {
       t: 0, log: Object.assign([], { push(s) { this[this.length] = s; console.log(s); } }), order: [...order], tele: [], path: null, deaths: 0, kok: [], atk: 0, stuck: 0,
@@ -53,9 +54,10 @@ const order = (process.argv[3] || 'roofs,market,factory,canal').split(','), diff
         if (near && (boss || near.pos.distanceTo(P.pos) < 9)) {
           aim(near.pos.x, near.pos.z); const r = boss ? 2.6 : 1.7, tell = near.state === 'windup' || (boss && ['stomp', 'laser', 'roots', 'sweep'].includes(near.state) && near.t > 0.5);
           if (d < 10 && d > 2.5 && this.t > (this.bt || 0) && g.bombs?.sel) { this.bt = this.t + 1.5; I.keys.bomb = true; this.thrown = (this.thrown || 0) + 1; }
-          if (d < r + 0.3) { if ((this.atk -= dt) < 0) { this.atk = 0.24; I.keys.attack = true; } if (d < r - 0.5) dx = dz = 0; }
+          if (d < r + 0.3) { if (d < r - 0.5) dx = dz = 0; }
           else if (d < 12 && P.energy > 30 && this.t % 0.5 < dt) I.keys.shoot = true;
-          if (tell && this.t % 0.9 < 0.4) { if (boss && near.state === 'stomp') I.keys.jump = true; else { I.keys.dash = this.t % 0.9 < dt; const s = dx; dx = -dz; dz = s; } }
+          const busy = fightbot(near, d, dt, I.keys);
+          if (boss && tell && !busy && this.t % 0.9 < 0.4) { if (boss && near.state === 'stomp') I.keys.jump = true; else { I.keys.dash = this.t % 0.9 < dt; const s = dx; dx = -dz; dz = s; } }
           this.path = null; // re-plan after the fight
         } else {
           const goal = (foe && y?.locked) ? foe.pos : y ? y.kok.pos : SQUARE;
