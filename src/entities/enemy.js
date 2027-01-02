@@ -272,7 +272,8 @@ export class Enemy {
     else this.mats.eye.color.copy(this.mats.eyeCol).multiplyScalar(this.dead ? 0.2 : 3.2);
     const hs = Math.hypot(this.vel.x, this.vel.z);
     this.anim.update(dt, {
-      speed: hs * (T.attack === 'lunge' ? 0.8 : 1.2), onGround: true, attack: this.attackP, attackType, attackSide: 1,
+      speed: hs * (T.attack === 'lunge' ? 0.8 : 1.2), onGround: true, attack: this.attackP, attackType, attackSide: T.ranged ? -1 : 1, // the cannon is the right arm
+      gait: this.type === 'cakal' ? 'prowl' : this.type === 'hantal' ? 'heavy' : null,
       hurt: this.state === 'hurt', dead: this.dead, tilt: Math.sin(g.time * 3 + this.home.x) * 0.12,
     });
     if (this.shield) {

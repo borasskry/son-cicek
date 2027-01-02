@@ -33,7 +33,30 @@ export class Combat {
       if (dot > cone && score > bs - 0.1) { bs = score; best = e; }
     }
     if (best) { const t = best.chestPos().sub(player.pos.clone().setY(player.pos.y + 0.75)); return t.normalize(); }
+    // thumbs: nothing where the camera looks, so take a robot in front of PAS-7 or the closest one around it
+    if (dev === 'touch' || dev === 'pad') {
+      const pf = player.forward(); let bn = 1e9, near = null;
+      for (const e of this.targets()) {
+        const dx = e.pos.x - player.pos.x, dz = e.pos.z - player.pos.z, l = Math.hypot(dx, dz); if (l > 14 || l < 0.01 || Math.abs(e.pos.y - player.pos.y) > 4) continue;
+        const dot = (dx * pf.x + dz * pf.z) / l; if (dot < 0.2 && l > 6) continue;
+        const to = e.chestPos(), o = player.pos.clone().setY(player.pos.y + 0.75), dir = to.sub(o), len = dir.length(); dir.normalize();
+        if (this.game.level.col.raycast(o, dir, len, 'solid') < len - 0.4) continue; // not through walls
+        const s = l * (1.4 - dot * 0.6); if (s < bn) { bn = s; near = dir; }
+      }
+      if (near) return near;
+    }
     return f;
+  }
+  // who a punch should go to: close, and on the side the stick (or the robot) points to
+  meleeTarget(pl, dir, r) {
+    let best = null, bs = 1e9;
+    for (const e of this.targets()) {
+      const dx = e.pos.x - pl.pos.x, dz = e.pos.z - pl.pos.z, c = Math.hypot(dx, dz) || 0.01, l = c - (e.radius || 0.5) * 0.5;
+      if (l > r || Math.abs(e.pos.y - pl.pos.y) > 1.8) continue;
+      const dot = (dx * dir.x + dz * dir.z) / c, s = l + (1 - dot) * 1.3;
+      if (s < bs) { bs = s; best = e; }
+    }
+    return best;
   }
   playerMelee(pl, atk) {
     const g = this.game, f = pl.forward();

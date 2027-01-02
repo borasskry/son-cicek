@@ -34,7 +34,7 @@ const { chromium, devices } = require('playwright');
   await p.waitForTimeout(400);
   await p.screenshot({ path: process.argv[3] || '/tmp/touch.png' });
   // pause via the II button, then the pause menu must be tappable (overlay must not cover it)
-  const pr = await p.evaluate(() => { const e = document.querySelector('#touch [data-action=pause]').getBoundingClientRect(); return { x: e.x + e.width / 2, y: e.y + e.height / 2 }; });
+  const pr = await p.evaluate(() => { const e = document.querySelector('#touch .tb[data-action=pause]').getBoundingClientRect(); return { x: e.x + e.width / 2, y: e.y + e.height / 2 }; });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pt(pr.x, pr.y, 3)] });
   await p.waitForFunction(() => game.state === 'paused', null, { timeout: 20000 }).catch(() => {});
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
