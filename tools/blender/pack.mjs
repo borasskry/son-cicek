@@ -6,7 +6,7 @@ const req = createRequire(process.env.PACK_MODULES ? path.join(process.env.PACK_
 const { NodeIO } = await load('@gltf-transform/core'), { ALL_EXTENSIONS, EXTMeshoptCompression } = await load('@gltf-transform/extensions'), { quantize, reorder, weld, simplify } = await load('@gltf-transform/functions'), { MeshoptEncoder, MeshoptDecoder, MeshoptSimplifier } = await load('meshoptimizer');
 await MeshoptEncoder.ready; await MeshoptDecoder.ready; await MeshoptSimplifier.ready;
 // triangle budgets: the player is on screen all the time, common enemies come in packs
-const BUDGET = { pas7: 20000, kolos: 17000, cakal: 8500, saatli: 9000, vizilti: 4000 };
+const BUDGET = { props: 26000, pas7: 20000, kolos: 17000, cakal: 8500, saatli: 9000, vizilti: 4000 };
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 for (const f of process.argv.slice(2)) {
   const a = fs.statSync(f).size, doc = await io.read(f);

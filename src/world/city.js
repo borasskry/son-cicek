@@ -80,16 +80,20 @@ const LOOK = {
 const pickIn = (rng, r) => rng.range(r[0], r[1]);
 
 // dress one building front: shop, signs, balconies or fire escape, cornices, gutter
-function dress(f, z1, z0, h, th, look) {
+function dress(f, z1, z0, h, th, look, v = 0) {
   const rng = f.rng, M = f.mats, w = z1 - z0, cz = (z0 + z1) / 2, T = { ...f, theme: th };
+  P.relief(f, z1, z0, h, v);
+  if (w > 10.4) P.serviceDoor({ ...f, gy: 0.15 }, cz + (v % 2 ? -1 : 1) * (w / 2 - 1.15), [0x4a6a78, 0x6b4f48, 0x55705c, 0x707680][v]);
   if (w > 3.4) P.shopfront(T, 0, cz, 1, Math.min(w - 1.6, 6.5), rng.chance(look.lit), rng.pick(th.shop || th.neon));
-  if (w > 5 && rng.chance(0.72 * th.signDensity)) P.wallSign(T, 0, 4.6, cz, 1, rng.pick(th.words), rng.pick(th.neon), w - 2);
+  if (w > 5 && rng.chance(0.72 * th.signDensity)) P.wallSign(T, -0.3, 4.6, cz, 1, rng.pick(th.words), rng.pick(th.neon), w - 2);
   if (rng.chance(th.signDensity * 0.8)) P.verticalSign(T, -0.75, rng.range(4.2, Math.min(8.5, h - 5)), cz + rng.range(-w / 4, w / 4), 1, rng.pick(th.vwords), rng.pick(th.neon));
   if (rng.chance(0.35)) f.batch.add(G.box, M.trim, mat4(-0.05, h / 2 + 2, z1 - 0.12, 0, 0.08, h - 4, 0.08), { color: rng.pick(th.neon) });
   for (let k = 0; k < 2; k++) if (rng.chance(0.5)) P.acUnit(f, 0, rng.range(5, h - 3), cz + rng.range(-w / 3, w / 3), 1);
-  for (let y = 8; y < h - 1; y += 4) f.batch.add(G.box, M.darkMetal, mat4(-0.12, y, cz, 0, 0.26, 0.14, w - 0.3));
+  for (let y = 8; y < h - 1; y += 4) f.batch.add(G.box, M.darkMetal, mat4(-0.1, y, cz, 0, 0.2, 0.12, w - 0.3));
   if (rng.chance(0.5)) f.batch.add(G.cyl, M.darkMetal, mat4(-0.16, h / 2, z1 - 0.5, 0, 0.16, h, 0.16));
   const t = rng.next(), bw = Math.min(3.4, w - 2);
+  if (bw > 1.5 && t < 0.3 && P.balconies(f, cz, h, bw)) return;
+  if (bw > 1.5 && t >= 0.3 && t < 0.55 && P.fireEscape(f, cz, h, bw)) return;
   if (bw > 1.5 && t < 0.3) for (let y = 8; y < Math.min(h - 3, 24); y += 4) {
     f.batch.add(G.box, M.darkMetal, mat4(-0.55, y + 0.05, cz, 0, 1.1, 0.1, bw));
     f.batch.add(G.box, M.darkMetal, mat4(-1.08, y + 0.55, cz, 0, 0.04, 0.9, bw));
@@ -100,6 +104,7 @@ function dress(f, z1, z0, h, th, look) {
 function building(f, x0, x1, z0, z1, h, v, y0 = 0) {
   P.addBox(f, f.mats.facades[v], (x0 + x1) / 2, y0, (z0 + z1) / 2, x1 - x0, h - y0, z1 - z0, 0, { uv: [8, 16], collide: true });
   P.addBox(f, f.mats.darkMetal, (x0 + x1) / 2, h, (z0 + z1) / 2, x1 - x0 + 0.3, 0.5, z1 - z0 + 0.3, 0, { uv: [2, 2] });
+  P.roofTop(f, x0, x1, z0, z1, h);
 }
 const themeOf = (f, x, z) => { const d = districtAt(f.X(x, z), f.Z(x, z)); return [THEMES[d.theme], LOOK[d.key]]; };
 
@@ -118,8 +123,9 @@ function row(f, a, b, depth, { gate = null, back = true, pocket = null } = {}) {
     while (z > p0 + 0.01) {
       let w = Math.min(rng.range(8, 14), z - p0); if (z - w - p0 < 5) w = z - p0;
       const [th, look] = themeOf(f, -2, z - w / 2), h = pickIn(rng, look.h);
-      building(f, 0, depth, z - w, z, h, rng.pick(look.v));
-      dress(f, z, z - w, h, th, look);
+      const v = rng.pick(look.v);
+      building(f, 0, depth, z - w, z, h, v);
+      dress(f, z, z - w, h, th, look, v);
       // courtyard side: shutters, a lit window here and there
       if (back && w > 4) P.shopfront({ ...f, theme: th }, depth, z - w / 2, -1, Math.min(w - 2, 5), rng.chance(0.3), rng.pick(th.shop));
       z -= w;
@@ -139,7 +145,7 @@ function row(f, a, b, depth, { gate = null, back = true, pocket = null } = {}) {
 
 // pavement furniture for one block front (street side)
 function pavement(f, a, b, level, { lamps = true, cables = false, gate = null, road = true } = {}) {
-  const rng = f.rng, mid = (a + b) / 2;
+  const rng = f.rng, mid = (a + b) / 2, road0 = f; f = { ...f, gy: 0.15 }; // kerb items stand on the raised pavement
   const clear = (x, z, r) => (gate === null || Math.abs(z - gate) > GATE / 2 + 1.6) && !level.keepClear(f.X(x, z), f.Z(x, z), r);
   const [th] = themeOf(f, -2, mid);
   if (lamps) for (const z of [mid - (b - a) * 0.27, mid + (b - a) * 0.27]) P.lampPost(f, -1.7, z, 1, themeOf(f, -2, z)[0].lamp);
@@ -152,12 +158,12 @@ function pavement(f, a, b, level, { lamps = true, cables = false, gate = null, r
     const T = { ...f, theme: th };
     if (t < 0.16) { if (clear(x, z, 2.6)) P.dumpster(f, x, z, Math.PI / 2); }
     else if (t < 0.34) { if (clear(x, z, 2)) P.trashBags(f, x, z); }
-    else if (t < 0.48) { if (clear(x, z, 2.2)) { P.crate(f, x, 0.15, z, 1.0); if (rng.chance(0.5)) P.crate(f, x, 1.15, z + 0.1, 0.8, 0.3); } }
+    else if (t < 0.48) { if (clear(x, z, 2.2)) P.kerbside(f, x, z, rng.chance(0.5)); }
     else if (t < 0.58) { if (clear(x, z, 2)) P.barrel(f, x, z); }
     else if (t < 0.68) { if (clear(-0.5, z, 2)) P.vending(T, -0.5, z, 1, rng.pick(th.neon)); }
-    else if (road && t < 0.82) { x = -rng.range(4.3, 4.9); if (clear(x, z, 4)) P.car(f, x, z, (rng.chance(0.5) ? Math.PI : 0) + rng.range(-0.12, 0.12)); }
-    else if (road && t < 0.9) { x = -rng.range(4.4, 7); if (clear(x, z, 3)) P.barrier(f, x, z, rng.range(-0.5, 0.5)); }
-    else if (road) { x = -rng.range(4, 8); if (clear(x, z, 2)) { P.cone(f, x, z); P.cone(f, x + 0.6, z + 1); } }
+    else if (road && t < 0.82) { x = -rng.range(4.3, 4.9); if (clear(x, z, 4)) P.car(road0, x, z, (rng.chance(0.5) ? Math.PI : 0) + rng.range(-0.12, 0.12)); }
+    else if (road && t < 0.9) { x = -rng.range(4.4, 7); if (clear(x, z, 3)) P.barrier(road0, x, z, rng.range(-0.5, 0.5)); }
+    else if (road) { x = -rng.range(4, 8); if (clear(x, z, 2)) { P.cone(road0, x, z); P.cone(road0, x + 0.6, z + 1); } }
   }
 }
 
@@ -373,11 +379,11 @@ export function buildCity(level, B0) {
       else {
         // corner buildings: two street fronts each
         for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-          const [, look] = themeOf(f, sx * HALF, sz * HALF), h = pickIn(rng, look.h) + 3, a = HALF - depth;
-          building(f, Math.min(sx * a, sx * HALF), Math.max(sx * a, sx * HALF), Math.min(sz * a, sz * HALF), Math.max(sz * a, sz * HALF), h, rng.pick(look.v));
+          const [, look] = themeOf(f, sx * HALF, sz * HALF), h = pickIn(rng, look.h) + 3, a = HALF - depth, v = rng.pick(look.v);
+          building(f, Math.min(sx * a, sx * HALF), Math.max(sx * a, sx * HALF), Math.min(sz * a, sz * HALF), Math.max(sz * a, sz * HALF), h, v);
           for (const [k, c] of [[sx < 0 ? 'W' : 'E', sx < 0 ? sz : -sz], [sz < 0 ? 'N' : 'S', sz < 0 ? -sx : sx]]) {
             const [fx, fz, t] = FACE[k], g = frame(B, cx + fx * HALF, cz + fz * HALF, t), m = c * (HALF - depth / 2), [th] = themeOf(g, -2, m);
-            dress(g, m + depth / 2, m - depth / 2, h, th, look);
+            dress(g, m + depth / 2, m - depth / 2, h, th, look, v);
           }
         }
         if (corner) ({ market: bazaar, canal: cistern, factory: foundry })[D.key](level, f);

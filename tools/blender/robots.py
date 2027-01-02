@@ -500,4 +500,5 @@ def vizilti():
     ch.lathe([(.020, 0), (.012, .06), (1e-4, .16)], 'body', BARE, frame((0, -.01, -.19), (0, -.25, -1)), n=8); ch.tube([(.05, -.06, -.02), (.085, -.13, .0), (.07, -.19, .05)], .007, 'body', STEEL, n=6, mirror=True); vein(ch, 'body', [(.07, .05, .07), (.095, .01, .03), (.085, -.03, -.03)], .005, mirror=True)
     return ch
 
+
 CAST = dict(pas7=(pas7, 1024), kolos=(kolos, 1024), cakal=(cakal, 768), hantal=(hantal, 768), gozcu=(gozcu, 768), siper=(siper, 768), avci=(avci, 768), onarici=(onarici, 768), bickin=(bickin, 768), saatli=(saatli, 512), vizilti=(vizilti, 512))

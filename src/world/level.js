@@ -43,6 +43,7 @@ export function makeMaterials(refl, q) {
     paintMetal: std({ map: rust.map, roughnessMap: rust.rmMap, normalMap: rust.normalMap, vertexColors: true, metalness: 0.35, roughness: 1 }),
     crate: std({ map: plankTexture(), roughness: 0.75 }),
     concrete: std({ map: pave.map, normalMap: pave.normalMap, roughness: 0.85, color: 0xc4c8d0 }),
+    stone: std({ map: pave.map, normalMap: pave.normalMap, roughness: 0.8, vertexColors: true }), // relief on the facades
     plastic: std({ vertexColors: true, color: 0x222428, roughness: 0.25, metalness: 0.1 }),
     fabric: std({ vertexColors: true, roughness: 0.8 }),
     cable: std({ color: 0x050506, roughness: 0.35, metalness: 0.3 }),

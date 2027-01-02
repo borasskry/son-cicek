@@ -25,7 +25,7 @@ export function worldUV(g, su = 4, sv = su) {
 export class Batcher {
   constructor() { this.groups = new Map(); }
   add(geo, mat, matrix, { uv = null, color = null } = {}) {
-    let g = geo.index ? geo.toNonIndexed() : geo.clone();
+    const g = geo.clone();
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k);
     if (matrix) g.applyMatrix4(matrix);
     if (uv) worldUV(g, uv[0], uv[1]);
@@ -47,6 +47,8 @@ export class Batcher {
       for (const g of list) if (hasColor && !g.attributes.color) {
         const arr = new Float32Array(g.attributes.position.count * 3).fill(1); g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
       }
+      // shared vertices stay shared; the few unindexed shapes in the group get a trivial index
+      for (const g of list) if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
       const merged = mergeGeometries(list, false);
       if (!merged) continue;
       merged.computeBoundingSphere();
