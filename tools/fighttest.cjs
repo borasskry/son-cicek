@@ -35,6 +35,16 @@ const { chromium, devices } = require('playwright');
     a = el('cakal', 'patlayan', -1.2); const h = P.hp; a.hp = 1; hit(a, 'heavy', 50); run(40); r.calm = P.hp === h; run(50); r.boom = h - P.hp;
     return { ok: r.zap === 'discharge' && r.zapDmg > 0 && r.plate[0] === 'hurt' && !r.plate[1] && r.then === 'broken' && r.haste > 1 && r.calm && r.boom > 0, ...r };
   });
+  await T('a barrel flies where it is hit and goes off on the robots, and only once', () => {
+    const [a, c] = stage(['hantal', 0, -6], ['cakal', 1, -6.6]), B = game.barrels; game.weapons.clear(); B.clear(); a.cd = c.cd = 99; const b = B.add(P.pos.clone().add(new V(0, 0, -1.3))), h = [a.hp, c.hp], hp = P.hp;
+    tap('attack'); run(70); const r = { dead: b.dead, hurt: [h[0] - a.hp, h[1] - c.hp], me: hp - P.hp }; B.reset(); const back = !b.dead; const b2 = B.add(P.pos.clone().add(new V(5, 0, 0))); B.orb(b2.pos.clone().setY(b2.pos.y + 0.5), 0.2); run(5); const o = b2.dead; B.clear();
+    return { ok: r.dead && r.hurt[0] > 20 && r.hurt[1] > 20 && r.me === 0 && back && o, ...r, back, orb: o };
+  });
+  await T('shooting a robot in the water shocks everybody in it, once per charge', () => {
+    const [a, c, d] = stage(['hantal', 0, -6], ['cakal', 1, -6.6], ['cakal', 7, -6]), W = game.puddles; game.barrels.clear(); W.clear(); a.cd = c.cd = d.cd = 99; W.add(a.pos.clone()); const h = [a.hp, c.hp, d.hp], po = a.poise, hp = P.hp;
+    const n = W.zap(a), again = W.zap(a), dry = W.zap(d), r = { n, again, dry, hurt: [h[0] - a.hp, h[1] - c.hp, h[2] - d.hp], poise: po - a.poise, light: c.state, me: hp - P.hp }; W.clear();
+    return { ok: n === 2 && !again && !dry && r.hurt[0] > 0 && r.hurt[1] > 0 && r.hurt[2] === 0 && c.state === 'broken' && r.me === 0, ...r };
+  });
   await T('finishers differ by robot and end with the robot down', () => { const seen = {}, left = []; for (const t of ['cakal', 'cakal', 'gozcu', 'siper', 'bickin', 'hantal', 'hantal']) { const [a] = stage([t, 0, -1.6]); game.weapons.clear(); a.hp = 20; a.breakBalance(); tap('attack'); run(1); const f = P.fin; (seen[t] ||= []).push(f ? f.name + ':' + f.beats.length : 'none'); run(130); if (!a.dead) left.push(t); if (P.fin) left.push('stuck'); } return { ok: !left.length && new Set(Object.values(seen).flat()).size >= 6, seen, left }; });
   await T('a finisher takes a third of a heavy robot', () => { const [a] = stage(['hantal', 0, -1.5]); a.breakBalance(); const h = a.hp; tap('attack'); run(120); return { ok: !a.dead && a.hp < h * 0.6 && a.state !== 'broken', hp: a.hp }; });
   await T('holding guard blocks for energy', () => { const [e] = stage(['cakal', 0, -1.4]); hold('guard', true); run(40); const en = P.energy, r = P.damage(10, e.pos, { gold: true }, e); return { ok: r === 'guard' && P.hp > 96 && P.energy < en, r, hp: P.hp }; });

@@ -104,6 +104,7 @@ Dokunmatik kontroller telefonda kendiliğinden açılır; Ayarlar'dan zorlanabil
 - **Çiçek zinciri**: 4,5 sn içinde art arda toplanan çiçekler artan bonus verir
 - Dövüş: dokunuş = hafif vuruş, basılı tutma = ağır vuruş (kombo adımına göre sert yumruk, havaya kaldırma, çevreyi süpürme), **savuşturma** (sarı parıltı), **kıl payı kaçış** (zaman yavaşlar), denge kırma ve **bitiriş**, duvara çarptırma, robotu robota fırlatma, havadan ezme, atılma yumruğu, mermiyi geri yollama
 - **Silah kapma**: yıkılan Hantal, Siper, Gözcü ve Bıçkın'ın çekici, kalkanı, topu, kılıcı birkaç vuruşluğuna PAS-7'nin olur
+- **Çevre**: varile vur, robotların üstünde patlasın; suya basan robota ateş et, hepsi çarpılsın
 - **Seçkin robotlar**: Öfkeli, Elektrikli, Zırhlı, Kararsız; her biri başka bir karşılık ister, iki kat parça verir
 - **Dövüş Denemeleri** (Arena menüsü): altı kısa kural, bronz, gümüş ve altın madalya, parça ödülü
 - **Atölye** (duraklatma menüsü): robotlardan düşen parçalarla dokuz kalıcı geliştirme
