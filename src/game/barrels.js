@@ -1,5 +1,6 @@
 // Patlayan variller: standing near the robots. Hit one and it flies where you hit it; it goes off on whatever it meets,
 // robots and PAS-7 alike. No collider: bodies shove it aside, so it can never block a way.
+// Playing together: whoever hits one says so, everybody sees it fly, the host decides when it goes off.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -33,8 +34,19 @@ export class Barrels {
   }
   ring(c, n = 5, r = 8.5) { for (let i = 0; i < n; i++) { const a = i / n * 6.28 + 0.5, p = this.fits(c.x + Math.sin(a) * r, c.y, c.z + Math.cos(a) * r); if (p) this.add(p); } }
   // back in place after a death
-  reset() { for (const b of this.list) { b.dead = false; b.m.visible = true; b.pos.copy(b.home); b.vel.set(0, 0, 0); b.fly = false; b.fuse = -1; b.m.rotation.set(0, 0, 0); } }
-  punch(b, dir, speed = 13) { b.fly = true; b.t = 0; b.vel.set(dir.x * speed, 3.2, dir.z * speed); this.g.audio.play('hitHeavy', b.pos); this.g.sparks.burst(b.pos.clone().setY(b.pos.y + 0.6), UP, new THREE.Color(2, 1.2, 0.4), 14, 6); }
+  reset() { if (this.g.net.live) return; for (const b of this.list) { b.dead = false; b.m.visible = true; b.pos.copy(b.home); b.vel.set(0, 0, 0); b.fly = false; b.fuse = -1; b.m.rotation.set(0, 0, 0); } }
+  punch(b, dir, speed = 13, by = null) { b.fly = true; b.t = 0; b.by = by; b.vel.set(dir.x * speed, 3.2, dir.z * speed); if (!by) this.tell(b, 'go', { d: [dir.x, 0, dir.z], s: speed }); this.g.audio.play('hitHeavy', b.pos); this.g.sparks.burst(b.pos.clone().setY(b.pos.y + 0.6), UP, new THREE.Color(2, 1.2, 0.4), 14, 6); }
+  // ---- shared city
+  tell(b, w, o = {}) { const N = this.g.net; if (N.live) N.emit({ k: 'env', w, i: this.list.indexOf(b), p: b.pos.toArray().map((v) => Math.round(v * 100) / 100), by: N.slot, ...o }); }
+  heard(e, p, d, from) { // p, d: checked vectors; from: the friend, when this is the host
+    const b = Number.isInteger(e.i) && this.list[e.i], N = this.g.net; if (!b || b.dead) return;
+    if (e.w === 'boom') { if (!from) { b.pos.copy(p); this.boom(b, true); } } else if (from && b.pos.distanceTo(p) > 6) return;
+    else if (e.w === 'go') { if (e.by !== N.slot && !b.fly) { b.pos.copy(p); this.punch(b, d.setY(0).normalize(), Math.min(17, Math.max(5, +e.s || 13)), from || true); } } else if (e.w === 'hit' && from) { b.by = from; b.fuse = 0.02; }
+  }
+  get used() { return this.list.flatMap((b, i) => (b.dead ? [i] : [])); }
+  gone(ids) { for (const i of ids) { const b = Number.isInteger(i) && this.list[i]; if (b && !b.dead) { b.dead = true; b.m.visible = false; } } }
+  // a slam, right where PAS-7 lands
+  slam(pos, r) { if (!this.g.net.guest) this.blast(pos, r); else for (const b of this.list) if (!b.dead && b.pos.distanceTo(pos) < r + 0.4) this.tell(b, 'hit'); }
   // PAS-7's blow: the nearest robot in that direction draws the barrel a little
   melee(pl, atk) {
     let n = 0; const f = pl.forward();
@@ -45,25 +57,29 @@ export class Barrels {
     }
     return n;
   }
-  orb(pos, r) { for (const b of this.list) if (!b.dead && Math.hypot(b.pos.x - pos.x, b.pos.z - pos.z) < 0.35 + r && pos.y > b.pos.y - 0.1 && pos.y < b.pos.y + 1.1) { this.boom(b); return true; } return false; }
-  blast(pos, r) { for (const b of this.list) if (!b.dead && b.fuse < 0 && b.pos.distanceTo(pos) < r + 0.4) b.fuse = 0.16; }
-  boom(b) { if (b.dead) return; b.dead = true; b.m.visible = false; this.g.combat.blast(b.pos.clone(), R, DMG, b); }
+  orb(pos, r) { for (const b of this.list) if (!b.dead && Math.hypot(b.pos.x - pos.x, b.pos.z - pos.z) < 0.35 + r && pos.y > b.pos.y - 0.1 && pos.y < b.pos.y + 1.1) { if (this.g.net.guest) this.tell(b, 'hit'); else this.boom(b); return true; } return false; }
+  blast(pos, r) { if (this.g.net.guest) return; for (const b of this.list) if (!b.dead && b.fuse < 0 && b.pos.distanceTo(pos) < r + 0.4) b.fuse = 0.16; }
+  boom(b, told) {
+    const g = this.g, N = g.net; if (b.dead) return; if (N.guest && !told) { b.held = true; b.vel.set(0, 0, 0); return; } // wait for the host's word
+    b.dead = true; b.m.visible = false; this.tell(b, 'boom'); const go = () => g.combat.blast(b.pos.clone(), R, DMG, b); if (N.host && b.by?.slot) N.as(b.by, go); else go();
+  }
   update(dt) {
-    const g = this.g, P = g.player, col = g.level.col; if (g.net?.on) { if (this.list.length) this.clear(); return; } // not shared between players yet
+    const g = this.g, N = g.net, P = g.player, col = g.level.col, all = N.live ? N.bodies : [P];
     for (const b of this.list) {
-      if (b.dead) continue; const far = b.pos.distanceToSquared(P.pos); b.m.visible = far < 3600; if (far > 3600) continue;
+      if (b.dead) continue; const far = b.pos.distanceToSquared(P.pos); b.m.visible = far < 3600; if (far > 3600 && !all.some((q) => b.pos.distanceToSquared(q.pos) < 3600)) continue;
+      if (b.held) { if ((b.heldT = (b.heldT || 0) + dt) > 2) { b.held = b.fly = false; b.heldT = 0; b.m.rotation.set(0, 0, 0); } continue; }
       if (b.fuse >= 0 && (b.fuse -= dt) < 0) { this.boom(b); continue; }
       if (b.fly) {
         b.t += dt; b.vel.y -= 16 * dt; b.pos.addScaledVector(b.vel, dt); b.m.rotation.y = Math.atan2(b.vel.x, b.vel.z); b.roll += dt * 13; b.m.rotation.x = b.roll;
         if (Math.random() < 0.7) g.glow.spawn(b.pos.x, b.pos.y + 0.4, b.pos.z, 0, 0.4, 0, new THREE.Color(1.8, 0.8, 0.2), 0.35, 0.2, 1, 0);
         const gy = col.groundAt(b.pos.x, b.pos.z, b.pos.y + 0.6, 0.2); let hit = b.t > 1.1 || col.resolve(b.pos.clone(), 0.35, 0.9);
-        if (b.pos.y < gy) { b.pos.y = gy; b.vel.y = Math.abs(b.vel.y) * 0.3; } if (b.pos.y < col.killY) { b.dead = true; b.m.visible = false; continue; }
+        if (b.pos.y < gy) { b.pos.y = gy; b.vel.y = Math.abs(b.vel.y) * 0.3; } if (b.pos.y < (col.killY ?? -30)) { b.dead = true; b.m.visible = false; continue; }
         for (const e of g.combat.targets()) if (Math.hypot(e.pos.x - b.pos.x, e.pos.z - b.pos.z) < (e.radius || 0.5) + 0.45 && Math.abs(e.pos.y - b.pos.y) < 2) hit = true;
-        if (hit) { g.addScore(60, 'Varil!', b.pos.clone().setY(b.pos.y + 1), '#ffb06a'); this.boom(b); } continue;
+        if (hit) { if (!b.by) g.addScore(60, 'Varil!', b.pos.clone().setY(b.pos.y + 1), '#ffb06a'); this.boom(b); } continue;
       }
       if (far < 9 && P.fighting && g.state === 'play') g.fight.teach('varil', b);
       // thrown or charging robots set it off; anyone else shoves it aside
-      for (const e of [P, ...g.enemies]) {
+      for (const e of [...all, ...g.enemies]) {
         if (e.dead || Math.abs(e.pos.y - b.pos.y) > 1) continue; const dx = b.pos.x - e.pos.x, dz = b.pos.z - e.pos.z, l = Math.hypot(dx, dz), m = (e.radius || 0.35) + 0.3; if (l >= m) continue;
         if (e.state === 'launched' || (e.state === 'strike' && e.atk?.kind === 'charge')) { this.boom(b); break; }
         const k = (m - l) / (l || 1), p = V(b.pos.x + dx * k, b.pos.y, b.pos.z + dz * k); if (Math.abs(col.groundAt(p.x, p.z, p.y + 0.4, 0.2) - b.pos.y) < 0.3) { col.resolve(p, 0.3, 0.9); b.pos.copy(p); }

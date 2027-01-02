@@ -109,7 +109,7 @@ export class Combat {
       hits++;
     }
     for (const s of g.secrets) if (s.hit(c, atk.range)) hits++;
-    g.barrels.blast(c, atk.range - 0.6);
+    g.barrels.slam(c, atk.range - 0.6);
     const col = new THREE.Color(0.25, 0.7, 1.8);
     const mesh = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(0.9), transparent: true, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
     mesh.rotation.x = -Math.PI / 2; mesh.position.copy(c).setY(c.y + 0.08); g.scene.add(mesh);

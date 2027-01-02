@@ -1,4 +1,5 @@
 // Elektrikli su: shoot a robot that stands in one of these and the current runs through everybody in the water.
+// Playing together the host's city decides; the others ask for it and are shown it.
 // Light robots lose their balance at once, heavy ones most of it. PAS-7 gets a shock too when standing in it.
 import * as THREE from 'three';
 
@@ -32,27 +33,36 @@ export class Puddles {
   at(pos) { return this.list.find((p) => Math.hypot(p.pos.x - pos.x, p.pos.z - pos.z) < R && Math.abs(p.pos.y - pos.y) < 0.7); }
   // an energy shot hit this robot: is it standing in water?
   zap(e) {
-    const p = this.at(e.pos), g = this.g; if (!p || p.rest > 0 || e.pos.y - p.pos.y > 0.5) return 0;
+    const p = this.at(e.pos), N = this.g.net; if (!p || p.rest > 0 || e.pos.y - p.pos.y > 0.5) return 0;
+    if (N.guest) { N.emit({ k: 'env', w: 'ask', i: this.list.indexOf(p), by: N.slot }); return 0; }
+    return this.fire(p);
+  }
+  heard(e, from) { const p = Number.isInteger(e.i) && this.list[e.i], N = this.g.net; if (!p) return; if (e.w === 'ask') { if (from && p.rest <= 0) N.as(from, () => this.fire(p)); } else if (!from) this.fire(p); }
+  fire(p) {
+    const g = this.g, N = g.net; if (N.host && N.live) N.emit({ k: 'env', w: 'zap', i: this.list.indexOf(p) }); let n = 0; N.own(() => { n = this.shock(p); }); return n;
+  }
+  shock(p) {
+    const g = this.g, mine = !g.net.guest;
     p.rest = REST; p.live = 1.1; let n = 0; g.audio.play('zap', p.pos); g.audio.play('crackle', p.pos); g.camera.addShake(0.2); g.combat.ringFx(p.pos, R, BLUE);
     for (const q of g.combat.targets()) {
       if (q.dead || !(Math.hypot(q.pos.x - p.pos.x, q.pos.z - p.pos.z) < R + 0.3) || Math.abs(q.pos.y - p.pos.y) > 0.6) continue;
       g.combat.arc(p.pos.clone().setY(p.pos.y + 0.1), q.chestPos(), BLUE); g.sparks.burst(q.chestPos(), V(0, 1, 0), BLUE, 22, 6);
       if (q.elite === 'elektrikli') { q.say?.('İŞLEMEZ', '#9ad8ff'); continue; }
-      n++; q.damage(12, V(0, 0, 0), 0, { kind: 'zap' }); if (q.dead || !q.takePoise || q.state === 'broken') continue;
+      n++; if (!mine) continue; q.damage(12, V(0, 0, 0), 0, { kind: 'zap' }); if (q.dead || !q.takePoise || q.state === 'broken') continue;
       if (q.T.mass < 2.5) q.breakBalance(2.4); else q.takePoise(55);
     }
     const P = g.player; if (!P.dead && this.at(P.pos) === p && P.onGround) P.damage(8, p.pos, { kind: 'boom', knock: 5 });
-    if (n) { g.addScore(50 * n, n > 1 ? `Çarpıldılar x${n}` : 'Çarpıldı!', p.pos.clone().setY(p.pos.y + 1.2), '#9ad8ff'); g.fight?.move('water'); }
+    if (n && mine) { g.addScore(50 * n, n > 1 ? `Çarpıldılar x${n}` : 'Çarpıldı!', p.pos.clone().setY(p.pos.y + 1.2), '#9ad8ff'); g.fight?.move('water'); }
     return n;
   }
   update(dt) {
-    const g = this.g; if (g.net?.on) { if (this.list.length) this.clear(); return; } // not shared between players yet
+    const g = this.g;
     for (const p of this.list) {
       const near = p.pos.distanceToSquared(g.player.pos) < 3600; p.m.visible = near; if (p.rest > 0) p.rest -= dt; if (p.live > 0) p.live -= dt; if (!near) continue;
       if (p.rest <= 0 && g.state === 'play' && !g.fight.seen.has('su') && g.time > (this.ask || 0)) { this.ask = g.time + 0.3; const e = g.enemies.find((e) => !e.dead && !e.T.fly && e.state === 'chase' && this.at(e.pos) === p); if (e) g.fight.teach('su', e); }
       const k = p.live > 0 ? 1.6 + Math.random() * 1.2 : p.rest > 0 ? 0.25 : 0.8 + Math.sin(g.time * 2.4 + p.pos.x) * 0.25;
       p.rim.material.opacity = Math.min(1, 0.6 * k); p.water.material.emissive.setRGB(0.01 * k, 0.06 * k, 0.1 * k);
-      if ((p.next -= dt) < 0) { const a = Math.random() * 6.28, b = a + 0.8 + Math.random(), r = R * 0.8; p.next = p.live > 0 ? 0.05 : p.rest > 0 ? 2 : 0.7 + Math.random() * 1.6; if (p.rest <= 0 || p.live > 0) g.combat.arc(V(p.pos.x + Math.sin(a) * r, p.pos.y + 0.08, p.pos.z + Math.cos(a) * r), V(p.pos.x + Math.sin(b) * r, p.pos.y + 0.12, p.pos.z + Math.cos(b) * r), C(0.25, 0.8, 1.5)); }
+      if ((p.next -= dt) < 0) { const a = Math.random() * 6.28, b = a + 0.8 + Math.random(), r = R * 0.8; p.next = p.live > 0 ? 0.05 : p.rest > 0 ? 2 : 0.7 + Math.random() * 1.6; if (p.rest <= 0 || p.live > 0) g.net.own(() => g.combat.arc(V(p.pos.x + Math.sin(a) * r, p.pos.y + 0.08, p.pos.z + Math.cos(a) * r), V(p.pos.x + Math.sin(b) * r, p.pos.y + 0.12, p.pos.z + Math.cos(b) * r), C(0.25, 0.8, 1.5))); }
     }
   }
 }
