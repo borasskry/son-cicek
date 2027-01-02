@@ -12,7 +12,7 @@ import { Lobby } from './lobby.js';
 import './net.css';
 
 export const MAX_PLAYERS = 4;
-const VERSION = 2, HELP_R = 2.1, HELP_T = 2.2, BLEED = 25;
+const VERSION = 3, HELP_R = 2.1, HELP_T = 2.2, BLEED = 25;
 const clampN = (v, a, b) => (Number.isFinite(+v) ? Math.max(a, Math.min(b, +v)) : a);
 const cleanName = (s) => String(s || '').replace(/[\p{C}<>&]/gu, '').trim().slice(0, 14) || 'PAS-7';
 // text from the other side: words, line breaks and bold, nothing else
@@ -126,6 +126,7 @@ export class Net {
     if (!this.live) return;
     if (m.k === 's') {
       if (Number.isFinite(m.c)) { const o = m.c - this.now; this.clockOff = this.clockOff === undefined || Math.abs(o - this.clockOff) > 1 ? o : Math.max(o, this.clockOff + (o - this.clockOff) * 0.02); }
+      if (m.v && this.g.world) { const c = this.g.world.events.cur; if (c?.net === m.v[0]) c.fastIn(m.v.slice(1)); }
       if (m.h && this.g.world) for (const [k, a, hud] of m.h) { const M = this.mission(k); if (!M) continue; if (a) M.fastIn(a); M._hud = hud; M._hudT = this.now + 0.5; }
       for (const [slot, s] of m.p || []) { const p = this.players.get(slot); if (p?.root) p.push(m.t, s, this.now); }
       for (const e of m.e || []) { const r = this.byId(e[0]); if (r?.net) r.net.push(m.t, e, this.now); }
@@ -179,6 +180,9 @@ export class Net {
       case 'boss': if (!from) this.bossStarts(false); break;
       case 'mu': { const M = from && this.mission(e.m); if (M?.acts.includes(e.a)) { this.as(from, () => M[e.a](clampN(e.i, 0, 9), from)); } break; }
       case 'ms': if (!from) { const M = this.mission(e.m); if (e.a === 'slick') M?.slick?.(v3(e.p)); else if (e.a === 'out' && e.to === this.slot) M?.out?.(); } break;
+      case 'olay': if (from && e.a === 'go') g.world?.events.cur?.go?.(); break;
+      case 'rp': if (e.by !== this.slot) { g.world?.events.cur?.passed?.(from ? from.slot : clampN(e.by, 0, 3), clampN(e.i, 0, 20)); pass(); } break;
+      case 'shout': if (!from) g.ui.toast(rich(e.t), 2); break;
       case 'tell': if (!from) this.told(e); break;
       case 'phase': if (!from) { if (g.boss) { g.boss.lastPhase = e.n; this.phase((n) => g.onBossPhase(n), e.n); } } break;
       case 'wipe': if (!from) this.wipe(); break;
@@ -262,6 +266,7 @@ export class Net {
     };
     e.control = () => {}; e.launch = (dir, v = 13, x) => me.emit({ k: 'launch', id, d: arr(dir), v: r2(v), x: x ? 1 : 0 }); e.parried = (f = !e.atk?.next) => me.emit({ k: 'parry', id, f: f ? 1 : 0 });
   }
+  shout(t) { if (this.host && this.live) this.emit({ k: 'shout', t }); }
   // carried weapons: what flies out of a friend's hand
   disc(d, to) { if (this.live) this.emit({ k: 'disc', by: this.slot, d: arr(d), to: to === this.g.boss && to ? 'boss' : to?.nid ?? -1 }); }
   bolt(P, d) { if (this.live) this.emit({ k: 'shot', by: this.slot, p: arr(P.pos), d: [d.x, d.y, d.z].map(r2), b: 1 }); }
@@ -333,7 +338,7 @@ export class Net {
   // ---------------------------------------------------------------- the world: one picture, applied as often as it comes
   picture() {
     const g = this.g, W = g.world, b = g.boss;
-    return { d: [...this.deadIds()], f: g.flowers.filter((f) => !f.alive).map((f) => this.flowerId(f)), y: W.yards.map((y) => (y.locked ? 1 : 0) | (y.cleared ? 2 : 0) | (y.taken ? 4 : 0)), s: g.secrets.map((s) => (s.broken ? 1 : 0)), b: b ? (b.active ? 1 : 0) | (b.dead ? 2 : 0) : 0, m: Object.fromEntries(W.missions.map((m) => [m.y.key, m.netSnap()])), a: g.enemies.filter((e) => typeof e.nid === 'string' && e.alive).map((e) => e.nid) };
+    return { d: [...this.deadIds()], f: g.flowers.filter((f) => !f.alive).map((f) => this.flowerId(f)), y: W.yards.map((y) => (y.locked ? 1 : 0) | (y.cleared ? 2 : 0) | (y.taken ? 4 : 0)), s: g.secrets.map((s) => (s.broken ? 1 : 0)), b: b ? (b.active ? 1 : 0) | (b.dead ? 2 : 0) : 0, m: Object.fromEntries(W.missions.map((m) => [m.y.key, m.netSnap()])), a: g.enemies.filter((e) => typeof e.nid === 'string' && e.alive).map((e) => e.nid), v: W.events.desc() };
   }
   deadIds() { const g = this.g; for (const e of g.enemies) if (e.dead && e.nid != null) this.kills.add(e.nid); for (const i of g.deadSpawns) this.kills.add(i); return this.kills; }
   world(w) {
@@ -347,6 +352,7 @@ export class Net {
     for (const id of w.f || []) { const f = this.flowerById(id); if (f?.alive) this.pick(f); }
     (w.s || []).forEach((v, i) => { if (v && g.secrets[i] && !g.secrets[i].broken) g.secrets[i].breakBarricade(!this.near(g.secrets[i].bar || g.player.pos, 40)); });
     for (const M of W.missions) { const s = w.m?.[M.y.key]; if (s) { const key = JSON.stringify(s); if (M._netKey !== key) { M._netKey = key; M.netRestore(s); } } }
+    W.events.built(w.v);
     // robots that left without falling (a thief, bugs after a lost round)
     if (w.a) { const A = new Set(w.a); g.enemies = g.enemies.filter((e) => { if (typeof e.nid !== 'string' || e.dead || A.has(e.nid)) return true; e.alive = false; e.dispose(); return false; }); }
     if (w.b & 2 && g.boss && !g.boss.dead) { const b = g.boss; b.hp = 0; b.dead = true; b.deadT = 0; b.active = true; if (b.beam) b.beam.visible = false; g.onBossDefeated(b); }
@@ -434,7 +440,7 @@ export class Net {
     if (this.guest) { this.link.send({ k: 'p', t, p: this.mine(), ev: ev.length ? ev : undefined }, this.hostId); if (this.pose) this.pose.land = 0; return; }
     if (!this.players.size) return;
     const e = g.enemies.filter((q) => !q.dead && q.nid != null && (!g.world || g.world.awake(q.pos))).map((q) => this.row(q)), b = g.boss;
-    const m = { k: 's', t, c: r2(g.time), h: this.hot(), p: [[0, this.mine()], ...this.others.filter((q) => q.raw).map((q) => [q.slot, q.raw])], e, ev: ev.length ? ev : undefined };
+    const m = { k: 's', t, c: r2(g.time), h: this.hot(), v: g.world?.events.desc() ? [g.world.events.n, ...g.world.events.cur.fast()] : undefined, p: [[0, this.mine()], ...this.others.filter((q) => q.raw).map((q) => [q.slot, q.raw])], e, ev: ev.length ? ev : undefined };
     if (b?.active && !b.dead) m.b = ['boss', r2(b.pos.x), r2(b.pos.y), r2(b.pos.z), r2(b.yaw), r2(b.vel.x), r2(b.vel.z), b.state, r2(b.t), Math.round(b.hp), r2(b.atkP || 0), b.open ? 16 : 0, Math.round(b.poise || 0), b.atkType || 'slam', b.beam?.visible ? r2(b.beam.rotation.y) : null];
     this.wT = (this.wT || 0) + 1; if (this.wT % 4 === 0) { const w = this.picture(), k = JSON.stringify(w); if (k !== this.wKey || !(this.wNext > now)) { this.wKey = k; this.wNext = now + 2.5; m.w = w; } }
     this.link.send(m); if (this.pose) this.pose.land = 0;

@@ -1,5 +1,5 @@
 // The five district missions across two tabs: the guest does the work, the host's city has to follow, and back.
-// Usage: node tools/coopmission.cjs [url] [screenshot dir] [query=net=local] [only=blackout|thief|valves|storm|seed]
+// Usage: node tools/coopmission.cjs [url] [screenshot dir] [query=net=local] [only=blackout|thief|valves|storm|seed|events]
 const { chromium } = require('playwright');
 const url = process.argv[2] || 'http://localhost:4173/', shots = process.argv[3] && process.argv[3] !== '-' ? process.argv[3] : null, query = process.argv[4] || 'net=local';
 let bad = 0; const ok = (c, t, x = '') => { console.log((c ? 'ok   ' : 'FAIL ') + t, x); if (!c) bad++; };
@@ -59,6 +59,16 @@ let bad = 0; const ok = (c, t, x = '') => { console.log((c ? 'ok   ' : 'FAIL ') 
     await ev(G, `${m}.hide(${m}.lk[0])`); ok(await wf(H, 'game.net.others[0].hidden'), 'saklandığı görülüyor'); await wait(300); await shot(G, 'dolap'); await ev(G, `${m}.unhide()`);
     for (let i = 0; i < 3; i++) await ev(G, `${m}.act('take', ${i})`); ok(await wf(G, `${m}.carried === 3`), 'sigortalar toplandı'); for (let i = 0; i < 3; i++) { await ev(i === 1 ? H : G, `${m}.act('insert')`); await wait(350); }
     ok(await wf(H, `${m}.s.phase === 2`), 'güç geldi'); ok(await wf(G, '!game.gate && game.enemies.some((e) => e.type === "avci" && e.net)', 5000), 'Avcı misafirde dövüşe hazır'); await wait(500); await shot(G, 'avci'); await ev(H, `${m}.foe.damage(1e6, null, 0, { kind: 'finisher' })`); await both('factory', 'santral görevi bitti');
+  }
+  if (run('events')) {
+    const c = 'game.world.events.cur'; await go(H, -36, 0.1, 50); await go(G, -36, 0.1, 54); await ev(H, `(game.world.events.wait = 1e9, game.world.events.start('kargo'), 1)`); ok(await wf(G, `${c}?.id === 'kargo'`), 'kapsül misafire de düştü');
+    const a = await ev(H, `[${c}.at.x, ${c}.at.y, ${c}.at.z]`); ok(await wf(H, `${c}.fall <= 0`) && await wf(G, `${c}.fall <= 0`), 'yere indi'); await go(G, a[0] + 1.6, a[1] + 0.1, a[2] + 1.6); ok(await wf(H, `${c}.open > 0.1`), 'misafir kilidi açıyor'); ok(await wf(G, `game.enemies.filter((e) => typeof e.nid === 'string' && !e.dead).length >= 2 && ${c}.open > 0.15`), 'yağmacılar misafirde'); await shot(G, 'kapsul');
+    await ev(H, `${c}.open = 0.98`); ok(await wf(H, `${c}.got > 0`) && await wf(G, `${c}.got > 0 && game.weapons.ground.length > 0`), 'kapsül iki tarafta açıldı'); await ev(H, `${c}.gone = true`); ok(await wf(G, `!${c}`), 'kapsül kalktı');
+    await go(H, -36, 0.1, 50); await ev(H, `(() => { const E = game.world.events; for (const e of game.enemies) if (typeof e.nid === 'string') e.update = () => {}; for (let i = 0; i < 9 && E.cur?.id !== 'yaris'; i++) E.start('yaris'); })()`); ok(await wf(G, `${c}?.id === 'yaris'`), 'yarış misafirde'); const b = await ev(H, `[${c}.at.x, ${c}.at.z]`);
+    await go(H, b[0] + 1, 0.1, b[1]); await go(G, b[0] - 1, 0.1, b[1]); await wait(300); await ev(G, `${c}.call.use ? ${c}.call.use() : ${c}.call.interact()`); ok(await wf(H, `${c}.phase === 2`, 6000) && await wf(G, `${c}.phase === 2 && ${c}.in`, 6000), 'misafir yarışı başlattı');
+    const n = await ev(G, `${c}.route.length`); await wait(300); ok(await wf(H, `/sıradasın/.test(game.world.hud.el?.textContent || document.body.textContent)`), 'sıralama görünüyor'); await shot(G, 'yaris');
+    for (let i = 0; i < n; i++) { const r = await ev(G, `${c}.route[${i}] && [${c}.route[${i}].x, ${c}.route[${i}].z]`); await go(G, r[0], 0.1, r[1]); if (!(await wf(G, `${c}.i > ${i}`, 3000))) { ok(0, 'halka ' + i); break; } }
+    ok(await wf(H, `${c}.win === 1`) && await wf(G, `${c}.win === 1`), 'misafir yarışı kazandı');
   }
   ok(!errs.length, 'konsol temiz', errs.slice(0, 6).join('\n')); await b_.close(); console.log(bad ? `${bad} sorun` : 'hepsi geçti'); process.exit(bad ? 1 : 0);
 })();
