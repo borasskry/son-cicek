@@ -224,6 +224,11 @@ export class Combat {
     g.sparks.burst(c, new THREE.Vector3(0, 1, 0), new THREE.Color(2.2, 1.2, 0.4), 50, 11, 1.5); g.glow.burst(c, new THREE.Color(1.8, 0.6, 0.15), 40, 7, 0.7, 0.3, -1); g.glow.burst(c, new THREE.Color(0.3, 0.26, 0.24), 24, 3, 1.4, 0.5, 1);
     g.audio.play('explode', pos); g.camera.addShake(0.5 * Math.min(1, 7 / Math.max(3, pos.distanceTo(P.pos))));
   }
+  // small ring around PAS-7 that shakes nearby robots (workshop upgrades)
+  pulse(pos, r, dmg, kind, color, skip) {
+    const c = pos.clone(); this.ringFx(c, r, color); this.game.audio.play(kind === 'zap' ? 'zap' : 'slam', c);
+    for (const e of this.targets()) { if (e === skip || Math.abs(e.pos.y - c.y) > 1.6) continue; const d = e.pos.clone().sub(c).setY(0), l = d.length(); if (l - (e.radius || 0.5) < r) { e.damage(dmg, d.multiplyScalar(1 / (l || 1)), 5, { kind }); if (kind === 'zap') this.arc(c.clone().setY(c.y + 0.9), e.chestPos(), color); } }
+  }
   ringFx(pos, radius, color) {
     const mesh = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 48), new THREE.MeshBasicMaterial({ color, transparent: true, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
     mesh.rotation.x = -Math.PI / 2; mesh.position.copy(pos).setY(pos.y + 0.08); this.game.scene.add(mesh); this.waves.push({ mesh, t: 0, radius, dmg: 0, pos: pos.clone(), hit: true, friendly: true });

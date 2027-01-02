@@ -185,6 +185,7 @@ export class AudioEngine {
       case 'finishUp': this.noise(0.35, 0.16, t, out, 'bandpass', 300, 2400, 2, 0.15); this.osc('sawtooth', 70, 240, 0.35, 0.07, t, out, { filter: this.lp(900) }); break;
       case 'finisher': this.noise(0.35, 0.5, t, out, 'lowpass', 5000, 150, 0.8); this.osc('sine', 110, 28, 0.6, 0.7, t, out); this.osc('sine', 740, 720, 0.7, 0.07, t, wet); this.noise(0.05, 0.3, t, out, 'highpass', 4000, 4000, 1, 0.001); break;
       case 'bullrush': this.osc('sawtooth', 60, 130, 1, 0.16, t, out, { filter: this.lp(600) }); this.noise(0.9, 0.14, t, out, 'lowpass', 700, 300, 1, 0.1); break;
+      case 'part': this.osc('triangle', 1760 + R() * 300, 2400, 0.07, 0.05, t, this.sfx); break;
       case 'mend': this.osc('sine', 700, 1050, 0.3, 0.05, t, out); this.osc('sine', 1400, 2100, 0.3, 0.02, t + 0.05, wet); break;
       case 'empty': this.osc('square', 200, 180, 0.04, 0.05, t, out, { filter: this.lp(900) }); break;
       case 'pickup': {
