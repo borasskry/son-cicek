@@ -23,7 +23,7 @@ import { Flower, FLOWER_TYPES } from '../entities/flower.js';
 import { NotePickup, HoloProjector, Checkpoint, Wreck } from '../entities/interactables.js';
 import { SecretArea } from '../entities/secret.js';
 import { buildRobot, robotMaterials } from '../entities/robotModel.js';
-import { preloadModels } from '../entities/glbRig.js';
+import { preloadModels, preloadLazy } from '../entities/glbRig.js';
 import { LEVELS, STORY } from './levels.js';
 import { CITY } from './world.js';
 import { OpenWorld } from './openworld.js';
@@ -131,7 +131,7 @@ export class Game {
     this.ui.setLoading(1, 'Hazır'); await nextFrame();
     this.last = performance.now();
     this._hideLoadingAfterFrame = true; // hidden once the first frame (post chain compile) is on screen
-    requestAnimationFrame((t) => this.loop(t));
+    requestAnimationFrame((t) => this.loop(t)); setTimeout(preloadLazy, 4000); // the rarer robots arrive while the menu is up
     if (lv) { this.startLevel(Math.max(0, Math.min(this.levels.length - 1, +lv - 1)), { skipIntro: this.params.has('skip') }); }
     else this.toMenu(true);
   }

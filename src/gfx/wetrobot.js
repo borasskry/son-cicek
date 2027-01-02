@@ -1,6 +1,8 @@
 // Rain-wet robot metal: beaded droplets, drops sliding down with glossy trails, and
 // glossier up-facing surfaces. Injected into MeshStandardMaterial (needs a normalMap for uv + tbn).
-export const WET = { time: { value: 0 } };
+import { Color } from 'three';
+// rim: sky light catching the silhouette, set per district (gfx/lighting.js), so robots stand out from the dark street
+export const WET = { time: { value: 0 }, rim: { value: new Color(0.3, 0.36, 0.48) } };
 
 const HEAD = /* glsl */ `
 uniform float uWetTime;
@@ -35,19 +37,23 @@ vec4 wDrops(vec2 uv, float t) {
 }
 `;
 
-export function makeRobotWet(material, amount = 1) {
+// space 'uv': droplets follow the texture (tiling metal). 'bind': they follow the body itself, for atlas-textured robots
+export function makeRobotWet(material, amount = 1, space = 'uv', scale = 1) {
+  const bind = space === 'bind', UV = bind ? 'vWetUv' : 'vNormalMapUv';
   material.onBeforeCompile = (sh) => {
     sh.uniforms.uWetTime = WET.time;
-    sh.uniforms.uWetAmt = { value: amount };
+    sh.uniforms.uWetAmt = { value: amount }; if (bind) { sh.uniforms.uWetScale = { value: scale }; sh.uniforms.uRim = WET.rim; }
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying float vWetUp;')
+      .replace('#include <common>', '#include <common>\nvarying float vWetUp;' + (bind ? '\nvarying vec2 vWetUv; uniform float uWetScale;' : ''))
+      .replace('#include <begin_vertex>', '#include <begin_vertex>' + (bind ? `\n  vWetUv = vec2(atan(position.x, position.z) * 0.45, position.y * 1.15) * uWetScale;` : ''))
       .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\n  vWetUp = normalize((modelMatrix * vec4(objectNormal, 0.0)).xyz).y;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + HEAD)
+      .replace('#include <common>', '#include <common>\n' + HEAD + (bind ? '\nvarying vec2 vWetUv; uniform vec3 uRim;' : ''))
+      .replace('#include <opaque_fragment>', (bind ? '  { float rimF = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0); outgoingLight += uRim * (rimF * rimF * rimF) * (0.3 + 0.7 * wUp); }\n' : '') + '#include <opaque_fragment>')
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-  vec4 wD = wDrops(vNormalMapUv, uWetTime);
+  vec4 wD = wDrops(${UV}, uWetTime);
   // fade sub-pixel droplets out instead of letting them shimmer
-  float wAA = 1.0 - smoothstep(0.25, 0.6, length(fwidth(vNormalMapUv * 10.0)));
+  float wAA = 1.0 - smoothstep(0.25, 0.6, length(fwidth(${UV} * 10.0)));
   float wUp = clamp(vWetUp * 0.5 + 0.5, 0.0, 1.0);
   float wMask = clamp(wD.z, 0.0, 1.0) * wAA * uWetAmt;
   float wTrail = wD.w * wAA * uWetAmt;
@@ -58,6 +64,6 @@ export function makeRobotWet(material, amount = 1) {
   vec2 wSlope = wD.xy * wAA * uWetAmt * 0.9;`)
       .replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale;\n  mapN.xy = mix(mapN.xy, wSlope, clamp(wMask * 1.3, 0.0, 1.0));');
   };
-  material.customProgramCacheKey = () => 'rwet';
+  material.customProgramCacheKey = () => 'rwet' + (bind ? 'b' : '');
   return material;
 }

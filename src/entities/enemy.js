@@ -73,7 +73,7 @@ export class Enemy {
     this.alert = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTexture('!'), transparent: true, depthTest: false, color: new THREE.Color(2, 2, 2) }));
     this.alert.scale.setScalar(0.5); this.alert.position.y = T.height + 0.6; this.alert.visible = false; this.root.add(this.alert);
     this.lastSeen = this.pos.clone(); this.seeT = 0; this.sees = false; this.orbitA = Math.random() * Math.PI * 2; this.dodgeCd = 0;
-    if (T.guard) {
+    if (T.guard && !this.rig.hasShield) { // a model that carries its own shield raises it itself (block: true below)
       // carried in front of the chest (stable whatever the arm animation does); the left arm reaches to it
       this.shield = shieldMesh(this.mats); this.rig.parts.chest.add(this.shield); this.guardBroken = 0;
     }
@@ -275,6 +275,7 @@ export class Enemy {
     this.anim.update(dt, {
       speed: hs * (T.attack === 'lunge' ? 0.8 : 1.2), onGround: true, attack: this.attackP, attackType, attackSide: T.ranged ? -1 : 1, // the cannon is the right arm
       gait: this.type === 'cakal' ? 'prowl' : this.type === 'hantal' ? 'heavy' : null,
+      block: this.rig.hasShield && this.guarding(), stunned: this.state === 'broken',
       hurt: this.state === 'hurt', dead: this.dead, tilt: Math.sin(g.time * 3 + this.home.x) * 0.12,
     });
     if (this.shield) {
