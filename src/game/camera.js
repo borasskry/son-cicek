@@ -36,13 +36,15 @@ export class FollowCamera {
     if (input.pressed('recenter')) this.swing = 0.35;
     if (this.swing > 0) { this.swing -= dt; this.yaw = dampAngle(this.yaw, player.yaw + Math.PI, 14, dt); }
     this.target.copy(player.pos).setY(player.pos.y + 1.05);
+    if (player.fin && !player.fin.done) { const e = player.fin.e.pos; this.target.x = (e.x + player.pos.x) / 2; this.target.z = (e.z + player.pos.z) / 2; } // both in the picture
     this.smoothTarget.x = damp(this.smoothTarget.x, this.target.x, 14, dt);
     this.smoothTarget.z = damp(this.smoothTarget.z, this.target.z, 14, dt);
     this.smoothTarget.y = damp(this.smoothTarget.y, this.target.y, 7, dt);
     const dir = new THREE.Vector3(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     const origin = this.smoothTarget.clone().addScaledVector(right, 0.35);
-    let want = this.dist + this.distBoost;
+    if (player.fin && auto) this.yaw += dt * 0.55;
+    let want = (this.dist + this.distBoost) * (player.fin ? 0.78 : 1);
     const hit = col.raycast(origin, dir, want + 0.3, 'cam');
     if (hit < want + 0.3) want = Math.max(0.7, hit - 0.3);
     this.curDist = want < this.curDist ? want : damp(this.curDist, want, 3, dt);
@@ -51,7 +53,7 @@ export class FollowCamera {
     const gy = col.groundAt(this.cam.position.x, this.cam.position.z, this.cam.position.y, 0.1);
     if (isFinite(gy) && this.cam.position.y < gy + 0.25) this.cam.position.y = gy + 0.25;
     // speed opens the lens a little
-    const fov = 55 + (player.dashT > 0 ? 8 : player.sprinting ? 5 : 0);
+    const fov = 55 + (player.fin ? -7 : player.dashT > 0 ? 8 : player.sprinting ? 5 : 0);
     if (Math.abs(this.cam.fov - fov) > 0.02) { this.cam.fov = damp(this.cam.fov, fov, player.dashT > 0 ? 14 : 5, dt); this.cam.updateProjectionMatrix(); }
     this.cam.lookAt(origin.x, origin.y + 0.1 + this.lookUp, origin.z);
     this.fill.position.lerpVectors(this.cam.position, player.pos, 0.35).setY(player.pos.y + 1.8);
