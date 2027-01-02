@@ -1,6 +1,7 @@
 // BASINÇ (Kanal Mahallesi). Three valves out on the water, each reached in its own way: drifting rafts, planks that
 // sink under you, a geyser that throws you up to a tower. Opening the first starts the pressure clock; all three have
 // to be open before it runs out. Then the cistern drains and the flower rises.
+import { mergeStatic } from '../gfx/merge.js';
 import * as THREE from 'three';
 import { Mission, V, C } from './mission.js';
 
@@ -45,7 +46,7 @@ export class Valves extends Mission {
   raft(x, z, ph, dir, amp) {
     const r = new THREE.Group(); this.add(r); const M = this.g.level.mats; this.mesh(r, M.crate, 0, -0.1, 0, 1.9, 0.2, 1.9); for (const s of [-1, 1]) { const b = this.mesh(r, this.rust, s * 0.6, -0.34, 0, 0.5, 1.9, 0.5, new THREE.CylinderGeometry(0.5, 0.5, 1, 12)); b.rotation.x = Math.PI / 2; }
     const lamp = new THREE.MeshBasicMaterial({ color: C(0.4, 2.4, 1.9) }); for (const a of [-1, 1]) for (const b of [-1, 1]) this.mesh(r, lamp, a * 0.88, 0.03, b * 0.88, 0.09, 0.07, 0.09);
-    return { r, x, z, ph, dir, amp, b: this.mover(x, -0.02, z, 1.9, 0.2, 1.9, { cam: false }) };
+    mergeStatic(r); return { r, x, z, ph, dir, amp, b: this.mover(x, -0.02, z, 1.9, 0.2, 1.9, { cam: false }) };
   }
   fence(c, a, b, alongX) { // both banks of the channel from a to b, and the far end
     const root = new THREE.Group(), boxes = [], M = this.g.level.mats, w = 2.75; this.add(root);

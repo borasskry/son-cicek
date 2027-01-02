@@ -1,5 +1,6 @@
 // Eastern blocks: the old fun fair (144,0) with a Ferris wheel you can ride, and the greenhouse (144,72) where the
 // last seed is planted (missions/seed.js). Block-local coordinates, pavement at y 0.15.
+import { mergeStatic } from '../gfx/merge.js';
 import * as THREE from 'three';
 import { mat4 } from './batch.js';
 import * as P from './props.js';
@@ -38,6 +39,7 @@ export function buildFair(level, f) {
     for (const s of [-1, 1]) b(s * 1.1, 1.35, 0, 0.07, 2.7, 0.07, M.darkMetal);
     b(0, 2.7, 0, 2.6, 0.12, 2.3); f.group.add(c); cabins.push({ root: c, box: null });
   }
+  for (const o of [rim, ...cabins.map((c) => c.root)]) mergeStatic(o);
   level.wheel = { rim, cabins, a: 0 };
   // boarding deck under the wheel
   P.addBox(f, M.crate, ox, 0.15, oz + 3.4, 3.4, 0.9, 2.2, 0, { collide: true, uv: [1, 1] }); P.addBox(f, M.crate, ox, 0.15, oz + 5.1, 3.4, 0.45, 1.2, 0, { collide: true, uv: [1, 1] });
@@ -58,6 +60,7 @@ export function buildFair(level, f) {
     const pole = new THREE.Mesh(G.cyl, M.darkMetal); pole.scale.set(0.07, 3.8, 0.07); pole.position.y = 0.9; h.add(pole);
     h.position.set(Math.cos(a) * 3.1, 1.5, Math.sin(a) * 3.1); h.rotation.y = -a; car.add(h); horses.push(h);
   }
+  mergeStatic(car);
   level.carousel = { root: car, horses }; f.pool.add(new THREE.Vector3(cx, 3.6, cz), '#ffb0a0', 26, 14);
   // --- tents, stalls, wagons
   for (const [x, z, c, w] of [[-15, -13, 0xb84a5a, 6], [14, 14, 0x3f7a9a, 6.4], [1, 16, 0xc79a3a, 5]]) {
