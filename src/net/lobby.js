@@ -31,6 +31,10 @@ export class Lobby {
     const g = this.g, net = this.net;
     if (a === 'coop') { g.ui.open('coop'); this.refresh(); this.status(''); return; }
     if (a === 'coopBack') { if (net.on) { net.close(true); this.status(''); } else g.ui.back(); return; }
+    if (a === 'coopReturn') {
+      const r = net.room; if (!r) { this.refresh(); return; } this.codeIn.value = r.code; if (r.role === 'guest') { this.action('coopJoin'); return; }
+      this.status('Oda yeniden açılıyor…'); if (await net.open('host', r.code)) { this.status(''); g.continueGame(); } return;
+    }
     if (a === 'coopGiveUp') { net.giveUp(); return; }
     if (a === 'coopShare') { this.share(); return; }
     if (a === 'coopHost') { this.keepName(); this.status('Oda açılıyor…'); if (await net.open('host')) this.status('Kodu arkadaşlarına söyle ya da davet et. Beklemeden başlayabilirsin, sonradan da katılabilirler.'); return; }
@@ -53,6 +57,7 @@ export class Lobby {
     if (!this.el) return; const net = this.net, on = net.on, p = $('.co-pause');
     this.el.classList.toggle('in-room', on && (net.host || !!net.hostId)); this.el.classList.toggle('busy', on); this.el.classList.toggle('guest', net.guest);
     $('[data-act=coopBack]').textContent = on ? (net.host ? 'Odayı Kapat' : 'Vazgeç') : 'Geri';
+    const r = net.room, b = $('[data-act=coopReturn]'); b.classList.toggle('hidden', !r); if (r) b.textContent = `Odaya geri dön · ${r.code}`;
     $('.co-code').textContent = net.code || ''; $('[data-act=coopContinue]').classList.toggle('hidden', !this.g.save.run);
     const list = $('.co-list'); list.replaceChildren();
     if (on) for (const q of net.roster()) { const li = document.createElement('li'); li.style.setProperty('--c', SLOTS[q.slot]?.css); li.textContent = q.name || '…'; if (!q.slot) { const s = document.createElement('small'); s.textContent = 'oda sahibi'; li.append(s); } list.append(li); }
@@ -77,7 +82,7 @@ export class Lobby {
     list.forEach((q, i) => { const e = this.team.children[i]; if (!e) return; e.lastElementChild.style.setProperty('--k', q.dead ? 0 : Math.max(0, Math.min(1, q.hp / q.maxHp))); e.classList.toggle('down', q.dead); });
   }
   bubble(p, n) { if (p?.tag && SAY[n]) { p.say = SAY[n]; p.sayT = this.net.now + 3; } }
-  quiet(on) { this.note.classList.toggle('on', on); }
+  quiet(t) { if (t) this.note.textContent = t; this.note.classList.toggle('on', !!t); }
   down(on) { document.body.classList.toggle('net-down', on); $('#dead').classList.toggle('coop-down', on); if (!on) { $('.dead-sub').textContent = 'Yeniden başlatılıyor…'; this._d = ''; } }
   downText(sec, hope) { const t = hope ? `Arkadaşın yanına gelip seni kaldırabilir · ${sec}` : 'Yeniden başlatılıyor…'; if (t !== this._d) { this._d = t; $('.dead-sub').textContent = t; $('#dead').classList.toggle('coop-down', hope); } }
 }

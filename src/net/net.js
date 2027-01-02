@@ -12,9 +12,12 @@ import { Lobby } from './lobby.js';
 import './net.css';
 
 export const MAX_PLAYERS = 4;
-const VERSION = 3, HELP_R = 2.1, HELP_T = 2.2, BLEED = 25;
+const LOST = 90, RETRY = 9, KEEP = 30 * 60e3; // a lost line: seconds to keep trying, seconds between attempts; a room can be returned to for half an hour
+const VERSION = 4, HELP_R = 2.1, HELP_T = 2.2, BLEED = 25;
 const clampN = (v, a, b) => (Number.isFinite(+v) ? Math.max(a, Math.min(b, +v)) : a);
 const cleanName = (s) => String(s || '').replace(/[\p{C}<>&]/gu, '').trim().slice(0, 14) || 'PAS-7';
+// kept for this tab alone (reloads included); two tabs are two players
+const tab = (k, v) => { try { if (v !== undefined) sessionStorage.setItem(k, v); return sessionStorage.getItem(k); } catch { return v ?? null; } };
 // text from the other side: words, line breaks and bold, nothing else
 const rich = (s) => String(s ?? '').slice(0, 300).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/&lt;(\/?b|br)&gt;/g, '<$1>');
 const v3 = (a) => new THREE.Vector3(clampN(a?.[0], -999, 999), clampN(a?.[1], -999, 999), clampN(a?.[2], -999, 999));
@@ -28,7 +31,7 @@ const FX = ['shockwave', 'enemyShoot', 'telegraph', 'rootSpike', 'cue', 'arc', '
 
 export class Net {
   constructor(g) {
-    this.g = g; this.role = null; this.players = new Map(); this.link = null; this.out = []; this.late = []; this.acc = 0; this.lobby = new Lobby(this);
+    this.g = g; this.role = null; this.players = new Map(); this.link = null; this.out = []; this.late = []; this.acc = 0; this.gone = new Map(); this.uid = null; this.lobby = new Lobby(this);
     this.tags = document.createElement('div'); this.tags.id = 'netTags'; document.getElementById('hud').append(this.tags);
   }
   get on() { return !!this.role; }
@@ -43,28 +46,45 @@ export class Net {
   get bodies() { return [this.g.player, ...this.others]; }
 
   // ---------------------------------------------------------------- opening and closing
+  // who I am to the host across reloads and lost lines; the other guests never see it
+  get me() { return (this.uid ||= tab('sc-id') || tab('sc-id', [...crypto.getRandomValues(new Uint32Array(3))].map((v) => v.toString(36)).join(''))); }
+  // the room I was in a moment ago (the page was reloaded, the phone threw it away)
+  get room() { let r = null; try { r = JSON.parse(tab('sc-room')); } catch { /* none */ } r ||= this.g.save.netRoom; return r && !this.on && Date.now() - r.t < KEEP && (r.role !== 'host' || this.g.save.run) ? r : null; }
+  remember() { this.g.save.netRoom = { code: this.code, role: this.role, t: Date.now() }; tab('sc-room', JSON.stringify(this.g.save.netRoom)); this.keepT = 60; this.g.writeSave(); }
+  forget() { tab('sc-room', 'null'); if (this.g.save.netRoom) { this.g.save.netRoom = null; this.g.writeSave(); } }
   async open(role, code) {
     this.close(); this.role = role; this.code = code || newCode(); this.slot = 0; this.live = false; this.hostId = null; this.lastHost = this.now; this.out = []; this.players.clear(); this.noRun = role === 'guest';
     const kind = this.g.params.get('net'), my = (this.ticket = (this.ticket || 0) + 1);
     let link; try { link = await openLink(this.code, role === 'host', kind); } catch (e) { if (my === this.ticket) { this.role = null; this.lobby.failed(e); } return false; }
     if (my !== this.ticket) { link.close(); return false; }
+    this.wire(link); this.hookInput(); this.lobby.refresh(); return true;
+  }
+  wire(link) {
     this.link = link; link.onMsg = (id, m) => { try { this.receive(id, m); } catch (e) { console.warn('[net] mesaj', m?.k, e); } };
     link.onJoin = (id) => { if (this.guest) this.hello(id); }; link.onLeave = (id) => this.left(id);
     for (const id of link.peers) link.onJoin(id);
-    this.hookInput(); this.lobby.refresh(); return true;
   }
-  hello(id) { this.link.send({ k: 'hi', v: VERSION, name: this.name }, id); }
+  // back: I was in the city already, send me in again
+  hello(id) { this.link.send({ k: 'hi', v: VERSION, name: this.name, u: this.me, back: this.live ? 1 : 0 }, id); }
+  // guest: nothing from the host. The city stays on screen while the line is tried again and again.
+  lose() { if (!this.lost) { this.lost = this.now; this.again = this.now + RETRY; this.lobby.quiet('Bağlantı koptu, yeniden bağlanılıyor…'); } }
+  found() { this.lost = 0; this.lobby.quiet(''); }
+  async relink() {
+    const my = this.ticket, old = this.link; this.again = this.now + RETRY * 1.6; if (this.linking) return; this.linking = true;
+    try { old?.close(); const l = await openLink(this.code, false, this.g.params.get('net')); if (my !== this.ticket || !this.lost) { l.close(); return; } this.wire(l); } catch { /* next time */ } finally { this.linking = false; }
+  }
   close(tell) {
     this.ticket = (this.ticket || 0) + 1;
     if (this.link) { if (tell) this.link.send({ k: 'end' }); const l = this.link; setTimeout(() => l.close(), tell ? 250 : 0); }
+    if (tell) this.forget(); this.lost = 0; this.gone.clear(); this.sleepless(false); this.lobby.quiet('');
     this.link = null; this.unhook(); for (const p of this.players.values()) p.dispose?.(); this.players.clear();
     this.role = null; this.live = false; this.help = null; this.late = []; this.g.noSlow = false; this.g.ui.show('dead', false); this.lobby.refresh();
   }
   // the other side is gone: the city stays as it is and goes on alone
   alone(why) { const inGame = this.live; this.close(); if (inGame) { this.g.ui.toast(why + '<br>Tek başına devam ediyorsun', 4.5); if (this.g.state === 'dead') this.g.deadTimer = Math.min(this.g.deadTimer, 2); } else this.lobby.failed(new Error('gone')); }
-  left(id) {
-    if (this.guest) { if (id === this.hostId) this.alone('Oda kapandı.'); return; }
-    const p = this.players.get(id); if (!p) return; p.dispose?.(); this.players.delete(id); this.announce(); if (this.live) this.g.ui.toast(`<b>${p.name}</b> ayrıldı`, 2.5);
+  left(id, bye) {
+    if (this.guest) { if (id === this.hostId) { if (this.live || this.joining) this.lose(); else { this.hostId = null; this.lobby.refresh(); this.lobby.status('Oda sahibiyle bağlantı koptu, bekleniyor…', true); } } return; }
+    const p = this.players.get(id); if (!p) return; if (!bye && p.uid) this.gone.set(p.uid, { slot: p.slot, name: p.name, t: this.now }); p.dispose?.(); this.players.delete(id); this.announce(); if (this.live) this.g.ui.toast(`<b>${p.name}</b> ${bye ? 'ayrıldı' : 'bağlantısı koptu. Dönerse yeri hazır'}`, 2.5);
   }
   roster() { return [{ slot: 0, name: this.host ? this.name : this.hostName }, ...[...this.players.values()].filter((p) => p.slot).map((p) => ({ slot: p.slot, name: p.name }))]; }
   announce() { if (this.host) this.link?.send({ k: 'lobby', v: VERSION, all: this.roster(), live: this.live }); this.lobby.refresh(); }
@@ -73,24 +93,26 @@ export class Net {
   // host: called when play begins, guest: after 'go'
   begin(joined) {
     if (!this.on || this.live || (this.guest && !joined)) return; const g = this.g;
-    if (!g.world) return; this.live = true; this.clock = 0; this.wKey = ''; this.kills = new Set(); this.dynN = 0; this.extraN = 0; this.bossEv = {};
+    if (!g.world) return; this.live = true; if (this.host) this.sid = Math.random().toString(36).slice(2); this.remember(); this.sleepless(true); this.clock = 0; this.wKey = ''; this.kills = new Set(); this.dynN = 0; this.extraN = 0; this.bossEv = {};
     g.enemies.forEach((e) => { e.nid = e.spawnIdx; }); g.flowers.forEach((f) => this.flowerId(f)); this.hookWorld();
-    if (this.host) { for (const [id, p] of this.players) if (!p.root) this.players.set(id, new RemotePlayer(this, id, p.slot, p.name)); for (const [id, p] of this.players) this.admit(id, p); this.announce(); }
+    if (this.host) { for (const [id, p] of this.players) if (!p.root) this.players.set(id, Object.assign(new RemotePlayer(this, id, p.slot, p.name), { uid: p.uid })); for (const [id, p] of this.players) this.admit(id, p); this.announce(); }
   }
   // the level was unloaded (restart, or a guest loading the host's city): bodies go, the room stays
   ended() {
     if (!this.live) return; this.live = false; this.unhook(true); this.out = []; this.late = []; this.help = null;
-    for (const [id, p] of this.players) { p.dispose?.(); this.players.set(id, { slot: p.slot, name: p.name }); }
+    for (const [id, p] of this.players) { p.dispose?.(); this.players.set(id, { slot: p.slot, name: p.name, uid: p.uid }); }
   }
   quit() { if (this.on) this.close(true); } // back to the menu: whoever leaves says so
   admit(id, p) {
     const g = this.g, at = g.player.pos;
-    this.link.send({ k: 'go', slot: p.slot, all: this.roster(), run: g.makeRun(), at: arr(g.player.dead ? g.cp.pos : at), dyn: g.enemies.filter((e) => typeof e.nid === 'string' && !e.dead).map((e) => this.born(e)), boss: g.boss?.active && !g.boss.dead ? 1 : 0 }, id);
+    this.link.send({ k: 'go', sid: this.sid, slot: p.slot, all: this.roster(), run: g.makeRun(), at: arr(g.player.dead ? g.cp.pos : at), dyn: g.enemies.filter((e) => typeof e.nid === 'string' && !e.dead).map((e) => this.born(e)), boss: g.boss?.active && !g.boss.dead ? 1 : 0 }, id);
     this.wKey = '';
   }
   async enter(m) {
     const g = this.g; if (this.joining || !m.run || g.levels[m.run.level] !== g.city) return;
-    this.joining = true; this.slot = clampN(m.slot, 1, MAX_PLAYERS - 1); this.lobby.status('Şehre giriliyor…'); g.ui.fade(true);
+    // the same city, only the line was lost: no reload, the next picture of the world fills the gap
+    if (this.live && m.sid === this.sid && m.slot === this.slot) { this.sync(m.all); for (const d of m.dyn || []) this.birth(d); this.clockOff = undefined; this.late = []; this.found(); this.lobby.status(''); g.ui.toast('Yeniden bağlandın', 2); return; }
+    this.found(); this.sid = m.sid; this.joining = true; this.slot = clampN(m.slot, 1, MAX_PLAYERS - 1); this.lobby.status('Şehre giriliyor…'); g.ui.fade(true);
     await new Promise((r) => setTimeout(r, 450)); if (!this.guest) { this.joining = false; g.ui.fade(false); return; }
     try {
       g.startLevel(g.cityIdx, { skipIntro: true, resume: m.run }); this.sync(m.all); this.begin(true);
@@ -116,12 +138,13 @@ export class Net {
   receive(id, m) {
     if (this.host) return this.fromGuest(id, m);
     if (m.k === 'lobby' || m.k === 'go' || m.k === 'no') {
-      if (this.hostId && this.hostId !== id) return;
+      if (this.hostId && this.hostId !== id && !this.lost) return;
       if (m.k === 'no') { this.close(); this.lobby.failed(new Error(m.why === 'v' ? 'version' : 'full')); return; }
       if (m.v && m.v !== VERSION) { this.close(); this.lobby.failed(new Error('version')); return; }
-      this.hostId = id; this.lastHost = this.now; this.sync(m.all); if (m.k === 'go') this.enter(m); return;
+      this.hostId = id; this.lastHost = this.now; this.sync(m.all); if (m.k === 'go') this.enter(m); else if (this.lost) { this.lost = this.now; this.again = this.now + RETRY * 3; } return;
     }
     if (id !== this.hostId) return; this.lastHost = this.now;
+    if (m.k === 'who') { this.hello(id); return; } if (this.lost && m.k === 's') this.found();
     if (m.k === 'end') return this.alone('Oda sahibi oyunu kapattı.');
     if (!this.live) return;
     if (m.k === 's') {
@@ -141,15 +164,19 @@ export class Net {
     let p = this.players.get(id);
     if (m.k === 'hi') {
       if (m.v !== VERSION) { this.link.send({ k: 'no', why: 'v' }, id); return; }
+      const uid = typeof m.u === 'string' ? m.u.slice(0, 40) : ''; if (p && m.back && this.live) this.admit(id, p);
       if (!p) {
-        const used = new Set([...this.players.values()].map((q) => q.slot)), slot = [1, 2, 3].find((s) => !used.has(s)); if (!slot) { this.link.send({ k: 'no', why: 'full' }, id); return; }
-        p = this.live ? new RemotePlayer(this, id, slot, cleanName(m.name)) : { slot, name: cleanName(m.name) }; this.players.set(id, p); this.g.audio.play('uiOk');
-        if (this.live) { this.g.ui.toast(`<b>${p.name}</b> katıldı`, 3); this.admit(id, p); }
+        // the same robot on a new line: its old body goes, its place and colour stay
+        const k = this.gone.has(uid) ? uid : [...this.gone].find(([, q]) => q.name === cleanName(m.name))?.[0]; let was = this.gone.get(k)?.slot; for (const [o, q] of this.players) if (uid && q.uid === uid) { was = q.slot; q.dispose?.(); this.players.delete(o); } this.gone.delete(k);
+        const used = new Set([...this.players.values()].map((q) => q.slot)), held = new Set([...this.gone.values()].filter((q) => this.now - q.t < 120).map((q) => q.slot)), free = [1, 2, 3].filter((s) => !used.has(s)), slot = free.includes(was) ? was : free.find((s) => !held.has(s)) || free[0]; if (!slot) { this.link.send({ k: 'no', why: 'full' }, id); return; }
+        p = this.live ? new RemotePlayer(this, id, slot, cleanName(m.name)) : { slot, name: cleanName(m.name) }; p.uid = uid; p.seen = this.now; this.players.set(id, p); this.g.audio.play('uiOk');
+        if (this.live) { this.g.ui.toast(`<b>${p.name}</b> ${was ? 'geri döndü' : 'katıldı'}`, 3); this.admit(id, p); }
       }
       this.announce(); return;
     }
-    if (!p) return; p.seen = this.now; if (!this.live || !p.root) return;
-    if (m.k === 'end') { this.left(id); return; }
+    if (!p) { if (m.k === 'p' && !(this.whoT > this.now)) { this.whoT = this.now + 1; this.link.send({ k: 'who' }, id); } return; } // someone I had given up on
+    p.seen = this.now; if (!this.live || !p.root) return;
+    if (m.k === 'end') { this.left(id, true); return; }
     if (m.p) p.push(m.t, m.p, this.now);
     for (const e of (m.ev || []).slice(0, 80)) this.event(e, p);
   }
@@ -196,9 +223,14 @@ export class Net {
   hookInput() {
     if (this.vis) return; // a hidden tab stops drawing; the host's city must keep running for the others
     this.vis = () => {
-      if (document.hidden && this.host && this.live && !this.worker) { this.worker = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 50)']))); this.worker.onmessage = () => { if (document.hidden) this.g.step(0.05); }; } else if (!document.hidden) this.stopWorker();
+      if (document.hidden && this.host && this.live && !this.worker) { this.worker = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 50)']))); this.worker.onmessage = () => { if (document.hidden) this.g.step(0.05); }; } else if (!document.hidden) { this.stopWorker(); if (this.live) this.sleepless(true); }
     };
     document.addEventListener('visibilitychange', this.vis);
+  }
+  // a phone that dims its screen drops everybody out
+  sleepless(on) {
+    if (!on) { this.awake_?.release?.().catch(() => {}); this.awake_ = null; return; }
+    if (!document.hidden) navigator.wakeLock?.request('screen').then((l) => { if (this.live) this.awake_ = l; else l.release(); }).catch(() => {});
   }
   stopWorker() { this.worker?.terminate(); this.worker = null; }
   hookWorld() {
@@ -424,7 +456,7 @@ export class Net {
   // false: this player's game stands still (menu, note) but the shared city must not
   get busy() { return this.live && (this.g.state === 'paused' || this.g.state === 'note'); }
   update(dt) {
-    if (!this.link) return; const g = this.g, now = this.now;
+    if (!this.link) return; const g = this.g, now = this.now; if ((this.keepT = (this.keepT ?? 60) - dt) < 0) this.remember();
     if (this.guest && !this.live && !this.joining && !((this.hiT = (this.hiT || 0) - dt) > 0)) { this.hiT = 3; if (this.link.peers.size) this.hello(this.hostId || undefined); }
     if (!this.live) return;
     for (const p of this.players.values()) p.update?.(dt, now);
@@ -433,7 +465,8 @@ export class Net {
       for (const e of g.enemies) if (e.nid == null && !e.dead) { e.nid = 'd' + this.dynN++; this._ix = null; this.adopt(e); this.emit(this.born(e)); }
       for (const [id, p] of this.players) if (p.seen && now - p.seen > 12) this.left(id);
     } else {
-      this.guestHud(); const q = now - this.lastHost; this.lobby.quiet(q > 2.5); if (q > 40) { this.alone('Oda sahibiyle bağlantı koptu.'); return; }
+      this.guestHud(); const q = now - this.lastHost; if (!this.lost) { this.lobby.quiet(q > 2.5 ? 'Oda sahibi bekleniyor…' : ''); if (q > 10) this.lose(); }
+      if (this.lost) { if (now - this.lost > LOST) { this.alone('Oda sahibiyle bağlantı koptu.'); return; } if (now > this.again) this.relink(); this.out.length = 0; return; }
     }
     this.clock += dt; if ((this.acc += dt) < 1 / this.link.hz) return; this.acc = Math.min(this.acc - 1 / this.link.hz, 1 / this.link.hz);
     const t = Math.round(now * 1000) / 1000, ev = this.out.splice(0);

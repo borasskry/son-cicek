@@ -79,7 +79,7 @@ export class UI {
       case 'new': g.newGame(); break;
       case 'continue': g.continueGame(); break;
       case 'arena': g.trials.open(); break;
-      case 'coop': case 'coopHost': case 'coopJoin': case 'coopShare': case 'coopContinue': case 'coopNew': case 'coopBack': case 'coopGiveUp': g.net.lobby.action(act); break;
+      case 'coop': case 'coopHost': case 'coopJoin': case 'coopShare': case 'coopContinue': case 'coopNew': case 'coopBack': case 'coopGiveUp': case 'coopReturn': g.net.lobby.action(act); break;
       case 'archive': this.fillArchive(); this.open('archive'); break;
       case 'achievements': this.fillAchievements(); this.open('achievements'); break;
       case 'settings': this.fillSettings(); this.open('settings'); break;
