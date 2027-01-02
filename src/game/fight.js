@@ -2,6 +2,7 @@
 //   style      varied moves raise a rank (and the score), repeating one lowers its worth
 //   openings   a robot whose balance breaks can be finished; parries and last-moment dodges make openings
 //   lessons    the first time a question comes up, time nearly stops and the answer is shown
+import { trialMode } from '../modes/trials.js';
 import * as THREE from 'three';
 import './fight.css';
 
@@ -19,6 +20,10 @@ const LESSONS = {
   bickin: [() => `Bıçkın yumruğu çevirir: her vuruşunu ${key('SAVUN', 'C')} ile karşıla`, 'guard', 0],
   onarici: [() => 'Onarıcı diğerlerini iyileştiriyor: <b>önce onu</b> al', null, 0],
   vizilti: [() => `Vızıltı yukarıda: ${key('ATIŞ', 'K')} ya da zıplayıp vur`, 'shoot', 0],
+  ofkeli: [() => 'ÖFKELİ robot yarı canda hızlanır: önce <b>dengesini kır</b>', null, 0],
+  elektrikli: [() => 'ELEKTRİKLİ: üst üste yumruk atma, <b>ağır vur</b> ya da ateş et', null, 0],
+  zirhli: [() => 'ZIRHLI: dengesini <b>iki kez</b> kırman gerek', null, 0],
+  patlayan: [() => 'KARARSIZ düşünce patlar: <b>uzaklaş</b> ya da diğerlerine fırlat', null, 0],
   saatli: [() => 'Saatli patlar: uzaktan vur ya da <b>diğerlerine yumrukla</b>', 'attack', 0],
 };
 
@@ -36,6 +41,7 @@ export class Fight {
   // ---------------------------------------------------------------- style
   move(kind) {
     const w = WORTH[kind]; if (!w) return;
+    if (this.g.arenaMode?.trial) trialMode.onMove(this.g.arenaMode, kind);
     const same = this.recent.filter((k) => k === kind).length;
     this.style = Math.min(110, this.style + w / (1 + same * 1.2)); this.recent.push(kind); if (this.recent.length > 6) this.recent.shift(); this.idle = 0;
   }

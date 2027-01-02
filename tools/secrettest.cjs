@@ -47,6 +47,9 @@ const shotDir = process.argv[3] || '/tmp';
     await p.screenshot({ path: `${shotDir}/secret-${lv + 1}.png` });
     console.log(JSON.stringify({ ...r, ...got }), got.got === 1 && (r.kind !== 'alley' || (r.blocked && r.broken)) ? 'OK' : 'FAIL');
   }
+  // the sixth one exists only in the city: on top of the Ferris wheel's platform
+  const last = await p.evaluate(() => { const g = game; g.startLevel(g.cityIdx, { skipIntro: true }); const s = g.secrets.find((q) => !g.save.secrets.includes(q.flower.secretId)); if (!s) return null; g.player.setPosition(s.flowerPos.clone()); for (let i = 0; i < 60; i++) g.step(1 / 60); return s.flower.secretId; });
+  console.log('city secret', last, last ? 'OK' : 'FAIL');
   const ach = await p.evaluate(() => game.ach.has('gizli'));
   console.log('achievement gizli', ach ? 'OK' : 'FAIL');
   console.log('errors', errs.length ? errs : 'none');

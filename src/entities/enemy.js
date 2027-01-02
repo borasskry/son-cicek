@@ -6,6 +6,7 @@ import { disposeTree } from '../core/dispose.js';
 import { robotMaterials } from './robotModel.js';
 import { createRig } from './glbRig.js';
 import { buildDrone, DroneAnimator } from './drone.js';
+import { promote, drawElite } from '../game/elites.js';
 import { FightPoses } from './fightPoses.js';
 import { ENEMY_TYPES, POISE, LIGHT } from './enemyTypes.js';
 import { blobShadowTexture, makeCanvas, toTexture } from '../gfx/textures.js';
@@ -76,6 +77,7 @@ export class Enemy {
     }
     if (T.bomb || T.healer || T.duel) this.gear();
     game.scene.add(this.root); game.scene.add(sh);
+    if (opts.elite) promote(this, opts.elite);
     this.sync();
   }
   // the robot this one fights (in a shared city: the nearest player)
@@ -108,6 +110,7 @@ export class Enemy {
   fwd() { return new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
   face(target, dt, rate = 8) { const d = target.clone().sub(this.pos); this.yaw = dampAngle(this.yaw, Math.atan2(d.x, d.z), rate, dt); }
   moveToward(target, speed, dt, turn = true) {
+    speed *= this.haste || 1;
     const d = target.clone().sub(this.pos); d.y = 0; const l = d.length();
     if (l < 0.05) { this.speedNow = 0; return l; }
     d.multiplyScalar(1 / l);
@@ -127,7 +130,7 @@ export class Enemy {
   }
   setState(s) {
     this.state = s; this.t = 0;
-    if (s === 'patrol') { this.poise = this.poiseMax; this.lightRun = 0; this.forced = null; this.atk = null; if (this.T.guard) this.guardBroken = 0; }
+    if (s === 'patrol') { this.poise = this.poiseMax; this.lightRun = 0; this.forced = null; this.atk = null; if (this.T.guard) this.guardBroken = 0; this.haste = 0; this.volts = 0; this.trait?.init?.(this); }
   }
   // spread the alarm: patrolling robots nearby join the fight (no chain beyond one hop per frame)
   shout() {
@@ -152,8 +155,8 @@ export class Enemy {
     let r = Math.random() * sum; for (const [id, w] of c) if ((r -= w) <= 0) return id;
     return null;
   }
-  begin(id) {
-    this.atkId = id; this.atk = this.T.attacks[id]; this.lastAtk = id; this.forced = null; this.cued = false; this.didHit = false; this.shots = 0;
+  begin(id, atk = this.T.attacks[id]) {
+    this.atkId = id; this.atk = atk; this.lastAtk = id; this.forced = null; this.cued = false; this.didHit = false; this.shots = 0;
     this.foe._lastWind = this.game.time; this.setState('windup');
     if (this.atk.kind === 'wave') this.game.combat.telegraph(this.pos.clone(), this.atk.r, this.atk.wind, new THREE.Color(1.6, 0.3, 0.15));
     if (this.atk.kind === 'fuse') this.game.combat.telegraph(this.pos.clone(), this.atk.r, this.atk.wind, new THREE.Color(1.8, 0.5, 0.1));
@@ -181,7 +184,7 @@ export class Enemy {
 
   think(dt) {
     const g = this.game, T = this.T, P = this.foe;
-    this.t += dt; this.cd -= dt; this.flash = Math.max(0, this.flash - dt * 4);
+    this.t += dt; this.cd -= dt * (this.haste || 1); this.flash = Math.max(0, this.flash - dt * 4);
     if ((this.lightT -= dt) <= 0) this.lightRun = 0;
     this.healStop = Math.max(0, this.healStop - dt);
     if (this.ctlT > 0 && !this.dead) { this.controlled(dt); return; }
@@ -381,6 +384,7 @@ export class Enemy {
     this.breakBalance(); return true;
   }
   breakBalance(sec = this.T.duel ? 3.4 : 3) {
+    if (this.trait?.broke?.(this)) return;
     const g = this.game; this.poise = 0; this.brokenFor = sec; this.atk = null; this.aim = 0; this.mending = null; if (this.T.guard) this.guardBroken = sec;
     this.setState('broken'); g.audio.play('stagger', this.pos); g.sparks.burst(this.chestPos(), UP, new THREE.Color(2.2, 1.7, 0.6), 24, 7);
     g.fight?.onBroken(this);
@@ -439,7 +443,7 @@ export class Enemy {
     if (mark && this._mark !== mark) { this._mark = mark; this.alert.material.map = mark === '?' ? markTexture('?', '#ffd24a', '#ff9a00') : mark === '✦' ? markTexture('✦', '#ffe9a0', '#ffb400') : markTexture('!'); }
     if (mark === '✦') this.alert.scale.setScalar(0.5 + Math.sin(g.time * 12) * 0.08); else this.alert.scale.setScalar(0.5);
     if (this.bar.visible) this.fillBar();
-    this.aimLine(this.aim || 0);
+    this.aimLine(this.aim || 0); if (this.trait) drawElite(this, dt);
     if (this.frozen) this.mats.body.emissive.setRGB(0.05, 0.22 + this.flash * 0.5, 0.4 + this.flash * 0.5);
     else this.mats.body.emissive.setRGB(this.flash * 0.2, this.flash * 0.1, this.flash * 0.06);
     const pulse = 0.6 + Math.sin(g.time * 4 + this.seed) * 0.4;
@@ -524,6 +528,7 @@ export class Enemy {
   // returns undefined (hit), 'blocked' or 'evaded'. info holds plain values only: { kind, breaker, orb, dot, pk (balance x) }
   damage(n, dir, knock = 3, info = {}) {
     if (this.dead) return;
+    const no = this.game.arenaMode?.active && this.game.arenaMode.trial?.no; if (no && no(info.kind, this.game, info)) { this.say('İŞLEMEZ', '#9ad8ff'); this.game.audio.play('block', this.pos); this.hitTaken = true; return 'blocked'; }
     const g = this.game, T = this.T, kind = info.kind, light = LIGHT.has(kind), open = OPEN.has(this.state), orb = !!info.orb;
     if (this.frozen) { n *= 1.5; knock = 0; }
     // a walking bomb is a ball: punch it at the others
@@ -553,10 +558,12 @@ export class Enemy {
     // jabs only chip an upright robot; once its balance is gone everything hurts
     const weak = orb && this.atk?.weak && this.state === 'windup'; // shooting into a charging eye
     n *= open ? 1.5 : light ? 0.45 : 1;
+    if (this.trait?.take) n = this.trait.take(this, n);
     this.hp -= n; this.flash = 1; this.hitTaken = true; this.healStop = 1.6; this.showBar();
     const k = knock / T.mass;
     if (dir) { this.vel.x += dir.x * k; this.vel.z += dir.z * k; }
     if (this.hp <= 0) { this.die(); return; }
+    this.trait?.hit?.(this, kind);
     if (info.dot) return; // burning does not interrupt
     if (kind === 'finisher') { this.rise(); this.hurtFor = 0.9; this.setState('hurt'); return; } // a big one survives the first
     if (weak) { this.say('GÖZÜNDEN!', '#9ad8ff', 0); g.addScore(80, 'Keskin atış', this.chestPos(), '#9ad8ff'); this.breakBalance(); return; }
@@ -571,7 +578,7 @@ export class Enemy {
   die() {
     if (this.dead) return;
     this.dead = true; this.deadT = 0; this.bar.visible = false; this.alert.visible = false; this.aim = 0; this.mending = null; if (this.line) this.line.visible = false;
-    this.game.onEnemyKilled(this);
+    this.trait?.die?.(this); this.game.onEnemyKilled(this);
   }
   explode() {
     this.alive = false;
