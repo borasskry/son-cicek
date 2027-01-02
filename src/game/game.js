@@ -408,12 +408,13 @@ export class Game {
     this.ach.checkArchive();
   }
   foundSynergy(s) { this.ach.synergy(s); }
+  secretIds() { return Object.values(DISTRICTS).map((d) => d.id); }
   foundSecret(id = this.def.id) {
     this.secretGot++;
     const sv = this.save;
     if (!Array.isArray(sv.secrets)) sv.secrets = [];
     if (!sv.secrets.includes(id)) { sv.secrets.push(id); this.writeSave(); }
-    const ids = Object.values(DISTRICTS).map((d) => d.id), n = ids.length;
+    const ids = this.secretIds(), n = ids.length;
     this.ui.toast(`<b>Gizli çiçek bulundu!</b> (${sv.secrets.length}/${n})`, 3.2);
     this.glow.burst(this.player.pos.clone().setY(this.player.pos.y + 1), new THREE.Color(1.2, 0.7, 2.2), 40, 3.5, 0.9, 0.12, -1);
     if (ids.every((i) => sv.secrets.includes(i))) this.ach.unlock('gizli');
