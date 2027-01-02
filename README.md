@@ -104,6 +104,8 @@ Dokunmatik kontroller telefonda kendiliğinden açılır; Ayarlar'dan zorlanabil
 - **Çiçek zinciri**: 4,5 sn içinde art arda toplanan çiçekler artan bonus verir
 - Dövüş: dokunuş = hafif vuruş, basılı tutma = ağır vuruş (kombo adımına göre sert yumruk, havaya kaldırma, çevreyi süpürme), **savuşturma** (sarı parıltı), **kıl payı kaçış** (zaman yavaşlar), denge kırma ve **bitiriş**, duvara çarptırma, robotu robota fırlatma, havadan ezme, atılma yumruğu, mermiyi geri yollama
 - **Silah kapma**: yıkılan Hantal, Siper, Gözcü ve Bıçkın'ın çekici, kalkanı, topu, kılıcı birkaç vuruşluğuna PAS-7'nin olur
+- **Seçkin robotlar**: Öfkeli, Elektrikli, Zırhlı, Kararsız; her biri başka bir karşılık ister, iki kat parça verir
+- **Dövüş Denemeleri** (Arena menüsü): altı kısa kural, bronz, gümüş ve altın madalya, parça ödülü
 - **Atölye** (duraklatma menüsü): robotlardan düşen parçalarla dokuz kalıcı geliştirme
 - 8 robot tipi: **Hantal** (zırhlı; hücumunu duvara çarptır), **Çakal** (aynı yumruğu ezberleyip kaçar), **Gözcü** (uzaktan ateş; mermisini geri yolla), **Siper** (önden kapalı; ağır vuruşla kır), **Saatli** (koşup patlar; diğerlerinin üstüne yumrukla), **Vızıltı** (uçan drone), **Onarıcı** (diğerlerini iyileştirir), **Bıçkın** (düellocu; üç vuruşunu savuştur)
 - Yapay zekâ: devriye → fark etme → grup alarmı → kovalama → oyuncuyu kaybedince son görülen yerde **arama**; aynı anda en fazla 2 yakın dövüşçü saldırır, diğerleri çevrede döner

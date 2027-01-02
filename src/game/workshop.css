@@ -18,3 +18,9 @@
 @media (max-height: 520px) { #workshop { gap: 8px; padding-top: 10px; padding-bottom: 10px; } #workshop h2 { font-size: 18px; } .ws-parts { font-size: 15px; } .ws-parts span { display: inline; margin-left: 10px; font-size: 12px; } .ws-grid > div { gap: 5px; } .ws-grid { gap: 10px; } .ws-up { padding: 5px 10px; min-height: 48px; } .ws-up span { font-size: 12px; } }
 @media (max-width: 560px) { .ws-grid { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .parts.bump { animation: none; } }
+#trials { justify-content: safe center; max-height: none; }
+#trials h2 { margin: 0; }
+.tr-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 260px)); gap: 10px; width: 100%; justify-content: center; }
+.tr-main { grid-column: 1 / -1; border-color: rgba(140, 255, 58, .6); } .tr-main em { color: #c6ff8a; }
+@media (max-height: 520px) { #trials { gap: 8px; padding-top: 10px; padding-bottom: 10px; } #trials h2 { font-size: 18px; } .tr-grid { gap: 7px; } }
+@media (max-width: 560px) { .tr-grid { grid-template-columns: 1fr; } }

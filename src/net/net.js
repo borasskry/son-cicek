@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { openLink, newCode } from './link.js';
 import { RemotePlayer, SLOTS, F, ARMS } from './remote.js';
 import { Timeline, mix, mixAngle, r2 } from './interp.js';
+import { promote, TRAIT_IDS, DISCHARGE } from '../game/elites.js';
 import { Lobby } from './lobby.js';
 import './net.css';
 
@@ -270,8 +271,10 @@ export class Net {
     const i = e.i || {}; this.as(from, () => r.damage(clampN(e.n, 0, i.kind === 'finisher' ? 9999 : 400), e.d ? v3(e.d) : null, clampN(e.kn, 0, 60), i));
     if (!r.dead && r.T && (i.kind === 'gale' || (i.kind === 'slam' && r.T.mass < 2.5))) r.vel.y = i.kind === 'gale' ? 5 : 4;
   }
-  // robot row = [id, x, y, z, yaw, vx, vz, state, t, hp, attackP, flags, poise, attack, aim, mending]
-  row(e) { return [e.nid, r2(e.pos.x), r2(e.pos.y), r2(e.pos.z), r2(e.yaw), r2(e.vel.x), r2(e.vel.z), e.state, r2(e.t || 0), Math.round(e.hp), r2(e.attackP || 0), (e.frozen ? 1 : 0) | (e.ctlT > 0 ? 2 : 0) | (e.guardBroken > 0 ? 4 : 0) | (e.sees ? 8 : 0) | (e.turnT > this.g.time ? 32 : 0), Math.round(e.poise ?? 0), e.atk ? e.atkId : 0, r2(e.aim || 0), e.mending?.nid ?? -1]; }
+  // something every side draws by itself: not sent
+  own(fn) { this.deep = (this.deep || 0) + 1; try { fn(); } finally { this.deep--; } }
+  // robot row = [id, x, y, z, yaw, vx, vz, state, t, hp, attackP, flags, poise, attack, aim, mending, elite trait]
+  row(e) { return [e.nid, r2(e.pos.x), r2(e.pos.y), r2(e.pos.z), r2(e.yaw), r2(e.vel.x), r2(e.vel.z), e.state, r2(e.t || 0), Math.round(e.hp), r2(e.attackP || 0), (e.frozen ? 1 : 0) | (e.ctlT > 0 ? 2 : 0) | (e.guardBroken > 0 ? 4 : 0) | (e.sees ? 8 : 0) | (e.turnT > this.g.time ? 32 : 0) | (e.haste ? 64 : 0) | (e.plate ? 128 : 0), Math.round(e.poise ?? 0), e.atk ? e.atkId : 0, r2(e.aim || 0), e.mending?.nid ?? -1, TRAIT_IDS.indexOf(e.elite) + 1]; }
   show(e, dt, boss) {
     e.flash = Math.max(0, e.flash - dt * (boss ? 7 : 4));
     if (e.dead) { this.showDead(e, dt, boss); return; }
@@ -283,7 +286,8 @@ export class Net {
     if (e.maxHp && e.fillBar && hp < e.maxHp) e.showBar(); e.hp = hp; e.attackP = same && b[10] >= a[10] ? mix(a[10], b[10], k) : b[10]; e.ctlT = b[11] & 2 ? 0.2 : 0; if (e.guardBroken !== undefined) e.guardBroken = b[11] & 4 ? 1 : 0; e.sees = !!(b[11] & 8); if (e.poise !== undefined) e.poise = b[12];
     const ice = !!(b[11] & 1); if (ice && !e.frozen) { e.frozen = true; this.g.bombs.iceOn?.(e); } e.frozen = ice;
     if (boss) { e.open = !!(b[11] & 16); e.atkP = e.attackP; e.push?.(); this.beam(e, b[14]); e.present(dt, e.attackP, b[13] || 'slam'); return; }
-    e.atk = (b[13] && e.T.attacks?.[b[13]]) || null; e.atkId = b[13]; e.aim = b[14] || 0; if (b[11] & 32) e.turnT = Math.max(e.turnT || 0, this.g.time + 0.1);
+    if (b[16] && !e.elite) { const h = e.hp; promote(e, TRAIT_IDS[b[16] - 1]); e.hp = h; } if (e.elite) { e.haste = b[11] & 64 ? 1.45 : 0; const plate = !!(b[11] & 128); if (e.plate && !plate && this.near(e.pos, 25)) this.g.audio.play('shieldBreak', e.pos); e.plate = plate; if (e.elite === 'zirhli') e.halo.visible = plate; }
+    e.atk = (b[13] && (b[13] === 'discharge' ? DISCHARGE : e.T.attacks?.[b[13]])) || null; e.atkId = b[13]; e.aim = b[14] || 0; if (b[11] & 32) e.turnT = Math.max(e.turnT || 0, this.g.time + 0.1);
     e.mending = b[15] !== -1 && b[15] !== undefined ? this.byId(b[15]) || null : null;
     if (e.mending && (e.beamT = (e.beamT || 0) - dt) <= 0) { e.beamT = 0.09; this.g.combat.healBeam?.(e, e.mending); this.g.fight?.teach('onarici', e); }
     e.present?.(dt);
