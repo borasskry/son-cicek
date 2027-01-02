@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { createRig } from '../entities/glbRig.js';
 import { robotMaterials } from '../entities/robotModel.js';
 import { PLAYER_LOOK } from '../entities/player.js';
+import { FightPoses } from '../entities/fightPoses.js';
 import { disposeTree } from '../core/dispose.js';
 import { blobShadowTexture } from '../gfx/textures.js';
 import { Timeline, mix, mixAngle, mixPose } from './interp.js';
@@ -27,7 +28,7 @@ export class RemotePlayer {
     const S = SLOTS[slot] || SLOTS[1];
     this.mats = robotMaterials({ ...PLAYER_LOOK, base: S.base, eyeColor: S.eye, glowColor: S.eye });
     ({ rig: this.rig, anim: this.anim } = createRig('pas7', { mats: this.mats, scale: 1, haloScale: PLAYER_LOOK.haloScale }));
-    this.root = this.rig.root; this.root.visible = false; this.g.scene.add(this.root);
+    this.poses = new FightPoses(this.rig); this.root = this.rig.root; this.root.visible = false; this.g.scene.add(this.root);
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: blobShadowTexture(), transparent: true, depthWrite: false, opacity: 0.8 })); this.shadow.rotation.x = -Math.PI / 2; this.shadow.visible = false; this.g.scene.add(this.shadow);
     this.bubble = new THREE.Mesh(new THREE.SphereGeometry(0.85, 20, 14), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 0.25, 0.8), transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false })); this.bubble.position.y = 0.6; this.bubble.visible = false; this.root.add(this.bubble);
     this.css = S.css; this.tag = document.createElement('div'); this.tag.className = 'net-tag'; this.tag.style.setProperty('--c', S.css);
@@ -51,7 +52,8 @@ export class RemotePlayer {
     if (!vis) return;
     const gy = this.g.level.col.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.1, 0.1); this.shadow.position.set(this.pos.x, (isFinite(gy) ? gy : -100) + 0.02, this.pos.z);
     const pose = mixPose(a[10] || {}, b[10] || {}, k); pose.onGround = !!pose.onGround; pose.land = this.land || 0; this.land = 0;
-    this.anim.update(dt, { speed: 0, attack: 0, attackType: 'shoot', attackSide: -1, hitAt: 0, lookYaw: 0, lookPitch: 0, tilt: 0, vy: 0, slamLand: 0, flip: 0, ...pose, dead: this.dead });
+    const S = { speed: 0, attack: 0, attackType: 'shoot', attackSide: -1, hitAt: 0, lookYaw: 0, lookPitch: 0, tilt: 0, vy: 0, slamLand: 0, flip: 0, ...pose, dead: this.dead };
+    this.anim.update(dt, S); this.poses.update(dt, S);
     this.mats.eye.color.copy(this.mats.eyeCol).multiplyScalar(this.dead ? 0.3 : this.flags & F.volt ? 5.5 : 3.2);
   }
   dispose() {

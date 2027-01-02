@@ -12,6 +12,7 @@ const diff = process.argv[4] || 'normal';
   const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
   await p.goto(url + (url.includes('?') ? '&' : '?') + 'q=low', { waitUntil: 'load' }); // url may carry its own params (e.g. ?pas7=…)
   await p.waitForFunction(() => window.game && window.game.state === 'menu', null, { timeout: 90000 });
+  await p.evaluate(require('./fightbot.cjs'));
   await p.evaluate(() => {
     const g = game, T = g._THREE;
     window.__bot = {
@@ -75,11 +76,11 @@ const diff = process.argv[4] || 'normal';
               if (P.energy > 30 && Math.random() < 0.04) { P.yaw = Math.atan2(boss.pos.x - P.pos.x, boss.pos.z - P.pos.z); this.press('shoot'); }
             }
           }
+          if (tgt && dist < 9 && !(mode === 'boss' && evading)) fightbot(tgt, dist, dt, inp.keys);
           if (evading) { /* movement already chosen */ }
           else if (tgt && dist < reach) {
             // in range: face it, punch on a rhythm, dash away now and then
             P.yaw = Math.atan2(dx, dz);
-            this.atkT -= dt; if (this.atkT <= 0) { this.press('attack'); this.atkT = 0.22; }
             dx *= 0.15; dz *= 0.15;
           } else if (mode === 'boss' && dist > 9 && P.energy > 30 && Math.random() < 0.05) this.press('shoot');
           // a Gözcü keeps its distance: shoot energy orbs at it while closing in

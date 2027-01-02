@@ -11,18 +11,21 @@ import { Lobby } from './lobby.js';
 import './net.css';
 
 export const MAX_PLAYERS = 4;
-const VERSION = 1, HELP_R = 2.1, HELP_T = 2.2, BLEED = 25;
+const VERSION = 2, HELP_R = 2.1, HELP_T = 2.2, BLEED = 25;
 const clampN = (v, a, b) => (Number.isFinite(+v) ? Math.max(a, Math.min(b, +v)) : a);
 const cleanName = (s) => String(s || '').replace(/[\p{C}<>&]/gu, '').trim().slice(0, 14) || 'PAS-7';
 const v3 = (a) => new THREE.Vector3(clampN(a?.[0], -999, 999), clampN(a?.[1], -999, 999), clampN(a?.[2], -999, 999));
 const arr = (v) => [r2(v.x), r2(v.y), r2(v.z)];
 const plain = (o) => { const q = {}; for (const k in o || {}) { const v = o[k]; if (v === true || typeof v === 'string') q[k] = v; else if (typeof v === 'number' && v) q[k] = r2(v); } return q; };
 // calls on Combat that only show something or hurt the local player: replayed as they are on the other side
+const OPEN = new Set(['broken', 'down', 'airborne', 'launched']), LIGHT = new Set(['jab', 'hook']);
+// sounds the other side makes by itself
+const OWN = new Set(['explode', 'mend', 'block', 'hit', 'hitHeavy']);
 const FX = ['shockwave', 'enemyShoot', 'telegraph', 'rootSpike', 'cue'];
 
 export class Net {
   constructor(g) {
-    this.g = g; this.role = null; this.players = new Map(); this.link = null; this.out = []; this.acc = 0; this.lobby = new Lobby(this);
+    this.g = g; this.role = null; this.players = new Map(); this.link = null; this.out = []; this.late = []; this.acc = 0; this.lobby = new Lobby(this);
     this.tags = document.createElement('div'); this.tags.id = 'netTags'; document.getElementById('hud').append(this.tags);
   }
   get on() { return !!this.role; }
@@ -50,7 +53,7 @@ export class Net {
     this.ticket = (this.ticket || 0) + 1;
     if (this.link) { if (tell) this.link.send({ k: 'end' }); const l = this.link; setTimeout(() => l.close(), tell ? 250 : 0); }
     this.link = null; this.unhook(); for (const p of this.players.values()) p.dispose?.(); this.players.clear();
-    this.role = null; this.live = false; this.help = null; this.g.ui.show('dead', false); this.lobby.refresh();
+    this.role = null; this.live = false; this.help = null; this.late = []; this.g.noSlow = false; this.g.ui.show('dead', false); this.lobby.refresh();
   }
   // the other side is gone: the city stays as it is and goes on alone
   alone(why) { const inGame = this.live; this.close(); if (inGame) { this.g.ui.toast(why + '<br>Tek başına devam ediyorsun', 4.5); if (this.g.state === 'dead') this.g.deadTimer = Math.min(this.g.deadTimer, 2); } else this.lobby.failed(new Error('gone')); }
@@ -71,7 +74,7 @@ export class Net {
   }
   // the level was unloaded (restart, or a guest loading the host's city): bodies go, the room stays
   ended() {
-    if (!this.live) return; this.live = false; this.unhook(true); this.out = []; this.help = null;
+    if (!this.live) return; this.live = false; this.unhook(true); this.out = []; this.late = []; this.help = null;
     for (const [id, p] of this.players) { p.dispose?.(); this.players.set(id, { slot: p.slot, name: p.name }); }
   }
   quit() { if (this.on) this.close(true); } // back to the menu: whoever leaves says so
@@ -116,14 +119,16 @@ export class Net {
     if (id !== this.hostId) return; this.lastHost = this.now;
     if (m.k === 'end') return this.alone('Oda sahibi oyunu kapattı.');
     if (!this.live) return;
-    if (m.ev) for (const e of m.ev) this.event(e);
     if (m.k === 's') {
       for (const [slot, s] of m.p || []) { const p = this.players.get(slot); if (p?.root) p.push(m.t, s, this.now); }
       for (const e of m.e || []) { const r = this.byId(e[0]); if (r?.net) r.net.push(m.t, e, this.now); }
       if (m.b && this.g.boss?.net) this.g.boss.net.push(m.t, m.b, this.now);
-      if (m.w) this.world(m.w);
-    }
+      // blows, sparks and sounds wait until the robots are seen doing them (positions are shown a little late)
+      if (m.ev || m.w) this.late.push({ at: this.now + this.lag(), ev: m.ev, w: m.w });
+    } else if (m.ev) for (const e of m.ev) this.event(e);
   }
+  lag() { return 1.4 / this.link.hz + 0.02; }
+  catchUp() { while (this.live && this.late.length && this.late[0].at <= this.now) { const q = this.late.shift(); for (const e of q.ev || []) { try { this.event(e); } catch (x) { console.warn('[net] olay', e?.k, x); } if (!this.live) return; } if (q.w) this.world(q.w); } }
   fromGuest(id, m) {
     let p = this.players.get(id);
     if (m.k === 'hi') {
@@ -145,8 +150,12 @@ export class Net {
     const g = this.g, pass = () => { if (from) this.emit({ ...e, by: from.slot }); };
     switch (e.k) {
       case 'hit': if (from) this.hitFrom(from, e); break;
-      case 'launch': { const r = from && this.byId(e.id); if (r && !r.dead) r.launch?.(v3(e.d), clampN(e.v, 0, 40)); break; }
-      case 'parry': { const r = from && this.byId(e.id); if (r && !r.dead) r.parried?.(!!e.f); break; }
+      case 'launch': { const r = from && this.byId(e.id); if (r && !r.dead) this.as(from, () => r.launch?.(v3(e.d), clampN(e.v, 0, 40), !!e.x)); break; }
+      // a friend has started a finishing blow: the robot stays open until it lands
+      case 'hold': { const r = from && this.byId(e.id); if (r && !r.dead) { if (r.brokenFor && r.state === 'broken') r.brokenFor = Math.max(r.brokenFor, r.t + 1.1); if (r.stunFor && r.open) r.stunFor = Math.max(r.stunFor, r.t + 1.1); } break; }
+      case 'pts': if (!from && e.to === this.slot) g.addScore(clampN(e.n, 0, 999), String(e.l || ''), v3(e.p), String(e.c)); break;
+      case 'pop': if (!from && e.to === this.slot) { const r = this.byId(e.id); if (r?.say) { r._sayT = 0; r.say(String(e.s), String(e.c), 0.3); if (e.s === 'KAÇTI') g.fight?.teach('mash', r); } } break;
+      case 'parry': { const r = from && this.byId(e.id); if (r && !r.dead) this.as(from, () => r.parried?.(!!e.f)); break; }
       case 'fl': { const f = this.flowerById(e.id); if (f?.alive && (!from || !g.world.canTake || g.world.canTake(f))) this.pick(f); break; }
       case 'shot': if (e.by !== this.slot) { this.allyShot(e); pass(); } break;
       case 'bomb': if (e.by !== this.slot) { if (from || this.guest) g.bombs.spawn(String(e.t), v3(e.p), v3(e.v), v3(e.to)); pass(); } break;
@@ -185,25 +194,35 @@ export class Net {
     wrap(g.combat, 'playerShoot', (go) => (pl, dir, ...r) => { const q = go(pl, dir, ...r); me.emit({ k: 'shot', by: me.slot, p: arr(pl.pos), d: [dir.x, dir.y, dir.z].map(r2), b: pl.overcharge > 0 ? 1 : 0 }); return q; });
     wrap(g.combat, 'playerSlam', (go) => (pl, ...r) => { me.emit({ k: 'slam', by: me.slot, p: arr(pl.pos) }); return go(pl, ...r); });
     wrap(g.bombs, 'release', (go) => (h) => { let sp; const b = g.bombs, was = b.spawn; b.spawn = (t, p, v, to, mini) => { if (!mini) sp = { k: 'bomb', by: me.slot, t, p: arr(p), v: arr(v), to: arr(to) }; return was.call(b, t, p, v, to, mini); }; try { go(h); } finally { delete b.spawn; } if (sp) me.emit(sp); });
+    wrap(P, 'startFinisher', (go) => (e) => { if (me.guest) me.emit({ k: 'hold', id: e === g.boss ? 'boss' : e.nid }); return go(e); });
+    // what a friend's blow earns is theirs to see
+    wrap(g, 'addScore', (go) => (n, l, p, c) => { if (me.actor && !me.felled) { if (p) me.emit({ k: 'pts', to: me.actor.slot, n: r2(n), l, p: arr(p), c }); return 0; } return go(n, l, p, c); });
+    if (g.fight) for (const f of ['move', 'teach']) wrap(g.fight, f, (go) => (...a) => (me.actor ? false : go(...a)));
+    if (this.guest) wrap(g.combat, 'blast', (go) => (...a) => { const c = g.combat, was = Object.hasOwn(c, 'targets') ? c.targets : null; c.targets = () => []; try { return go(...a); } finally { if (was) c.targets = was; else delete c.targets; } }); // the host counts what it does to robots
     if (this.host) {
       for (const f of FX) wrap(g.combat, f, (go) => (...a) => { if (!me.deep) me.emit({ k: 'fx', f, a: a.map((v) => me.pack(v)) }); me.deep = (me.deep || 0) + 1; try { return go(...a); } finally { me.deep--; } });
-      wrap(g.audio, 'play', (go) => (n, pos, a) => { if (me.simming && !me.deep && pos?.isVector3) me.emit({ k: 'snd', n, p: arr(pos), ...(typeof a === 'number' || typeof a === 'string' ? { a } : {}) }); return go(n, pos, a); });
+      wrap(g.audio, 'play', (go) => (n, pos, a) => { if ((me.simming || me.actor) && !me.deep && pos?.isVector3 && !OWN.has(n)) me.emit({ k: 'snd', n, p: arr(pos), ...(typeof a === 'number' || typeof a === 'string' ? { a } : {}) }); return go(n, pos, a); });
       wrap(g, 'bossIntro', (go) => () => { me.emit({ k: 'boss' }); if (me.near(g.boss.center, 45) && g.state === 'play') go(); else me.bossStarts(true, true); });
       wrap(g, 'onBossPhase', (go) => (ph) => { me.emit({ k: 'phase', n: ph }); me.phase(go, ph); });
-      wrap(g, 'onEnemyKilled', (go) => (e) => { if (e.nid != null) { me.emit({ k: 'die', id: e.nid }); } return go(e); });
+      wrap(g, 'onEnemyKilled', (go) => (e) => { if (e.nid != null) { me.emit({ k: 'die', id: e.nid }); } const w = me.felled; me.felled = true; try { return go(e); } finally { me.felled = w; } });
       if (g.boss) this.tough(g.boss, 0.7);
     } else if (g.boss) this.mirror(g.boss, true);
     g.enemies.forEach((e) => this.adopt(e));
   }
   unhook(keep) {
     for (const f of (this.undo || []).reverse()) f(); this.undo = null; this.stopWorker();
-    for (const e of [...this.g.enemies, this.g.boss]) if (e) { for (const k of ['update', 'damage', 'control', 'launch', 'parried', 'net']) delete e[k]; delete e.nid; }
+    for (const e of [...this.g.enemies, this.g.boss]) if (e) { for (const k of ['update', 'damage', 'control', 'launch', 'parried', 'say', 'net']) delete e[k]; delete e.nid; }
     if (this.vis && !keep) { document.removeEventListener('visibilitychange', this.vis); this.vis = null; }
     for (const w of this.g.arenaWalls || []) if (w.box) w.box.active = true;
   }
   adopt(e) { if (this.guest) this.mirror(e); else this.tough(e, 0.5); }
   // more hands, sturdier robots
-  tough(e, per) { const go = e.damage; e.damage = (n, ...r) => go.call(e, n / (1 + per * (this.others.length)), ...r); }
+  tough(e, per) {
+    const go = e.damage, say = e.say; e.damage = (n, dir, kn, info) => go.call(e, info?.kind === 'finisher' ? n : n / (1 + per * this.others.length), dir, kn, info);
+    if (say) e.say = (s, c, gap) => { if (this.actor) this.emit({ k: 'pop', to: this.actor.slot, id: e.nid, s, c: c || '#ffb86b' }); else say.call(e, s, c, gap); };
+  }
+  // run something on behalf of a friend: their points, no pause or shake over here
+  as(from, fn) { const g = this.g, hs = g.stopT; this.actor = from; try { return fn(); } finally { this.actor = null; g.stopT = hs; } }
   born(e) { return { k: 'born', id: e.nid, t: e.type, p: arr(e.pos), y: r2(e.yaw), m: r2(e.maxHp), h: r2(e.hp) }; }
   birth(d) {
     const g = this.g; if (this.byId(d.id) || g.enemies.length > 120) return; let e;
@@ -223,31 +242,47 @@ export class Net {
     e.update = (dt) => me.show(e, dt, boss);
     e.damage = (n, dir, knock = 3, info = {}) => {
       if (e.dead || (boss && !e.active)) return;
-      if (!boss && !e.frozen && !info.breaker && e.guarding?.() && e.frontal?.(dir)) { me.sendHit(id, n, dir, knock, info); e.flash = 0.3; me.g.audio.play('block', e.pos); return 'blocked'; }
+      // the same rule as on the host, so a blocked punch feels blocked at once
+      const turns = e.T?.duel && !['strike', 'hurt', 'patrol'].includes(e.state) && (LIGHT.has(info.kind) || info.orb);
+      if (!boss && !e.frozen && !OPEN.has(e.state) && e.frontal?.(dir) && ((e.guarding?.() && !info.breaker) || turns)) { me.sendHit(id, n, dir, knock, info); e.flash = 0.3; e.turnT = me.g.time + 0.28; me.g.audio.play('block', e.pos); e.say?.('BLOK'); me.g.fight?.teach(e.type, e); return 'blocked'; }
       e.flash = boss ? 0.8 : 1; me.sendHit(id, n, dir, knock, info); e.hitAt = me.now;
     };
-    e.control = () => {}; e.launch = (dir, v) => me.emit({ k: 'launch', id, d: arr(dir), v: r2(v) }); e.parried = (f) => me.emit({ k: 'parry', id, f: f ? 1 : 0 });
+    e.control = () => {}; e.launch = (dir, v = 13, x) => me.emit({ k: 'launch', id, d: arr(dir), v: r2(v), x: x ? 1 : 0 }); e.parried = (f = !e.atk?.next) => me.emit({ k: 'parry', id, f: f ? 1 : 0 });
   }
   sendHit(id, n, dir, knock, info) { this.emit({ k: 'hit', id, n: r2(n), d: dir ? arr(dir) : 0, kn: r2(knock), i: plain(info) }); }
   hitFrom(from, e) {
     const r = this.byId(e.id); if (!r || r.dead) return; r.aggro = from; r.aggroT = this.now + 3;
-    const P = this.g.player, hs = this.g.stopT; r.damage(clampN(e.n, 0, 400), e.d ? v3(e.d) : null, clampN(e.kn, 0, 60), e.i || {}); this.g.stopT = hs; void P;
+    const i = e.i || {}; this.as(from, () => r.damage(clampN(e.n, 0, i.kind === 'finisher' ? 9999 : 400), e.d ? v3(e.d) : null, clampN(e.kn, 0, 60), i));
+    if (!r.dead && r.T && (i.kind === 'gale' || (i.kind === 'slam' && r.T.mass < 2.5))) r.vel.y = i.kind === 'gale' ? 5 : 4;
   }
-  // robot row = [id, x, y, z, yaw, vx, vz, state, t, hp, attackP, flags, poise]
-  row(e) { return [e.nid, r2(e.pos.x), r2(e.pos.y), r2(e.pos.z), r2(e.yaw), r2(e.vel.x), r2(e.vel.z), e.state, r2(e.t), Math.round(e.hp), r2(e.attackP || 0), (e.frozen ? 1 : 0) | (e.ctlT > 0 ? 2 : 0) | (e.guardBroken > 0 ? 4 : 0) | (e.sees ? 8 : 0), r2(e.poise ?? 0)]; }
+  // robot row = [id, x, y, z, yaw, vx, vz, state, t, hp, attackP, flags, poise, attack, aim, mending]
+  row(e) { return [e.nid, r2(e.pos.x), r2(e.pos.y), r2(e.pos.z), r2(e.yaw), r2(e.vel.x), r2(e.vel.z), e.state, r2(e.t), Math.round(e.hp), r2(e.attackP || 0), (e.frozen ? 1 : 0) | (e.ctlT > 0 ? 2 : 0) | (e.guardBroken > 0 ? 4 : 0) | (e.sees ? 8 : 0) | (e.turnT > this.g.time ? 32 : 0), Math.round(e.poise ?? 0), e.atk ? e.atkId : 0, r2(e.aim || 0), e.mending?.nid ?? -1]; }
   show(e, dt, boss) {
     e.flash = Math.max(0, e.flash - dt * (boss ? 7 : 4));
     if (e.dead) { this.showDead(e, dt, boss); return; }
     const q = e.net.sample(this.now); if (!q) { if (e.present) e.present(dt); return; }
     const [a, b, k, ahead] = q, jump = Math.hypot(a[1] - b[1], a[3] - b[3]) > 5, K = jump ? 1 : k;
     e.pos.set(mix(a[1], b[1], K) + b[5] * ahead, mix(a[2], b[2], K), mix(a[3], b[3], K) + b[6] * ahead); e.yaw = mixAngle(a[4], b[4], K); e.vel.set(b[5], 0, b[6]);
-    const same = a[7] === b[7] && b[8] >= a[8]; if (e.state !== b[7]) e.state = String(b[7]); e.t = same ? mix(a[8], b[8], k) + ahead : b[8] + ahead;
-    const hp = b[9]; if (hp < e.hp - 0.5) { if (!(this.now - e.hitAt < 0.5)) { e.flash = Math.max(e.flash, 0.7); if (this.near(e.pos, 25)) this.g.audio.play('hit', e.pos); } if (e.bar) { e.bar.visible = true; e.barFill.scale.x = Math.max(0.001, hp / e.maxHp); e.barFill.position.x = -0.39 * (1 - e.barFill.scale.x); } }
-    e.hp = hp; e.attackP = same && b[10] >= a[10] ? mix(a[10], b[10], k) : b[10]; e.ctlT = b[11] & 2 ? 0.2 : 0; if (e.guardBroken !== undefined) e.guardBroken = b[11] & 4 ? 1 : 0; e.sees = !!(b[11] & 8); if (e.poise !== undefined) e.poise = b[12];
+    const same = a[7] === b[7] && b[8] >= a[8]; if (e.state !== b[7]) { e.state = String(b[7]); e.didHit = false; e.brokenFor = 0; this.turned(e, boss); } e.t = same ? mix(a[8], b[8], k) + ahead : b[8] + ahead;
+    const hp = b[9]; if (hp < e.hp - 0.5) { if (!(this.now - e.hitAt < 0.5)) { e.flash = Math.max(e.flash, 0.7); if (this.near(e.pos, 25)) this.g.audio.play('hit', e.pos); } }
+    if (e.maxHp && e.fillBar && hp < e.maxHp) e.showBar(); e.hp = hp; e.attackP = same && b[10] >= a[10] ? mix(a[10], b[10], k) : b[10]; e.ctlT = b[11] & 2 ? 0.2 : 0; if (e.guardBroken !== undefined) e.guardBroken = b[11] & 4 ? 1 : 0; e.sees = !!(b[11] & 8); if (e.poise !== undefined) e.poise = b[12];
     const ice = !!(b[11] & 1); if (ice && !e.frozen) { e.frozen = true; this.g.bombs.iceOn?.(e); } e.frozen = ice;
+    if (boss) { e.open = !!(b[11] & 16); e.atkP = e.attackP; e.push?.(); this.beam(e, b[14]); e.present(dt, e.attackP, b[13] || 'slam'); return; }
+    e.atk = (b[13] && e.T.attacks?.[b[13]]) || null; e.atkId = b[13]; e.aim = b[14] || 0; if (b[11] & 32) e.turnT = Math.max(e.turnT || 0, this.g.time + 0.1);
+    e.mending = b[15] !== -1 && b[15] !== undefined ? this.byId(b[15]) || null : null;
+    if (e.mending && (e.beamT = (e.beamT || 0) - dt) <= 0) { e.beamT = 0.09; this.g.combat.healBeam?.(e, e.mending); this.g.fight?.teach('onarici', e); }
     e.present?.(dt);
   }
-  showDead(e, dt, boss) { if (boss) { delete e.update; e.update(dt); this.mirrorBossDead = true; return; } e.deadT += dt; if (e.deadT > 0.8 && e.alive) e.explode(); else e.present?.(dt); }
+  // a robot changed what it is doing: the moments worth seeing
+  turned(e, boss) {
+    const g = this.g; if (!this.near(e.pos, 30)) return;
+    if ((e.state === 'broken' && !boss) || (boss && e.state === 'stunned')) { g.sparks.burst(e.chestPos(), new THREE.Vector3(0, 1, 0), new THREE.Color(2.2, 1.7, 0.6), 24, 7); if (!boss && this.near(e.pos, 7)) g.fight?.teach('finish', e); }
+  }
+  beam(e, a) {
+    const on = typeof a === 'number' && e.state === 'laser'; if (!e.beam) return; e.beam.visible = on; if (!on) return;
+    const eye = new THREE.Vector3(); e.rig.parts.eyeGroups[0].getWorldPosition(eye); e.beam.position.set(eye.x, 0.75, eye.z); e.beam.rotation.y = a; e.beam.scale.set(1 + Math.sin(this.g.time * 50) * 0.2, 1, 1);
+  }
+  showDead(e, dt, boss) { if (boss) { delete e.update; e.update(dt); this.mirrorBossDead = true; return; } e.deadT += dt; if (e.deadT > (e.T.bomb ? 0 : 0.8) && e.alive) e.explode(); else e.present?.(dt); }
 
   // ---------------------------------------------------------------- who a robot goes for (host)
   foe(e) {
@@ -349,7 +384,7 @@ export class Net {
     if (this.guest && !this.live && !this.joining && !((this.hiT = (this.hiT || 0) - dt) > 0)) { this.hiT = 3; if (this.link.peers.size) this.hello(this.hostId || undefined); }
     if (!this.live) return;
     for (const p of this.players.values()) p.update?.(dt, now);
-    this.walls(); this.lobby.hud(dt);
+    this.catchUp(); if (!this.live) return; g.noSlow = this.players.size > 0; this.walls(); this.lobby.hud(dt);
     if (this.host) {
       for (const e of g.enemies) if (e.nid == null && !e.dead) { e.nid = 'd' + this.dynN++; this._ix = null; this.adopt(e); this.emit(this.born(e)); }
       for (const [id, p] of this.players) if (p.seen && now - p.seen > 12) this.left(id);
@@ -362,7 +397,7 @@ export class Net {
     if (!this.players.size) return;
     const e = g.enemies.filter((q) => !q.dead && q.nid != null && (!g.world || g.world.awake(q.pos))).map((q) => this.row(q)), b = g.boss;
     const m = { k: 's', t, p: [[0, this.mine()], ...this.others.filter((q) => q.raw).map((q) => [q.slot, q.raw])], e, ev: ev.length ? ev : undefined };
-    if (b?.active && !b.dead) m.b = ['boss', r2(b.pos.x), r2(b.pos.y), r2(b.pos.z), r2(b.yaw), r2(b.vel.x), r2(b.vel.z), b.state, r2(b.t), Math.round(b.hp), 0, 0, 0];
+    if (b?.active && !b.dead) m.b = ['boss', r2(b.pos.x), r2(b.pos.y), r2(b.pos.z), r2(b.yaw), r2(b.vel.x), r2(b.vel.z), b.state, r2(b.t), Math.round(b.hp), r2(b.atkP || 0), b.open ? 16 : 0, Math.round(b.poise || 0), b.atkType || 'slam', b.beam?.visible ? r2(b.beam.rotation.y) : null];
     this.wT = (this.wT || 0) + 1; if (this.wT % 4 === 0) { const w = this.picture(), k = JSON.stringify(w); if (k !== this.wKey || !(this.wNext > now)) { this.wKey = k; this.wNext = now + 2.5; m.w = w; } }
     this.link.send(m); if (this.pose) this.pose.land = 0;
   }

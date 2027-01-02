@@ -12,6 +12,7 @@ import { SteamPlumes } from '../gfx/steam.js';
 import { disposeTree } from '../core/dispose.js';
 import { Combat } from './combat.js';
 import { Bombs } from './bombs.js';
+import { Fight } from './fight.js';
 import { FollowCamera } from './camera.js';
 import { Cutscene } from './cutscene.js';
 import { Player, PLAYER_LOOK } from '../entities/player.js';
@@ -111,7 +112,7 @@ export class Game {
     this.sparks = new Sparks(this.scene, 1200);
     this.splashes = new RainSplashes(this.scene); this.splashes.setRate(this.q.splash || 0);
     this.steam = new SteamPlumes(this.scene); this.steam.setRate(this.q.steam ?? 1);
-    this.combat = new Combat(this); this.bombs = new Bombs(this);
+    this.combat = new Combat(this); this.bombs = new Bombs(this); this.fight = new Fight(this);
     // GLB characters (models.js): loaded before the entities exist; a failed or slow file leaves the
     // procedural robot in place (preloadModels never throws, each file has its own timeout)
     this.ui.setLoading(0.85, 'Robotlar uyanıyor…'); await nextFrame();
@@ -431,7 +432,7 @@ export class Game {
     if (this.comboMult() > before) { this.audio.play('combo', null, Math.round(this.comboMult() * 4)); this.ui.toast('KOMBO x' + this.comboMult().toFixed(1).replace('.0', ''), 1.2); }
   }
   addScore(n, label, worldPos, color = '#ffe9b8') {
-    const v = Math.round(n * this.comboMult());
+    const v = Math.round(n * this.comboMult() * (this.fight?.mult ?? 1));
     this.score += v;
     if (worldPos) { const s = this.toScreen(worldPos); if (s) this.ui.popup(`+${v}${label ? ' ' + label : ''}`, s.x, s.y, color); }
     return v;
@@ -440,6 +441,16 @@ export class Game {
     const v = p.clone().project(this.camera.cam);
     if (v.z > 1) return null;
     return { x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight };
+  }
+  // slow motion for everyone (off when noSlow is set, as in a shared world)
+  slow(sec, k) { this.fight.slow(sec, k); }
+  set noSlow(v) { this.fight.noSlow = !!v; }
+  get noSlow() { return this.fight.noSlow; }
+  // every robot that appears during play comes through here. opts: { yaw, patrol, dormant, hpMul, alert }
+  spawnEnemy(type, pos, opts = {}) {
+    const e = new Enemy(this, type, pos, opts); this.enemies.push(e);
+    if (opts.alert) { e.hitTaken = true; e.lastSeen.copy(this.player.pos); e.setState('alert'); }
+    return e;
   }
   hitStop(t) { this.stopT = Math.max(this.stopT, t); }
 
@@ -555,7 +566,7 @@ export class Game {
     if (this.state === 'cine' && inp.anyRawPressed(['jump', 'confirm', 'pause'])) this.cutscene?.skip();
     if (this.state === 'roll') { this.rollT += dt; if (this.rollT > 43 || (this.rollT > 1 && inp.anyRawPressed(['jump', 'confirm', 'pause']))) this.endRoll(); }
 
-    const sim = this.stopT > 0 ? dt * 0.04 : dt;
+    const sim = this.stopT > 0 ? dt * 0.04 : this.state === 'play' ? this.fight.scale(dt) : dt;
     if (this.state !== 'paused' && this.state !== 'note') this.tickTimers(dt);
     this.stopT = Math.max(0, this.stopT - dt);
     this.time += dt;
@@ -683,6 +694,7 @@ export class Game {
   updatePlay(dt, rawDt) {
     const p = this.player, inp = this.input;
     if (this.state === 'play') this.levelTime += rawDt;
+    this.fight.update(rawDt);
     p.update(dt, inp, this.camera);
     this.camera.update(rawDt, p, inp, this.level.col);
     const W = this.world;

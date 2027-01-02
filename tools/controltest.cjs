@@ -1,4 +1,4 @@
-// Touch-control details: short taps, camera from a button, run ring, dash buffer, aim assist, hold-to-punch, auto camera.
+// Touch-control details (hold = heavy blow): short taps, camera from a button, run ring, dash buffer, aim assist, hold-to-punch, auto camera.
 // Usage: node tools/controltest.cjs [url]
 const { chromium, devices } = require('playwright');
 (async () => {
@@ -36,7 +36,7 @@ const { chromium, devices } = require('playwright');
   const V = `const g = game, P = g.player, V = g._THREE.Vector3; g.input.lastDevice = 'touch'; P.maxHp = P.hp = 1e5; for (const e of g.enemies) e.dispose(); const mk = (x, z) => { const e = new g._Enemy(g, 'hantal', P.pos.clone().add(new V(x, 0, z)), {}); e.update = () => {}; g.enemies.push(e); return e; }; g.enemies = [];`;
   ok(await p.evaluate(`(() => { ${V} P.yaw = Math.PI; g.camera.yaw = 0; let hit = false; for (const [x, z] of [[0, 4], [-4, 1], [4, 1]]) { g.enemies = []; mk(x, z); const d = g.combat.aimDirection(P, g.camera), l = Math.hypot(x, z); hit = hit || (d.x * x + d.z * z) / l > 0.9; } return hit; })()`), 'shots find a robot behind the camera view');
   ok(await p.evaluate(`(() => { ${V} const e = mk(0, -3.1), h = e.hp, z = P.pos.z; g.input.tap.attack = true; run(25); return e.hp < h && P.pos.z < z - 0.5; })()`), 'a punch steps in to a robot just out of reach');
-  ok(await p.evaluate(`(() => { ${V} const e = mk(0, -1.3); e.hp = e.maxHp = 1e4; let n = 0; const o = P.startAttack; P.startAttack = function (s) { n++; return o.call(this, s); }; g.input.touchBtn.attack = true; run(90); g.input.touchBtn.attack = false; delete P.startAttack; run(40); return n >= 3; })()`), 'holding the button keeps the combo going');
+  ok(await p.evaluate(`(() => { ${V} const e = mk(0, -1.3); e.hp = e.maxHp = 1e4; let n = 0; const o = P.startHeavy; P.startHeavy = function () { n++; return o.call(this); }; g.input.touchBtn.attack = true; run(40); const wait = P.chg > 0; g.input.touchBtn.attack = false; run(40); delete P.startHeavy; return wait && n === 1 && e.hp < 1e4 - 20; })()`), 'holding the button winds up one heavy blow');
   ok(await p.evaluate(`(() => { ${V} g.input.lastDevice = 'touch'; const y = g.camera.yaw; g.camera.idle = 5; for (let i = 0; i < 40; i++) { g.input.touchMove.y = -1; run(1); } g.input.touchMove.y = 0; const d = Math.abs(g.camera.yaw - y); return d < 0.5; })()`), 'running toward the camera does not spin it');
   await p.evaluate(() => { game.input.touchBtn.attack = true; game.input.touchMove.x = 1; window.dispatchEvent(new Event('blur')); });
   ok(await p.evaluate(() => !game.input.touchBtn.attack && game.input.touchMove.x === 0), 'switching apps releases every finger');
