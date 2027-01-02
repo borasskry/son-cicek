@@ -27,3 +27,5 @@ body.no-power .bombs, body.no-power .bomb-hud { opacity: .2; }
 /* hints are whole sentences now: readable first */
 body.world .toast { top: 21%; max-width: min(560px, 62vw); padding: 7px 16px; text-align: center; text-transform: none; letter-spacing: .03em; font-size: 16px; line-height: 1.35; color: #dff6ff; text-shadow: 0 1px 3px #000; background: linear-gradient(90deg, transparent, rgba(6,12,22,.72) 18% 82%, transparent); }
 body.world .toast b { color: #ffd98a; font-weight: 700; }
+/* parts counter: beside the flowers, not under the map */
+body.world .hud-tr .parts { margin-top: -28px; margin-right: 92px; }
