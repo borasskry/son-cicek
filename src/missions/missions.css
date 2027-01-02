@@ -15,8 +15,15 @@
 .mh-b.dial u { display: block; width: 4px; margin-left: -2px; background: #fff; box-shadow: 0 0 8px #fff; }
 body.paused .mhud { display: none; }
 /* power cut: the buttons that do nothing go dark */
-body.no-power #touch [data-action=attack], body.no-power #touch [data-action=shoot], body.no-power #touch [data-action=bomb], body.no-power #touch [data-action=dash] { opacity: .16; filter: grayscale(1); }
+body.no-power #touch [data-action=attack], body.no-power #touch [data-action=shoot], body.no-power #touch [data-action=bomb], body.no-power #touch [data-action=dash], body.no-power #touch [data-action=guard] { opacity: .16; filter: grayscale(1); }
 body.no-power .meter.en { opacity: .25; filter: grayscale(1); }
 /* inside a locker */
 .locker-view { position: absolute; inset: 0; opacity: 0; transition: opacity .18s; pointer-events: none; background: linear-gradient(90deg, #05070a 0 7%, transparent 15% 85%, #05070a 93%), repeating-linear-gradient(180deg, rgba(6,9,12,.97) 0 7.5vh, rgba(6,9,12,.55) 8vh, transparent 8.6vh 15.4vh, rgba(6,9,12,.6) 16vh, rgba(6,9,12,.97) 16.6vh); }
 .locker-view.on { opacity: .94; }
+body.no-power .bombs, body.no-power .bomb-hud { opacity: .2; }
+/* a prompt and a line of dialogue at the same time: the line moves up */
+.prompt.on { z-index: 2; }
+.prompt.on ~ .holo-sub { bottom: 34%; }
+/* hints are whole sentences now: readable first */
+body.world .toast { top: 21%; max-width: min(560px, 62vw); padding: 7px 16px; text-align: center; text-transform: none; letter-spacing: .03em; font-size: 16px; line-height: 1.35; color: #dff6ff; text-shadow: 0 1px 3px #000; background: linear-gradient(90deg, transparent, rgba(6,12,22,.72) 18% 82%, transparent); }
+body.world .toast b { color: #ffd98a; font-weight: 700; }

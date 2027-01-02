@@ -31,10 +31,10 @@ export const THEMES = {
     rain: 1.4, mist: '#5a2a8a', moon: '#ffe4d8', cableDensity: 0.6, signDensity: 0.5, propDensity: 1,
   },
   garden: {
-    fog: '#5f8a72', skyGain: 1.6, fogDensity: 0.012, bg: '#27503f', hemiSky: '#c8f0c8', hemiGround: '#4a5638', hemiInt: 3.1, moonInt: 3.4, envInt: 0.7,
+    fog: '#8a8060', skyGain: 1.6, fogDensity: 0.01, bg: '#4c4a3a', hemiSky: '#f2e6c4', hemiGround: '#565238', hemiInt: 3.1, moonInt: 3.4, envInt: 0.7,
     neon: ['#8dff6a', '#ffd36b', '#2ee8ff', '#ff7ac0'], shop: ['#ffb850', '#8cff7a', '#ffac55', '#ff9a40'], lamp: '#ffc46b',
     words: ['SERA', 'LUNAPARK', 'FİDAN', 'TOHUM', 'BAHÇE', 'ÇİÇEKÇİ', 'DÖNME DOLAP'], vwords: ['SERA', 'FİDAN', 'ÇİÇEK'],
-    rain: 0.7, mist: '#3a7a4a', moon: '#fff4d0', cableDensity: 0.5, signDensity: 0.55, propDensity: 0.6,
+    rain: 0.7, mist: '#7a6a3a', moon: '#ffe0a8', cableDensity: 0.5, signDensity: 0.55, propDensity: 0.6,
   },
   plaza: {
     fog: '#587c6c', skyGain: 1.5, fogDensity: 0.012, bg: '#24463e', hemiSky: '#b4e0c8', hemiGround: '#44503c', hemiInt: 3.0, moonInt: 3.4, envInt: 0.7,

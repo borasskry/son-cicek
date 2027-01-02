@@ -34,8 +34,7 @@ export const CITY = {
         F('ates', -109, 46), F('buz', -105, 64), F('yildiz', -99.8, 78), F('buz', -110, 92), F('ates', -96, 108), F('kalkan', -78, 105), F('ruzgar', -58, 110), F('buz', -36, 106), F('sifa', -64, 60), F('ates', -80, 84),
       ],
       enemies: [
-        E('cakal', -35, 55, 3), E('hantal', -62, 36, 3), E('cakal', -90, 33), E('cakal', -95, 40), E('gozcu', -108, 74, 3), E('hantal', -82, 108, 3), E('cakal', -62, 106),
-        E('hantal', -72, 66, 2), E('cakal', -66, 79), E('cakal', -78, 80), E('gozcu', -72, 84, 2),
+        E('cakal', -35, 55, 3), E('hantal', -62, 36, 3), E('saatli', -90, 33), E('saatli', -95, 40), E('gozcu', -108, 74, 3), E('hantal', -82, 108, 3), E('cakal', -62, 106),
       ],
       notes: [note('n1_1', -43.6, 77), note('n1_2', -92, 43.6)], holos: [holo('h1', -63, 28.6, 0)],
       beacons: [B(-28.6, 64), B(-99.6, 56), B(-50, 99.6)],
@@ -50,8 +49,8 @@ export const CITY = {
         F('ruzgar', -90, -103.8), F('kalkan', -108, -108), F('buz', -112, -88), F('ruzgar', -103.8, -76), F('ates', -112, -58), F('kalkan', -106, -38), F('ates', -84, -32), F('buz', -58, -40), F('sifa', -62, -81), F('buz', -84, -62),
       ],
       enemies: [
-        E('cakal', -40, -48), E('gozcu', -31.5, -84, 2), E('hantal', -54, -104, 2), E('cakal', -88, -112), E('cakal', -84, -104), E('gozcu', -103.6, -62, 2), E('hantal', -112, -76, 2), E('cakal', -62, -31.5), E('cakal', -88, -40),
-        E('cakal', -84, -72, 2), E('cakal', -60, -70, 2), E('hantal', -72, -60, 2), E('gozcu', -72, -85, 2),
+        E('cakal', -40, -48), E('vizilti', -30.5, -54, 2), E('hantal', -84, -113, 2), E('onarici', -88, -112), E('cakal', -84, -104), E('vizilti', -62, -31.5), E('cakal', -88, -40),
+        E('bickin', -72, -60, 2),
       ],
       notes: [note('n2_1', -28.6, -48), note('n2_2', -99.6, -92)], holos: [holo('h2', -56, -99.6, 0)],
       beacons: [B(-43.4, -40), B(-99.4, -102), B(-43.5, -101)],
@@ -71,8 +70,8 @@ export const CITY = {
         F('buz', 111.6, -84, 2.66), F('buz', 105, -72), F('ruzgar', 111, -54), F('ates', 108, -38), F('ruzgar', 82, -39), F('buz', 52, -33), F('sifa', 60, -62), F('ates', 76, -60),
       ],
       enemies: [
-        E('hantal', 37, -42, 2), E('cakal', 38, -66), E('gozcu', 34, -94, 2), E('cakal', 58, -110), E('siper', 86, -106, 2), E('cakal', 72, -105), E('hantal', 106, -92, 2), E('siper', 109, -46, 2), E('cakal', 90, -37), E('gozcu', 66, -38, 2),
-        E('hantal', 66, -74, 2), E('siper', 78, -70, 2), E('cakal', 74, -80), E('gozcu', 84, -74, 2),
+        E('hantal', 37, -42, 2), E('siper', 38, -66), E('onarici', 34, -70, 2), E('saatli', 58, -110), E('siper', 86, -106, 2), E('saatli', 72, -105), E('hantal', 106, -92, 2), E('siper', 109, -46, 2), E('cakal', 90, -37), E('gozcu', 66, -38, 2),
+        E('hantal', 66, -74, 2), E('siper', 78, -70, 2), E('onarici', 74, -80), E('gozcu', 84, -74, 2),
       ],
       notes: [note('n3_1', 28.6, -44), note('n3_2', 99.6, -98)], holos: [holo('h3', 58, -28.6, 0), holo('m3', 115, -60, -Math.PI / 2)],
       wreck: { x: 57.4, z: -66, side: 1 },
@@ -88,9 +87,9 @@ export const CITY = {
         F('buz', 66, 66, R.podium), F('ruzgar', 52, 92, R.a), F('yildiz', 65.2, 88, R.a), F('sifa', 92, 94, R.podium),
       ],
       enemies: [
-        E('cakal', 36, 44), E('hantal', 37, 74, 3), E('gozcu', 52, 108, 2), E('cakal', 86, 107), E('siper', 108, 92, 2), E('cakal', 107, 56), E('hantal', 88, 37, 3), E('cakal', 62, 34),
+        E('cakal', 36, 44), E('hantal', 37, 74, 3), E('gozcu', 52, 108, 2), E('cakal', 86, 107), E('siper', 108, 92, 2), E('vizilti', 107, 56), E('bickin', 88, 37, 3), E('vizilti', 58, 34),
         E('siper', 66, 74, 2, R.podium), E('cakal', 74, 58, 2, R.podium), E('gozcu', 58, 90, 2, R.a),
-        E('siper', 60, 50, 2, R.podium), E('cakal', 78, 36, 2), E('cakal', 74, 52, 2, R.podium), E('gozcu', 102, 70, 1.5),
+        E('siper', 65, 48.8, 1.5, R.podium), E('cakal', 78, 36, 2), E('cakal', 74, 52, 2, R.podium), E('gozcu', 102, 70, 1.5),
       ],
       notes: [note('n4_1', 50, 84, R.a)], holos: [holo('h4', 74, 84, 0.6, R.b), holo('m4', 99.6, 44, -Math.PI / 2)],
       beacons: [B(43.4, 48), B(90, 115.2), B(72, 78, R.podium), B(75, 94, R.b)],
@@ -114,10 +113,10 @@ export const CITY = {
       kokLine: 'Kendi ellerimle büyüttüm. Bahçıvanlık böyle bir şeymiş.',
       kok: { x: 144, z: 72, y: 0.72 }, arena: { x: 144, z: 72, r: 19 }, mission: 'seed',
       flowers: [
-        F('ates', 144, 26), F('ruzgar', 126, 3), F('buz', 139, -12), F('yildiz', 133, 11, 0.65), F('sifa', 160, 4), F('volt', 128, -20), F('kalkan', 180, 10), F('ates', 176, -30), F('buz', 182, -66), F('ruzgar', 178, -104),
+        F('ates', 144, 26), F('ruzgar', 126, 3), F('buz', 139, -12), F('yildiz', 135.3, 11, 0.65), F('sifa', 160, 4), F('volt', 128, -20), F('kalkan', 180, 10), F('ates', 176, -30), F('buz', 182, -66), F('ruzgar', 178, -104),
         F('ates', 120, 38), F('buz', 150, 34), F('kalkan', 178, 44), F('sifa', 184, 76), F('ates', 178, 104), F('volt', 150, 110), F('buz', 124, 108), F('ates', 116, 76), F('yildiz', 152, 60), F('sifa', 136, 84),
       ],
-      enemies: [E('cakal', 136, 4, 3), E('hantal', 148, 20, 3), E('gozcu', 166, 12, 2), E('cakal', 178, -12, 3), E('siper', 182, 34, 2), E('cakal', 180, 60, 3), E('cakal', 176, 92, 3), E('hantal', 140, 108, 3), E('gozcu', 118, 92, 2)],
+      enemies: [E('cakal', 136, 4, 3), E('hantal', 148, 20, 3), E('vizilti', 166, 12, 2), E('saatli', 178, -12, 3), E('siper', 182, 34, 2), E('saatli', 180, 60, 3), E('vizilti', 176, 92, 3), E('bickin', 140, 108, 3), E('gozcu', 118, 92, 2)],
       notes: [], holos: [], beacons: [B(115.8, 8), B(115.8, 62), B(172.2, 40)],
       // only the Ferris wheel gets you up here
       secret: { kind: 'ledge', flower: [158.6, 21.9, -8], light: [158.6, 23.2, -8], boxes: [[158.4, 21.75, -8, 3.4, 0.15, 3.4, 'metal'], [160.06, 21.9, -8, 0.08, 0.9, 3.4, 'metal'], [158.4, 0.15, -8, 0.5, 21.6, 0.5, 'deco']] },

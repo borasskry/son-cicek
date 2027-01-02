@@ -114,7 +114,7 @@ export class OpenWorld {
     for (const w of g.arenaWalls || []) { g.scene.remove(w.mesh); disposeTree(w.mesh); w.box.active = false; }
     g.arenaWalls = []; y.locked = false; g.arena = null;
     if (!cleared) return;
-    this.open(y); g.ui.toast('Mahalle temizlendi. <b>Kök Çiçeği</b> açıyor!', 3); g.audio.play('checkpoint'); g.audio.play('grow');
+    this.open(y); g.ui.toast(y.mission ? '<b>Kök Çiçeği</b> açıyor!' : 'Mahalle temizlendi. <b>Kök Çiçeği</b> açıyor!', 3); g.audio.play('checkpoint'); g.audio.play('grow');
     g.glow.burst(y.kok.pos.clone().setY(y.kok.pos.y + 0.5), new THREE.Color(1.8, 1.4, 0.6), 60, 4, 1.3, 0.16, -1);
     if (g.damageTaken === y.hits) g.ach.unlock('kusursuz');
     g.saveRun();

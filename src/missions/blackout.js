@@ -7,11 +7,10 @@ import { NavGrid } from './nav.js';
 import { Hunter } from './hunter.js';
 import { PLANT, MAP, FUSE_SPOTS, PANELS, cellX, cellZ, inPlant } from '../world/plant.js';
 import { damp } from '../core/math.js';
-import { Enemy } from '../entities/enemy.js';
 
 const IDLE = 0, DARK = 1, POWER = 2;
 const IN = { x: PLANT.x - 20, z: PLANT.z }; // where you come back to after a fall
-const OFF = ['attack', 'shoot', 'bomb', 'dash'];
+const OFF = ['attack', 'shoot', 'bomb', 'dash', 'guard'];
 
 export class Blackout extends Mission {
   constructor(g, W, y) {
@@ -97,12 +96,12 @@ export class Blackout extends Mission {
     this.events = { slam: () => { g.audio.play('slam'); g.camera.addShake(0.6); }, dark: () => this.cut(), hunter: () => { h.root.visible = true; h.em.on = true; g.audio.play('screech', g.player.pos); } };
   }
   cut() { this.power(false); this.g.audio.play('powerDown'); this.gate(true); }
-  gate(on) { this.g.gate = on ? OFF : null; document.body.classList.toggle('no-power', on); const P = this.g.player; if (on) { P.atk = null; P.dashT = 0; } }
+  gate(on) { this.g.gate = on ? OFF : null; document.body.classList.toggle('no-power', on); const P = this.g.player; if (on) { P.atk = null; P.dashT = 0; P.chg = 0; P.guarding = false; } }
   brief() { this.toast('Üç <b>sigorta</b> bul, jeneratöre tak. Koşma: <b>duyar</b>', 5); }
   spawnHunter() {
     if (this.hunter) return; const h = (this.hunter = new Hunter(this.g, this.grid, V(cellX(18), 0.15, cellZ(13))));
     h.onSpot = () => { this.g.input.rumble?.(0.8, 200); if (!this.told) { this.told = true; this.toast('SENİ GÖRDÜ! Kaç, köşeyi dön, <b>dolaba saklan</b>', 3.5); } };
-    h.onCatch = (p) => { const g = this.g; if (p.damage(34, h.pos)) { h.caught = true; p.vel.x *= 1.6; p.vel.z *= 1.6; p.invuln = 2.2; g.audio.play('screech', h.pos); } };
+    h.onCatch = (p) => { const g = this.g; if (p.damage(34, h.pos) === true) { h.caught = true; p.vel.x *= 1.6; p.vel.z *= 1.6; p.invuln = 2.2; g.audio.play('screech', h.pos); } };
     h.drag = (p) => { this.unhide(p); this.toast('Saklanırken seni gördü!', 2); };
   }
   take(i) {
@@ -127,7 +126,7 @@ export class Blackout extends Mission {
   }
   fight(pos) {
     const g = this.g; this.hunter?.dispose(); this.hunter = null;
-    const e = (this.foe = g.spawnEnemy ? g.spawnEnemy('avci', pos, { patrol: 2 }) : new Enemy(g, 'avci', pos, { patrol: 2 })); if (!g.enemies.includes(e)) g.enemies.push(e);
+    const e = (this.foe = g.spawnEnemy('avci', pos, { patrol: 2 })); if (!g.enemies.includes(e)) g.enemies.push(e);
     e.spawnIdx = null; e.hitTaken = true; e.setState('alert');
     const walk = e.moveToward.bind(e); // round the machines instead of into them
     e.moveToward = (t, v, dt) => { if (this.grid.clear(e.pos, t)) return walk(t, v, dt); const p = this.grid.path(e.pos, t); if (!p?.[0]) return walk(t, v, dt); walk(V(p[0].x, t.y, p[0].z), v, dt); return Math.hypot(t.x - e.pos.x, t.z - e.pos.z); };

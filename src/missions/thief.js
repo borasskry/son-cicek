@@ -42,7 +42,7 @@ class Magpie {
     else {
       // breath: pushed hard it sprints, then it has to slow down
       const close = d < 6; this.wind = Math.max(0, Math.min(1, this.wind + (close ? -0.3 : 0.14) * dt)); if (this.wind <= 0) this.tired = 2.2; this.tired = Math.max(0, (this.tired || 0) - dt);
-      sp = this.tired > 0 ? 3.9 : close ? 6.9 : d > 26 ? 0 : d > 16 ? 4.6 : 6.1;
+      this.burst = Math.max(0, (this.burst || 0) - dt); sp = this.burst > 0 ? 8.6 : this.tired > 0 ? 3.9 : close ? 6.9 : d > 26 ? 0 : d > 16 ? 4.6 : 6.1;
       if (!this.path?.length || (this.re = (this.re || 0) - dt) <= 0) this.plan(P, d);
       while (this.path?.length && Math.hypot(this.path[0].x - this.pos.x, this.path[0].z - this.pos.z) < 0.6) this.path.shift();
       goal = this.path?.[0];
@@ -101,7 +101,7 @@ export class Thief extends Mission {
   }
   onHit(b) {
     const g = this.g; this.s.hp = b.hp; g.addScore(120, 'Yakaladın!', b.chestPos());
-    if (b.hp > 0) { this.say(b.hp === 2 ? 'Ay! Kanadım! Tüylerime dikkat!' : 'Tamam tamam, bu acıdı!', 'SAKSAĞAN', 2.6); this.toast(b.hp === 2 ? 'Bir! Artık arkasına <b>patlayan</b> bir şeyler atıyor' : 'İki! Bir vuruş daha', 2.6); b.wind = 1; return; }
+    if (b.hp > 0) { this.say(b.hp === 2 ? 'Ay! Kanadım! Tüylerime dikkat!' : 'Tamam tamam, bu acıdı!', 'SAKSAĞAN', 2.6); this.toast(b.hp === 2 ? 'Bir! Artık arkasına <b>patlayan</b> bir şeyler atıyor' : 'İki! Bir vuruş daha', 2.6); b.wind = 1; b.tired = 0; b.burst = 3.2; return; }
     b.dead = true; this.s.phase = 2; g.enemies = g.enemies.filter((e) => e !== b); g.hitStop(0.16); g.camera.addShake(0.4);
     const p = b.pos.clone(); g.glow.burst(p.clone().setY(p.y + 1), C(1.8, 1.4, 0.6), 70, 5, 1.2, 0.16, -1); this.plant(p); this.leave = { b, t: 0 };
     this.say('Al, al! Zaten parlıyordu, uyutmuyordu beni.', 'SAKSAĞAN', 4); this.finish();

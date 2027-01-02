@@ -48,7 +48,7 @@ export class Storm extends Mission {
     return { ...q, root, ro, eye, cone, disc, H, i: 0, x: q.pts[0][0], z: q.pts[0][1], see: 0, stun: 0, em: this.light(q.pts[0][0], q.y + 2, q.pts[0][1], '#ffe2a0', 22, 9) };
   }
   // ---- antenna: stop the needle inside the green band three times, the band shrinks
-  start(i) { const P = this.g.player; P.frozen = true; P.vel.set(0, 0, 0); const a = this.an[i]; P.yaw = Math.atan2(a.x - P.pos.x, a.z - P.pos.z); this.tune = { i, n: 0, t: 0, dir: 1, grace: 0.25, ...this.zone(0) }; this.g.audio.play('holo'); this.g.gate = ['attack', 'shoot', 'bomb', 'dash']; }
+  start(i) { const P = this.g.player; P.frozen = true; P.vel.set(0, 0, 0); const a = this.an[i]; P.yaw = Math.atan2(a.x - P.pos.x, a.z - P.pos.z); this.tune = { i, n: 0, t: 0, dir: 1, grace: 0.25, ...this.zone(0) }; this.g.audio.play('holo'); this.g.gate = ['attack', 'shoot', 'bomb', 'dash', 'guard']; }
   zone(n) { const w = [0.26, 0.2, 0.15][n], a = 0.1 + Math.random() * (0.8 - w); return { a, b: a + w, sp: [0.62, 0.8, 1][n] }; }
   stop() { if (!this.tune) return; this.tune = null; this.g.player.frozen = false; this.g.gate = null; this.W.hud.clear(this); }
   tuning(dt) {

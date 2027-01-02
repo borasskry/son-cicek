@@ -9,7 +9,7 @@ const TIME = 95;
 const VALVES = [
   { x: -108, z: -52, y: 0.35, title: 'Sallar' },
   { x: -52, z: -108, y: 0.35, title: 'Batan kalaslar' },
-  { x: -36, z: -91, y: 4.9, title: 'Gayzer' },
+  { x: -36, z: -89, y: 4.9, title: 'Gayzer' },
 ];
 
 export class Valves extends Mission {
@@ -26,13 +26,13 @@ export class Valves extends Mission {
     });
     const metal = (x, yy, z, sx, sy, sz, mat = M.darkMetal) => { const r = new THREE.Group(); this.add(r); this.mesh(r, mat, x, yy + sy / 2, z, sx, sy, sz); this.box(x, yy, z, sx, sy, sz); };
     // 1. rafts: out from the middle bridge (z -72) to the valve platform at z -52, drifting across the channel
-    metal(-108, -0.1, -52, 3, 0.45, 2.6); this.rafts = [[-67.6, 0], [-64, 2], [-60.4, 4], [-56.8, 1]].map(([z, ph], i) => this.raft(-108, z, ph, i % 2 ? 1 : -1, 1.5, false));
+    metal(-108, -0.1, -52.4, 3.2, 0.45, 3.6); this.rafts = [[-67.6, 0], [-64, 2], [-60.4, 4], [-56.8, 1]].map(([z, ph], i) => this.raft(-108, z, ph, i % 2 ? 1 : -1, 1.5, false));
     // 2. planks: from the north bridge (x -72) east to the valve at x -52; they go under a moment after you step on
     metal(-52, -0.1, -108, 2.6, 0.45, 3); this.planks = [-67.7, -64.7, -61.7, -58.7, -55.6].map((x) => { const r = new THREE.Group(); this.add(r); const m = new THREE.MeshStandardMaterial({ map: M.crate.map, roughness: 0.7 }); this.mesh(r, m, 0, -0.11, 0, 1.7, 0.22, 2.4); for (const s of [-1, 1]) this.mesh(r, rust, 0, 0.02, s * 1.1, 1.72, 0.06, 0.08); const b = this.mover(x, -0.02, -108, 1.7, 0.22, 2.4, { cam: false }); return { r, m, b, x, y: 0.2, t: 0 }; });
     // 3. geyser: a grate in the east canal, a tower with the valve on top
     metal(-36, -0.1, -84, 3, 0.3, 2.6, rust); this.gey = { pos: V(-36, 0.2, -84), t: 0 };
-    for (const [x, z] of [[-37.1, -92.1], [-34.9, -92.1], [-37.1, -89.9], [-34.9, -89.9]]) metal(x, -1.5, z, 0.22, 6.2, 0.22); metal(-36, 4.7, -91, 3, 0.2, 3);
-    { const r = new THREE.Group(); this.add(r); for (const s of [-1, 1]) this.mesh(r, rust, -36 + s * 1.45, 5.3, -91, 0.06, 0.06, 3); this.mesh(r, rust, -36, 5.3, -92.45, 3, 0.06, 0.06); }
+    for (const [x, z] of [[-37.1, -90.1], [-34.9, -90.1], [-37.1, -87.9], [-34.9, -87.9]]) metal(x, -1.5, z, 0.22, 6.2, 0.22); metal(-36, 4.7, -89, 3, 0.2, 3);
+    { const r = new THREE.Group(); this.add(r); for (const s of [-1, 1]) this.mesh(r, rust, -36 + s * 1.45, 5.3, -89, 0.06, 0.06, 3); this.mesh(r, rust, -36, 5.3, -90.45, 3, 0.06, 0.06); }
     // fences: the rafts and the planks are the only way out; each comes down once its valve is open
     this.fences = [this.fence(-108, -69.6, -49.4, false), this.fence(-108, -69.6, -49.4, true)];
     const col = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.8, 5, 14, 1, true), new THREE.MeshBasicMaterial({ color: C(0.5, 1.2, 1.3), transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); col.position.set(-36, 2.6, -84); this.jet = this.add(col);
@@ -80,7 +80,7 @@ export class Valves extends Mission {
     const G = this.gey; G.t = (G.t + dt) % 3.4; const blow = G.t > 2.3; this.jet.visible = blow; this.gl.mult = blow ? 1.6 : 0.5 + 0.5 * (G.t / 2.3);
     if (blow) { const k = Math.min(1, (G.t - 2.3) * 5); this.jet.scale.set(1, k, 1); this.jet.position.y = 0.2 + 2.5 * k; for (let i = 0; i < 2; i++) g.glow.spawn(-36 + (Math.random() - 0.5), 0.4, -84 + (Math.random() - 0.5), (Math.random() - 0.5) * 2, 7 + Math.random() * 3, (Math.random() - 0.5) * 2, C(0.5, 1.2, 1.4), 1, 0.3, 0.5, -9); if (!G.was) g.audio.play('dash', G.pos); }
     else if (Math.random() < G.t * 0.2) g.glow.spawn(-36 + (Math.random() - 0.5), 0.3, -84 + (Math.random() - 0.5), 0, 1.5, 0, C(0.3, 0.8, 0.9), 0.8, 0.2, 1, 0);
-    G.was = blow; if (blow) for (const p of riders) if (!p.dead && Math.hypot(p.pos.x + 36, p.pos.z + 84) < 1.15 && p.pos.y < 1 && p.vel.y < 9) { p.vel.y = 16.6; p.onGround = false; p.fly = true; g.audio.play('whooshBig'); }
+    G.was = blow; if (blow) for (const p of riders) if (!p.dead && Math.hypot(p.pos.x + 36, p.pos.z + 84) < 1.15 && p.pos.y < 1 && p.vel.y < 9) { p.vel.y = 17.4; p.onGround = false; p.fly = true; g.audio.play('whooshBig'); }
     for (const p of riders) if (p.fly) { if (p.vel.y > 2.5 && !p.onGround) { if (p === g.player && !g.input.held.jump) p.vel.y += 30 * dt; } else p.fly = false; } // the jump key does not shape this one
   }
   update(dt) {

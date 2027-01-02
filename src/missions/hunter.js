@@ -10,8 +10,16 @@ import { dampAngle, angleDiff } from '../core/math.js';
 import { ENEMY_TYPES } from '../entities/enemy.js';
 
 // also used when the lights are back on and it becomes an ordinary (big) opponent
+const A = (o) => ({ kind: 'melee', w: 1, hit: 0.1, dur: 0.35, arc: 1.1, reach: 1.7, knock: 6, rec: 0.6, turn: 9, pose: 'hook', side: 1, ...o });
 ENEMY_TYPES.avci ||= {
-  name: 'Avcı', hp: 230, walk: 1.9, run: 4.1, sight: 40, attackRange: 2.1, dmg: 24, windup: 0.62, recover: 0.8, cooldown: 1.2, scale: 1.5, points: 900, radius: 0.55, height: 2.3, attack: 'slam', mass: 3,
+  name: 'Avcı', hp: 300, poise: 150, walk: 1.9, run: 4.4, sight: 40, cooldown: 1.1, scale: 1.5, points: 900, radius: 0.55, height: 2.3, mass: 3, duel: true, turn: 7, patience: 2, react: 'swat',
+  attacks: {
+    claw: A({ gold: true, max: 2.8, w: 3, reach: 2.7, arc: 1.3, wind: 0.55, dmg: 14, step: 5, next: 'claw2' }),
+    claw2: A({ gold: true, w: 0, max: 4, side: -1, reach: 2.7, arc: 1.3, wind: 0.34, dmg: 14, step: 5, next: 'slam' }),
+    slam: A({ kind: 'wave', pose: 'slam', w: 0, max: 4.5, wind: 0.7, hit: 0.02, dmg: 22, r: 3.3, turn: 3, rec: 1.1 }),
+    leap: A({ kind: 'lunge', pose: 'lunge', min: 4, max: 9, w: 2, wind: 0.8, dur: 0.5, speed: 16, dmg: 22, knock: 10, rec: 1 }),
+    swat: A({ gold: true, pose: 'hook', w: 0, max: 3, reach: 2.6, arc: 1.6, wind: 0.36, dmg: 14, knock: 10 }),
+  },
   model: { chestW: 0.36, chestH: 0.46, chestD: 0.26, headR: 0.15, eyes: 1, eyeR: 0.085, legLen: 0.37, armLen: 0.37, foreR: 0.055, armR: 0.04, hunch: 0.42, claws: true, spikes: true, shoulderPads: true, rust: 0.55, eyeColor: '#ff2a1a', glowColor: '#ff5a2a', virus: true, ears: false, antenna: false, backpack: false, seed: 77, base: [0.2, 0.21, 0.24] },
 };
 
