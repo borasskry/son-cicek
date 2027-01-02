@@ -1,5 +1,5 @@
 // GLB character pipeline test (no Meshy, CC0 test model only):
-//  1. default build: PAS-7 from our own GLB with the keyframed animator; ?glb=0 falls back to the procedural robot
+//  1. default build: PAS-7 and the early robots use our own models; ?glb=0 is procedural and requests no .glb at all
 //  2. ?pas7=robot-expressive (meshopt) and ?pas7=robot-expressive-draco: the GLB replaces PAS-7, the
 //     AnimationMixer follows the real state machine (idle / walk / run / jump / attack / hurt / dead)
 //     through simulated input + game.step, anchors (head, hands, eyes) sit where game code expects them
@@ -55,6 +55,7 @@ const PLAY = () => {
   const check = (name, cond, info) => { if (!cond) fail.push(name + (info ? ' ' + JSON.stringify(info) : '')); };
 
   out.default = await run(b, '', (p) => p.evaluate(PLAY));
+  check('default models', out.default.glb === true && ['pas7', 'cakal', 'hantal', 'gozcu', 'siper', 'kolos'].every((r) => out.default.glbReq.includes(r + '.glb')), out.default.glbReq);
   check('default on our model', out.default.glb === true, out.default.models);
   check('default head height', out.default.anchors.head[1] > 0.7 && out.default.anchors.head[1] < 1.5, out.default.anchors);
   check('default hands apart', Math.abs(out.default.anchors.handL[0] - out.default.anchors.handR[0]) > 0.2, out.default.anchors);

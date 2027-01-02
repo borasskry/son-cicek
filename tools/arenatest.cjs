@@ -13,15 +13,15 @@ const { chromium } = require('playwright');
     const g = game, A = g.arenaMode, o = { waves: [] };
     try { localStorage.removeItem('soncicek.arena.v1'); } catch (e) {} A.data = {};
     g.save.run = { level: 2, cp: 1, score: 1234, diff: 'normal' }; g.writeSave(); // a story checkpoint must survive the arena
-    document.querySelector('#menu [data-act=arena]').click();
+    document.querySelector('#menu [data-act=arena]').click(); document.querySelector('#trials [data-trial=dalga]').click();
     o.start = { state: g.state, id: g.def.id, boss: !!g.boss, enemies: g.enemies.length, flowers: g.flowers.length, hud: document.querySelector('.arena-hud')?.classList.contains('on') };
     const P = g.player;
     const run = (sec) => { for (let i = 0; i < sec * 30; i++) { P.invuln = 9; P.hp = P.maxHp; g.step(1 / 30); } };
     for (let w = 1; w <= 5; w++) {
       run(4.5 + 0.5 * w); // rest + staggered spawns
       const es = A.waveEnemies;
-      const bad = es.filter((e) => Math.abs(e.pos.y - (e.T.fly || 0)) > 0.6 || g.level.col.resolve(e.pos.clone(), 0.3, 1.2));
-      o.waves.push({ wave: A.wave, n: A.spawned, pending: A.pending, types: [...new Set(es.map((e) => e.type))].sort().join(','), bad: bad.length, chasing: A.spawned - es.filter((e) => e.state === 'patrol').length, hud: document.querySelector('.arena-hud')?.textContent });
+      const bad = es.filter((e) => (e.T.fly ? e.pos.y < 0.1 || e.pos.y > e.T.fly + 0.6 : Math.abs(e.pos.y) > 0.6) || g.level.col.resolve(e.pos.clone(), 0.3, 1.2));
+      o.waves.push({ wave: A.wave, n: A.spawned, pending: A.pending, types: [...new Set(es.map((e) => e.type))].sort().join(','), bad: bad.length, badAt: bad.map((e) => [e.type, e.state, ...e.pos.toArray().map((v) => +v.toFixed(2))].join()), chasing: A.spawned - es.filter((e) => e.state === 'patrol').length, hud: document.querySelector('.arena-hud')?.textContent });
       for (const e of es) for (let k = 0; k < 3; k++) e.damage(9999, new g._THREE.Vector3(0, 0, 1), 3, { breaker: true }); // Siper: crack the guard first
       run(1.5);
       if (w === 1) {

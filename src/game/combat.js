@@ -181,6 +181,8 @@ export class Combat {
     g.audio.play('shoot'); g.camera.addShake(0.06);
     g.glow.burst(start, new THREE.Color(0.4, 0.9, 2), 8, 2, 0.2, 0.15, 0);
   }
+  // KOLOS throws a piece of the paving
+  lump(pos, dir, e) { const q = this.makeOrb(pos, dir.clone().multiplyScalar(13), 'enemy', 24, new THREE.Color(1.8, 1.2, 0.25), 3.2); q.from = e; q.pk = 3; }
   enemyShoot(e, pos, dir, { dmg = e.T?.dmg ?? 12, speed = 11, size = 1.1 } = {}) {
     const p = this.makeOrb(pos, dir.clone().multiplyScalar(speed), 'enemy', dmg, new THREE.Color(0.7, 1.6, 0.2), size); p.from = e.pos ? e : null;
     this.game.audio.play('enemyShoot', pos);
@@ -286,7 +288,7 @@ export class Combat {
         for (const e of this.targets()) {
           const c = e.chestPos(); const r = (e.radius || 0.5) + p.radius;
           if (c.distanceToSquared(p.pos) < r * r * 1.6) {
-            const r = e.damage(p.dmg, p.vel.clone().setY(0).normalize(), 4, p.back ? { kind: 'reflect' } : { orb: true, kind: 'orb' });
+            const r = e.damage(p.dmg, p.vel.clone().setY(0).normalize(), 4, p.back ? { kind: 'reflect', pk: p.pk || 1 } : { orb: true, kind: 'orb' });
             if (r === 'evaded') continue;
             dead = true; if (r === 'blocked') break; g.fight?.move(p.back ? 'reflect' : 'orb');
             g.sparks.burst(p.pos, p.vel.clone().normalize().negate(), new THREE.Color(0.5, 1.0, 2.2), 18, 7);

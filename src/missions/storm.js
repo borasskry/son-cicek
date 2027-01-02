@@ -47,6 +47,15 @@ export class Storm extends Mission {
     const disc = new THREE.Mesh(new THREE.CircleGeometry(R, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: C(0.9, 0.75, 0.42), transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false })); this.add(disc);
     return { ...q, root, ro, eye, cone, disc, H, i: 0, x: q.pts[0][0], z: q.pts[0][1], see: 0, stun: 0, em: this.light(q.pts[0][0], q.y + 2, q.pts[0][1], '#ffe2a0', 22, 9) };
   }
+  acts = ['tuned', 'blind'];
+  blind(i) { const d = this.dr[i]; if (!d || d.stun > 0) return; const g = this.g; d.stun = 7; g.audio.play('crackle', d.root.position); g.sparks.burst(d.root.position, V(0, -1, 0), C(2, 1.6, 0.8), 24, 5); this.toast('Projektör 7 sn kör', 1.6); }
+  fast() { return [this.up ? 1 : 0, ...this.dr.flatMap((d) => [d.x, d.z, d.see, d.stun].map((v) => Math.round(v * 100) / 100))]; }
+  fastIn(h) { this.up = !!h[0]; this.dr.forEach((d, i) => { [d.nx, d.nz, d.see, d.stun] = h.slice(1 + i * 4, 5 + i * 4); d.fresh = 1; }); }
+  onNet(w) { const g = this.g; if (this.s.ant.some((v, i) => v && !w.ant[i])) g.audio.play('checkpoint'); if (this.s.phase && !w.phase && this.here) { g.flashK = 1; g.audio.play('thunder'); } if (this.done && !w.done && this.here) { g.audio.play('shieldBreak'); g.camera.addShake(0.6); g.flashK = 1; } }
+  guest(dt) {
+    if (this.tune) this.tuning(dt);
+    this.dr.forEach((d, i) => { if (!d.stun) for (const o of this.g.combat.projectiles) if (o.owner === 'player' && o.pos.distanceTo(d.root.position) < 1.3) { o.life = 0; this.act('blind', i); } });
+  }
   // ---- antenna: stop the needle inside the green band three times, the band shrinks
   start(i) { const P = this.g.player; P.frozen = true; P.vel.set(0, 0, 0); const a = this.an[i]; P.yaw = Math.atan2(a.x - P.pos.x, a.z - P.pos.z); this.tune = { i, n: 0, t: 0, dir: 1, grace: 0.25, ...this.zone(0) }; this.g.audio.play('holo'); this.g.gate = ['attack', 'shoot', 'bomb', 'dash', 'guard']; }
   zone(n) { const w = [0.26, 0.2, 0.15][n], a = 0.1 + Math.random() * (0.8 - w); return { a, b: a + w, sp: [0.62, 0.8, 1][n] }; }
@@ -56,15 +65,15 @@ export class Storm extends Mission {
     if (g.player.hurtT > 0 || (T.grace < 0 && Math.hypot(I.move.x, I.move.y) > 0.75)) { this.stop(); return; } // pulling the stick away lets go
     this.W.hud.set(this, { label: 'Yeşile gelince bas', color: '#9fd4ff', pips: [0, 1, 2].map((k) => (k < T.n ? 1 : 0)), zone: [T.a, T.b], mark: m }); g.ui.prompt('<kbd>E</kbd> Sinyali yakala'); g.ui.touchReady(true);
     if (T.grace < 0 && (I.pressed('interact') || I.pressed('jump'))) {
-      if (m >= T.a - 0.015 && m <= T.b + 0.015) { T.n++; g.audio.play('combo', null, T.n * 4); g.camera.addShake(0.08); if (T.n >= 3) { const i = T.i; this.stop(); this.tuned(i); return; } Object.assign(T, this.zone(T.n)); T.grace = 0.15; }
+      if (m >= T.a - 0.015 && m <= T.b + 0.015) { T.n++; g.audio.play('combo', null, T.n * 4); g.camera.addShake(0.08); if (T.n >= 3) { const i = T.i; this.stop(); this.act('tuned', i); return; } Object.assign(T, this.zone(T.n)); T.grace = 0.15; }
       else { T.n = Math.max(0, T.n - 1); Object.assign(T, this.zone(T.n)); T.grace = 0.35; g.audio.play('empty'); g.audio.play('crackle', a); g.sparks.burst(V(a.x, a.y + 2.5, a.z), V(0, 1, 0), C(2, 1.4, 0.6), 14, 4); }
     }
   }
   tuned(i) {
-    const g = this.g, n = (this.s.ant[i] = 1, this.s.ant.filter(Boolean).length); g.audio.play('checkpoint'); g.addScore(200, 'Anten', V(this.an[i].x, this.an[i].y + 2, this.an[i].z));
+    if (this.s.ant[i]) return; const g = this.g, n = (this.s.ant[i] = 1, this.s.ant.filter(Boolean).length); g.audio.play('checkpoint'); g.addScore(200, 'Anten', V(this.an[i].x, this.an[i].y + 2, this.an[i].z));
     if (n < 3) { this.toast(`Anten <b>${n}/3</b> yayında`, 2.4); g.saveRun(); return; }
     this.s.phase = 1; const B = RODS[2]; this.events = { call: () => { g.flashK = 1; g.audio.play('thunder'); this.strike(V(88, ROOF.top, 62), 0, true); } };
-    g.playCutscene([{ cam: [[76, 17, 84], [88, 13, 60]], to: [[78, 15.6, 80], [88, 13, 58]], dur: 4.4, sub: [[0.3, 'Üç anten, tek bulut. Fırtına artık beni dinliyor.'], [2.3, 'Yıldırımı <b>paratonerlerin</b> yanına çekmeliyim.'.replace(/<\/?b>/g, '')]], event: 'call', eventAt: 1.3 }], () => { g.resumePlay(); this.toast('En üst çatıya çık. Yıldırım <b>seni</b> izler', 4); g.saveRun(); }); void B;
+    this.scene([{ cam: [[76, 17, 84], [88, 13, 60]], to: [[78, 15.6, 80], [88, 13, 58]], dur: 4.4, sub: [[0.3, 'Üç anten, tek bulut. Fırtına artık beni dinliyor.'], [2.3, 'Yıldırımı <b>paratonerlerin</b> yanına çekmeliyim.'.replace(/<\/?b>/g, '')]], event: 'call', eventAt: 1.3 }], () => { g.resumePlay(); this.toast('En üst çatıya çık. Yıldırım <b>seni</b> izler', 4); g.saveRun(); }); void B;
   }
   // ---- lightning
   strike(p, dmg, free) {
@@ -86,7 +95,8 @@ export class Storm extends Mission {
       const off = this.done; d.root.visible = d.disc.visible = !off; d.em.on = !off; if (off) continue; d.stun = Math.max(0, d.stun - dt);
       const [tx, tz] = d.pts[d.i], dx = tx - d.x, dz = tz - d.z, l = Math.hypot(dx, dz), hunt = d.prey && d.see > 0.05; let sp = d.stun > 0 ? 0 : d.v, gx = dx / (l || 1), gz = dz / (l || 1);
       if (hunt && !d.stun) { const px = d.prey.pos.x - d.x, pz = d.prey.pos.z - d.z, q = Math.hypot(px, pz) || 1; gx = px / q; gz = pz / q; sp = Math.min(3.4, q * 2); } else if (l < 0.3) d.i = (d.i + 1) % d.pts.length;
-      if (g.state !== 'paused') { d.x += gx * sp * dt; d.z += gz * sp * dt; }
+      if (d.fresh > 0) { d.fresh -= dt; d.x += (d.nx - d.x) * Math.min(1, dt * 8); d.z += (d.nz - d.z) * Math.min(1, dt * 8); } // as the host sees it
+      else if (g.state !== 'paused' || g.net.live) { d.x += gx * sp * dt; d.z += gz * sp * dt; }
       const hot = d.see > 0.05, wob = d.stun > 0 ? Math.sin(g.time * 30) * 0.2 : 0; d.root.position.set(d.x, d.y + d.H + Math.sin(g.time * 2 + d.y) * 0.1 - (d.stun > 0 ? 1.2 : 0), d.z); d.root.rotation.z = wob; d.ro.forEach((r) => (r.rotation.y += dt * 40)); d.disc.position.set(d.x, d.y + 0.05, d.z); d.disc.visible = d.cone.visible = d.stun <= 0; d.em.pos.set(d.x, d.y + 2.2, d.z); d.em.mult = d.stun > 0 ? 0 : 1;
       d.cone.material.uniforms.uC.value.setRGB(...(hot ? [1.3, 0.25, 0.12] : [1, 0.85, 0.5])); d.disc.material.color.setRGB(...(hot ? [1.6, 0.25, 0.12] : [0.9, 0.75, 0.42])); d.em.color.set(hot ? '#ff4a2a' : '#ffe2a0'); d.eye.color.setRGB(...(d.stun > 0 ? [0.2, 0.2, 0.2] : hot ? [4, 0.4, 0.2] : [3, 2.6, 1.6]));
     }
@@ -98,7 +108,7 @@ export class Storm extends Mission {
     this.hot = Math.max(0, (this.hot || 0) - dt); let seen = 0;
     for (const d of this.dr) {
       if (d.stun > 0) { d.see = 0; continue; }
-      for (const o of g.combat.projectiles) if (o.owner === 'player' && o.pos.distanceTo(d.root.position) < 1.3) { d.stun = 7; o.life = 0; g.audio.play('crackle', d.root.position); g.sparks.burst(d.root.position, V(0, -1, 0), C(2, 1.6, 0.8), 24, 5); this.toast('Projektör 7 sn kör', 1.6); }
+      for (const o of g.combat.projectiles) if (o.owner === 'player' && o.pos.distanceTo(d.root.position) < 1.3) { o.life = 0; this.blind(this.dr.indexOf(d)); }
       let prey = null; for (const p of this.W.players) if (!p.dead && Math.hypot(p.pos.x - d.x, p.pos.z - d.z) < R && p.pos.y > d.y - 0.6 && p.pos.y < d.y + 4) prey = p;
       d.see = Math.max(0, Math.min(1, d.see + (prey ? dt / 0.85 : -dt * 0.9))); d.prey = prey || (d.see > 0 ? d.prey : null); seen = Math.max(seen, d.see);
       if (d.see >= 1 && (d.cd = (d.cd || 0) - dt) <= 0) { d.cd = 1.15; if (!this.hot) g.audio.play('siren', d.root.position); this.hot = 4; this.strike(d.prey.pos.clone().setY(d.y), 15); } // it calls the lightning on you

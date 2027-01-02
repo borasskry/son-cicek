@@ -2,11 +2,12 @@
 //   style      varied moves raise a rank (and the score), repeating one lowers its worth
 //   openings   a robot whose balance breaks can be finished; parries and last-moment dodges make openings
 //   lessons    the first time a question comes up, time nearly stops and the answer is shown
+import { trialMode } from '../modes/trials.js';
 import * as THREE from 'three';
 import './fight.css';
 
 export const RANKS = [[95, 'ÇİÇEK', '#ffd24a'], [75, 'PARLAK', '#ff9ad8'], [52, 'KESKİN', '#9ad8ff'], [30, 'ISLAK', '#7dffb0'], [12, 'PASLI', '#d8a070']];
-const WORTH = { jab: 3, hook: 5, heavy: 13, uppercut: 14, spin: 12, slam: 14, dash: 10, orb: 6, parry: 18, dodge: 16, finisher: 20, wall: 14, thrown: 18, bomb: 12, reflect: 14 };
+const WORTH = { jab: 3, hook: 5, heavy: 13, uppercut: 14, spin: 12, slam: 14, dash: 10, orb: 6, parry: 18, dodge: 16, finisher: 20, wall: 14, thrown: 18, bomb: 12, reflect: 14, blade: 8, throw: 12 };
 const T = () => document.body.classList.contains('touch-ui');
 const key = (touch, kb) => (T() ? `<b>${touch}</b>` : `<b>${kb}</b>`);
 // key: [text, touch button to light up, seconds of slow time]
@@ -19,6 +20,10 @@ const LESSONS = {
   bickin: [() => `Bıçkın yumruğu çevirir: her vuruşunu ${key('SAVUN', 'C')} ile karşıla`, 'guard', 0],
   onarici: [() => 'Onarıcı diğerlerini iyileştiriyor: <b>önce onu</b> al', null, 0],
   vizilti: [() => `Vızıltı yukarıda: ${key('ATIŞ', 'K')} ya da zıplayıp vur`, 'shoot', 0],
+  ofkeli: [() => 'ÖFKELİ robot yarı canda hızlanır: önce <b>dengesini kır</b>', null, 0],
+  elektrikli: [() => 'ELEKTRİKLİ: üst üste yumruk atma, <b>ağır vur</b> ya da ateş et', null, 0],
+  zirhli: [() => 'ZIRHLI: dengesini <b>iki kez</b> kırman gerek', null, 0],
+  patlayan: [() => 'KARARSIZ düşünce patlar: <b>uzaklaş</b> ya da diğerlerine fırlat', null, 0],
   saatli: [() => 'Saatli patlar: uzaktan vur ya da <b>diğerlerine yumrukla</b>', 'attack', 0],
 };
 
@@ -29,13 +34,14 @@ export class Fight {
     const c = document.querySelector('.combo'); if (c) { this.el = document.createElement('div'); this.el.className = 'style-rank'; c.after(this.el); }
     this.btn = document.querySelector('#touch [data-action=attack]'); this.btnText = this.btn?.querySelector('i');
   }
-  reset() { this.style = 0; this.recent = []; this.slowT = 0; this.endLesson(); }
+  reset() { this.g.weapons?.clear(); this.style = 0; this.recent = []; this.slowT = 0; this.readT = 0; this.endLesson(); }
   // ---------------------------------------------------------------- time
   slow(sec, k = 0.3) { if (this.noSlow) return; this.slowT = Math.max(this.slowT, sec); this.slowK = k; }
   scale(dt) { if (this.slowT <= 0) return dt; this.slowT -= dt; return dt * this.slowK; }
   // ---------------------------------------------------------------- style
   move(kind) {
     const w = WORTH[kind]; if (!w) return;
+    if (this.g.arenaMode?.trial) trialMode.onMove(this.g.arenaMode, kind);
     const same = this.recent.filter((k) => k === kind).length;
     this.style = Math.min(110, this.style + w / (1 + same * 1.2)); this.recent.push(kind); if (this.recent.length > 6) this.recent.shift(); this.idle = 0;
   }

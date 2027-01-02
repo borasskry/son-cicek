@@ -22,7 +22,7 @@ class Magpie {
     const model = { chestW: 0.3, chestH: 0.28, chestD: 0.26, headR: 0.2, eyes: 2, eyeR: 0.07, eyeGap: 0.1, legLen: 0.3, armLen: 0.26, rust: 0.3, eyeColor: '#ffe14a', glowColor: '#ff6ac2', ears: true, antenna: true, backpack: true, seed: 64, base: [0.16, 0.17, 0.24] };
     this.mats = robotMaterials({ damage: 0.3, ...model }); ({ rig: this.rig, anim: this.anim } = createRig('saksagan', { haloScale: 2.6, ...model, mats: this.mats, scale: 1.05 }));
     this.root = this.rig.root; g.scene.add(this.root); // its tail feathers and the loot
-    const f = new THREE.MeshStandardMaterial({ color: 0x1b2038, roughness: 0.35, metalness: 0.6, side: THREE.DoubleSide }); for (const s of [-1, 0, 1]) { const q = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.02, 0.6), f); q.position.set(s * 0.1, -0.08, -0.42); q.rotation.set(-0.5, s * 0.35, 0); this.rig.parts.chest.add(q); }
+    if (!this.rig.model) { const f = new THREE.MeshStandardMaterial({ color: 0x1b2038, roughness: 0.35, metalness: 0.6, side: THREE.DoubleSide }); for (const s of [-1, 0, 1]) { const q = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.02, 0.6), f); q.position.set(s * 0.1, -0.08, -0.42); q.rotation.set(-0.5, s * 0.35, 0); this.rig.parts.chest.add(q); } } // (the modelled magpie has its own)
     this.loot = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), new THREE.MeshBasicMaterial({ color: C(3, 2.1, 0.7) })); this.loot.position.y = 1.72; this.root.add(this.loot);
     this.em = g.pool.add(pos, '#ffd27a', 18, 9, { priority: 2 });
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ map: blobShadowTexture(), transparent: true, depthWrite: false, opacity: 0.8 })); this.shadow.rotation.x = -Math.PI / 2; g.scene.add(this.shadow);
@@ -54,7 +54,10 @@ class Magpie {
     }
     this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; g.level.col.resolve(this.pos, this.radius, 1.3);
     const gy = g.level.col.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.3, 0.3); this.pos.y = isFinite(gy) ? gy : this.pos.y;
-    const hs = Math.hypot(this.vel.x, this.vel.z);
+    this.state = this.down > 0 ? 'down' : this.tired > 0 ? 'tired' : 'run'; this.present(dt);
+  }
+  present(dt) { // looks only: a guest's copy runs just this
+    const g = this.g, hs = Math.hypot(this.vel.x, this.vel.z); if (this.net) { const P = g.player.pos; this.d = Math.hypot(P.x - this.pos.x, P.z - this.pos.z); this.tired = this.state === 'tired' ? 1 : 0; this.down = this.state === 'down' ? Math.max(0.05, (this.down || 0.95) - dt) : 0; }
     this.root.position.copy(this.pos); if (this.down > 0) this.root.position.y += Math.abs(Math.sin(this.down * 6)) * 0.12; this.root.rotation.y = this.yaw + (this.down > 0 ? this.down * 9 : 0);
     this.loot.position.y = 1.74 + Math.abs(Math.sin(g.time * 9)) * 0.1 * Math.min(1, hs / 4); this.em.pos.copy(this.pos).setY(this.pos.y + 1.8); this.shadow.position.set(this.pos.x, this.pos.y + 0.03, this.pos.z);
     this.mats.eye.color.copy(this.mats.eyeCol).multiplyScalar(this.down > 0 ? 1 : 3.4);
@@ -74,6 +77,17 @@ export class Thief extends Mission {
   constructor(g, W, y) { super(g, W, y); this.s = { phase: 0, hp: 3, x: HOME.x, z: HOME.z }; this.oil = []; this.show = this.ghost(); }
   get running() { return !this.done && this.s.phase > 0 && !!this.bird && this.bird.d < 75; } set running(v) { void v; }
   get tense() { return this.running; }
+  acts = [];
+  puppet(d) { const b = (this.bird = new Magpie(this.g, this, V(...d.p))); b.d = 99; return b; }
+  onNet(w) { const g = this.g, b = this.bird; if (this.s.phase && !w.phase) { this.show.m.visible = false; this.em0.on = false; if (this.here) g.audio.play('whooshBig'); } if (this.done && !w.done) { this.plant(V(this.s.x, this.s.gy ?? 0.15, this.s.z)); if (b && b.alive) { g.enemies = g.enemies.filter((e) => e !== b); b.dead = true; b.down = 0; delete b.net; this.leave = { b, t: 0 }; } } }
+  guest(dt) { this.slip(dt); }
+  slick(p) {
+    const m = new THREE.Mesh(new THREE.CircleGeometry(1.35, 24).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x141018, roughness: 0.05, metalness: 0.7, polygonOffset: true, polygonOffsetFactor: -3 })); m.position.copy(p).setY(p.y + 0.03); this.add(m); this.oil.push({ m, t: 9 }); this.g.audio.play('land', p);
+  }
+  slip(dt) {
+    const g = this.g; for (const o of this.oil) { o.t -= dt; o.m.scale.setScalar(Math.min(1, (9 - o.t) * 4) * Math.min(1, o.t)); for (const p of this.W.players) if (p.onGround && !p.dead && Math.hypot(p.pos.x - o.m.position.x, p.pos.z - o.m.position.z) < 1.25) { p.vel.x *= 1 - 3.5 * dt; p.vel.z *= 1 - 3.5 * dt; if (!o.hit) { o.hit = true; g.audio.play('land'); } } }
+    for (const o of this.oil.filter((q) => q.t <= 0)) this.drop(o.m); this.oil = this.oil.filter((q) => q.t > 0);
+  }
   ghost() { // the flower standing in the bazaar until it is taken
     const r = new THREE.Group(); r.position.set(HOME.x, 0.15, HOME.z); this.add(r); const m = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), new THREE.MeshBasicMaterial({ color: C(3, 2.1, 0.7) })); m.position.y = 1.1; r.add(m);
     this.mesh(r, this.g.level.mats.darkMetal, 0, 0.4, 0, 0.7, 0.8, 0.7); this.em0 = this.light(HOME.x, 1.6, HOME.z, '#ffd27a', 16, 9, { priority: 1 }); return { r, m };
@@ -84,9 +98,9 @@ export class Thief extends Mission {
   }
   steal() {
     const g = this.g, P = g.player; this.s.phase = 1; const b = this.spawn(V(HOME.x + 1.2, 0.15, HOME.z - 0.6)); b.yaw = Math.atan2(P.pos.x - b.pos.x, P.pos.z - b.pos.z); b.loot.visible = false; b.root.position.set(b.pos.x, 9, b.pos.z); b.root.rotation.y = b.yaw;
-    const a = Math.atan2(P.pos.x - HOME.x, P.pos.z - HOME.z), cx = HOME.x + Math.sin(a + 0.5) * 4.6, cz = HOME.z + Math.cos(a + 0.5) * 4.6; P.vel.set(0, 0, 0);
-    this.fall = 0; this.events = { drop: () => { this.fall = 0.001; g.audio.play('whooshBig'); }, grab: () => { this.show.m.visible = false; this.em0.on = false; b.loot.visible = true; g.audio.play('pickup', null, 'yildiz'); g.glow.burst(V(HOME.x, 1.3, HOME.z), C(1.8, 1.4, 0.6), 50, 4, 1, 0.15, -1); } };
-    g.playCutscene([
+    const a = Math.atan2(P.pos.x - HOME.x, P.pos.z - HOME.z), cx = HOME.x + Math.sin(a + 0.5) * 4.6, cz = HOME.z + Math.cos(a + 0.5) * 4.6; if (!g.net.live) P.vel.set(0, 0, 0);
+    this.fall = 0; this.events = { drop: () => { this.fall = 0.001; g.audio.play('whooshBig'); }, grab: () => { if (g.net.live) { this.fall = 0; b.root.position.copy(b.pos); } this.show.m.visible = false; this.em0.on = false; b.loot.visible = true; g.audio.play('pickup', null, 'yildiz'); g.glow.burst(V(HOME.x, 1.3, HOME.z), C(1.8, 1.4, 0.6), 50, 4, 1, 0.15, -1); } };
+    this.scene([
       { cam: [[cx, 1.4, cz], [HOME.x, 1.2, HOME.z]], to: [[cx * 0.97 + HOME.x * 0.03, 1.5, cz * 0.97 + HOME.z * 0.03], [HOME.x + 0.5, 1.3, HOME.z]], dur: 2.1, sub: [[0.2, 'Kök Çiçeği! Kimse yok mu burada?']], event: 'drop', eventAt: 1.1 },
       { cam: [[HOME.x + Math.sin(a) * 2.9, 1.2, HOME.z + Math.cos(a) * 2.9], [b.pos.x, 1.3, b.pos.z]], to: [[HOME.x + Math.sin(a) * 2.5, 1.25, HOME.z + Math.cos(a) * 2.5], [b.pos.x, 1.35, b.pos.z]], dur: 2.6, sub: [[0.3, 'Bulan saklar, bahçıvan ağlar!', 'SAKSAĞAN'], [1.7, 'Hey! Geri getir onu!']], event: 'grab', eventAt: 0.15 },
     ], () => { b.root.position.copy(b.pos); b.loot.visible = true; g.resumePlay(); this.toast('Saksağan’ı yakala: <b>3 kez vur</b>. Koş, köşeleri kes!', 4); g.saveRun(); });
@@ -95,7 +109,7 @@ export class Thief extends Mission {
     const g = this.g, back = V(-Math.sin(b.yaw), 0, -Math.cos(b.yaw)), p = b.pos.clone().addScaledVector(back, 1);
     if (this.s.hp === 2 || (this.s.hp === 1 && Math.random() < 0.5)) { g.combat.telegraph(p, 1.9, 1.1, C(1.6, 0.5, 1.2)); g.after(1.1, () => { if (this.g !== g || this.gone) return; g.combat.shockwave(p, 2.1, 9, b, C(1.6, 0.4, 1.1)); g.audio.play('explode', p); }); }
     else {
-      const m = new THREE.Mesh(new THREE.CircleGeometry(1.35, 24).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x141018, roughness: 0.05, metalness: 0.7, polygonOffset: true, polygonOffsetFactor: -3 })); m.position.copy(p).setY(p.y + 0.03); this.add(m); this.oil.push({ m, t: 9 }); g.audio.play('land', p);
+      this.slick(p); g.net.emit({ k: 'ms', m: this.y.key, a: 'slick', p: p.toArray() });
     }
     if (Math.random() < 0.5) this.say(TAUNT[Math.floor(Math.random() * TAUNT.length)], 'SAKSAĞAN', 2.2);
   }
@@ -117,11 +131,10 @@ export class Thief extends Mission {
   }
   get lingers() { return !!this.leave; }
   update(dt) {
-    if (this.done) return; const g = this.g, P = g.player, s = this.s;
-    if (s.phase === 0) { if (!P.dead && P.onGround && this.near(HOME, 11.5) && g.level.col.raycast(V(P.pos.x, 1.3, P.pos.z), V(HOME.x - P.pos.x, 0, HOME.z - P.pos.z).normalize(), 20, 'cam') > Math.hypot(HOME.x - P.pos.x, HOME.z - P.pos.z) - 1.4) this.steal(); return; }
+    if (this.done) return; const g = this.g, s = this.s;
+    if (s.phase === 0) { if (this.W.anyPlayer((p) => p.onGround && Math.hypot(p.pos.x - HOME.x, p.pos.z - HOME.z) < 11.5 && g.level.col.raycast(V(p.pos.x, 1.3, p.pos.z), V(HOME.x - p.pos.x, 0, HOME.z - p.pos.z).normalize(), 20, 'cam') > Math.hypot(HOME.x - p.pos.x, HOME.z - p.pos.z) - 1.4)) this.steal(); return; }
     if (!this.bird) this.spawn(V(s.x, 0.15, s.z)); const b = this.bird; s.x = b.pos.x; s.z = b.pos.z;
-    for (const o of this.oil) { o.t -= dt; o.m.scale.setScalar(Math.min(1, (9 - o.t) * 4) * Math.min(1, o.t)); for (const p of this.W.players) if (p.onGround && !p.dead && Math.hypot(p.pos.x - o.m.position.x, p.pos.z - o.m.position.z) < 1.25) { p.vel.x *= 1 - 3.5 * dt; p.vel.z *= 1 - 3.5 * dt; if (!o.hit) { o.hit = true; g.audio.play('land'); } } }
-    for (const o of this.oil.filter((q) => q.t <= 0)) this.drop(o.m); this.oil = this.oil.filter((q) => q.t > 0);
+    this.slip(dt);
     if (this.running) this.W.hud.set(this, { label: b.tired > 0 ? 'Nefesi kesildi: VUR!' : b.d > 26 ? 'Saksağan seni bekliyor' : 'Saksağan kaçıyor', color: b.tired > 0 ? '#8dff8a' : '#ffd27a', pips: [0, 1, 2].map((i) => (i < 3 - b.hp ? 1 : 0)), bar: b.wind });
   }
   objective() { return this.s.phase ? `Saksağan’ı yakala: <b>${3 - this.s.hp}/3</b> vuruş` : 'Çarşının ortasındaki <b>Kök Çiçeği</b>ni al'; }

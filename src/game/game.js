@@ -14,6 +14,8 @@ import { Combat } from './combat.js';
 import { Bombs } from './bombs.js';
 import { Fight } from './fight.js';
 import { Workshop } from './workshop.js';
+import { promoteSome, promote } from './elites.js';
+import { Weapons } from './weapons.js';
 import { FollowCamera } from './camera.js';
 import { Cutscene } from './cutscene.js';
 import { Player, PLAYER_LOOK } from '../entities/player.js';
@@ -38,7 +40,9 @@ import { DISTRICTS } from '../world/city.js';
 import { Achievements } from './achievements.js';
 import { SpeedRun } from '../modes/speedrun.js';
 import { ArenaMode } from '../modes/arena.js';
+import { Trials } from '../modes/trials.js';
 import { Parkour } from '../world/parkour.js';
+import { Net } from '../net/net.js';
 
 const SETTINGS_KEY = 'soncicek.settings.v1', SAVE_KEY = 'soncicek.save.v1';
 const _EYE = new THREE.Vector3(), _EYE2 = new THREE.Vector3(), _EYED = new THREE.Vector3(), _SPARK = new THREE.Color(), _SPARK2 = new THREE.Color(), _DOWN = new THREE.Vector3(0, -0.6, 0);
@@ -75,11 +79,12 @@ export class Game {
     this.ui = new UI(this);
     this.map = new MiniMap(this);
     this.speed = new SpeedRun(this);
-    this.arenaMode = new ArenaMode(this);
+    this.arenaMode = new ArenaMode(this); this.trials = new Trials(this);
     this.ach = new Achievements(this);
+    this.net = new Net(this);
     this.applySettings();
     this.enemies = []; this.flowers = []; this.interactables = []; this.checkpoints = [];
-    window.game = this; this._THREE = THREE; this._Enemy = Enemy;
+    window.game = this; this._THREE = THREE; this._Enemy = Enemy; this._promote = promote;
     const unlockAudio = () => { this.audio.init(); };
     addEventListener('pointerdown', unlockAudio); addEventListener('keydown', unlockAudio); addEventListener('touchstart', unlockAudio);
     this.input.onUnlock = () => { if (this.state === 'play' && !this.input.isTouch) this.pause(); };
@@ -112,7 +117,7 @@ export class Game {
     this.sparks = new Sparks(this.scene, 1200);
     this.splashes = new RainSplashes(this.scene); this.splashes.setRate(this.q.splash || 0);
     this.steam = new SteamPlumes(this.scene); this.steam.setRate(this.q.steam ?? 1);
-    this.combat = new Combat(this); this.bombs = new Bombs(this); this.fight = new Fight(this); this.workshop = new Workshop(this);
+    this.combat = new Combat(this); this.bombs = new Bombs(this); this.fight = new Fight(this); this.workshop = new Workshop(this); this.weapons = new Weapons(this);
     // GLB characters (models.js): loaded before the entities exist; a failed or slow file leaves the
     // procedural robot in place (preloadModels never throws, each file has its own timeout)
     this.ui.setLoading(0.85, 'Robotlar uyanıyor…'); await nextFrame();
@@ -136,7 +141,7 @@ export class Game {
     this._hideLoadingAfterFrame = true; // hidden once the first frame (post chain compile) is on screen
     requestAnimationFrame((t) => this.loop(t)); setTimeout(preloadLazy, 4000); // the rarer robots arrive while the menu is up
     if (lv) { this.startLevel(Math.max(0, Math.min(this.levels.length - 1, +lv - 1)), { skipIntro: this.params.has('skip') }); }
-    else this.toMenu(true);
+    else { this.toMenu(true); this.net.lobby.arrive(); }
   }
 
   // ---------------- settings / save ----------------
@@ -183,6 +188,7 @@ export class Game {
 
   // ---------------- level management ----------------
   clearLevel() {
+    this.net.ended();
     this.world?.dispose(); this.world = null;
     for (const s of this.secrets) s.dispose(); this.secrets = [];
     this.parkour?.dispose(); this.parkour = null;
@@ -198,7 +204,7 @@ export class Game {
     this.ui.holoSub(null);
   }
   loadLevel(idx) {
-    this.timers = []; this.workshop.clear();
+    this.timers = []; this.workshop.clear(); this.weapons.clear();
     this.clearLevel();
     this.levelIdx = idx;
     const def = this.arenaMode?.active ? this.arenaMode.def : this.levels[idx];
@@ -243,6 +249,7 @@ export class Game {
     const sp = this.level.spawns;
     sp.flowers.forEach((f, i) => { const fl = new Flower(this, f.type, new THREE.Vector3(f.x, this.spawnY(f), f.z), { scale: f.scale }); fl.spawnIdx = i; fl.district = f.district; this.flowers.push(fl); });
     sp.enemies.forEach((e, i) => { const en = new Enemy(this, e.type, new THREE.Vector3(e.x, this.spawnY(e), e.z), { patrol: e.patrol, yaw: e.yaw ?? 0, dormant: e.dormant }); en.spawnIdx = i; this.enemies.push(en); });
+    if (!this.net?.guest && this.diff.id !== 'kolay' && (this.world || this.levelIdx > 0)) promoteSome(this.enemies, this.diff.id === 'zor' ? 5 : 7, this.world ? 6 : 2, this.levelIdx || 0);
     for (const n of sp.notes) this.interactables.push(new NotePickup(this, { ...n, y: this.spawnY(n) }));
     for (const h of sp.holos) this.interactables.push(new HoloProjector(this, { ...h, y: this.spawnY(h) }));
     const cps = this.def.world ? beaconLayout(this.def.beacons, this.diff.cp).map((b) => ({ ...b, px: b.x, y: this.spawnY(b) })) : checkpointLayout(sp.checkpoints, this.diff.cp, { startZ: sp.player.pos.z, col: this.level.col, hazards: this.level.hazards, arena: this.def.arena });
@@ -289,6 +296,7 @@ export class Game {
 
   // ---------------- flow ----------------
   toMenu(first = false) {
+    this.net.quit();
     this.arenaMode?.stop();
     this.scoreCarry = 0; this.ui.fade(false);
     this.input.releaseLock(); this.camera.resetLens();
@@ -324,14 +332,17 @@ export class Game {
     else { this.beginPlay(); if (resume) this.ui.toast(this.world ? 'Kaldığın yerden devam' : `Kontrol noktası ${resume.cp + 1} — kaldığın yerden devam`, 3); }
   }
   // persistent checkpoint: what the level looked like when the beacon was lit
-  saveRun(cpIdx = this.world?.cpIdx ?? -1) {
-    const p = this.player; if (this.arenaMode?.active) return;
-    this.save.run = {
+  saveRun(cpIdx) {
+    if (this.arenaMode?.active || this.net.noRun) return; // a guest walks in someone else's city: their own save stays as it was
+    this.save.run = this.makeRun(cpIdx); this.writeSave();
+  }
+  makeRun(cpIdx = this.world?.cpIdx ?? -1) {
+    const p = this.player;
+    return {
       level: this.levelIdx, cp: cpIdx, score: this.score, carry: this.scoreCarry, kills: this.kills, deaths: this.deaths, time: Math.round(this.levelTime), lore: this.loreFound,
       flowers: this.flowers.filter((f) => !f.alive && f.spawnIdx != null).map((f) => f.spawnIdx), dead: [...this.deadSpawns],
       cine: [...this.cineDone], maxCombo: this.maxCombo, maxChain: this.maxChain, hp: Math.max(40, Math.round(p.hp)), diff: this.levelDiff, dmg: this.damageTaken, sec: { b: !!this.secret?.broken, g: this.secretGot || 0 }, sr: this.speed.snap(), bombs: this.bombs.snap(), world: this.world?.snap(),
     };
-    this.writeSave();
   }
   applyRun(r) {
     for (const f of this.flowers) if (r.flowers?.includes(f.spawnIdx)) { f.dispose(); this.flowersGot++; }
@@ -360,7 +371,7 @@ export class Game {
     this.input.requestLock();
     if (!this.world) { this.ui.chapterCard(this.def, true); setTimeout(() => this.ui.chapterCard(this.def, false), 3500); } // the city announces its districts itself
     if (this._aqMsg) { this.ui.toast(this._aqMsg, 4.5); this._aqMsg = null; }
-    this.updateObjective();
+    this.updateObjective(); this.net.begin();
   }
   playCutscene(shots, done) {
     this.state = 'cine'; this.ui.setHUD(false); this.ui.cine(true); this.ui.setRoot(null);
@@ -398,12 +409,13 @@ export class Game {
     this.ach.checkArchive();
   }
   foundSynergy(s) { this.ach.synergy(s); }
+  secretIds() { return Object.values(DISTRICTS).map((d) => d.id); }
   foundSecret(id = this.def.id) {
     this.secretGot++;
     const sv = this.save;
     if (!Array.isArray(sv.secrets)) sv.secrets = [];
     if (!sv.secrets.includes(id)) { sv.secrets.push(id); this.writeSave(); }
-    const ids = Object.values(DISTRICTS).map((d) => d.id), n = ids.length;
+    const ids = this.secretIds(), n = ids.length;
     this.ui.toast(`<b>Gizli çiçek bulundu!</b> (${sv.secrets.length}/${n})`, 3.2);
     this.glow.burst(this.player.pos.clone().setY(this.player.pos.y + 1), new THREE.Color(1.2, 0.7, 2.2), 40, 3.5, 0.9, 0.12, -1);
     if (ids.every((i) => sv.secrets.includes(i))) this.ach.unlock('gizli');
@@ -454,12 +466,12 @@ export class Game {
     if (e.spawnIdx != null) this.deadSpawns?.add(e.spawnIdx);
     this.kills++; this.addCombo(2);
     this.addScore(e.T ? e.T.points : 500, e.T ? e.T.name : '', e.chestPos(), '#ff9ab0');
-    this.hitStop(0.09); this.workshop.drop(e);
+    this.hitStop(0.09); this.workshop.drop(e); this.weapons.fallen(e);
   }
   onPlayerHit() { this.combo = 0; this.comboT = 0; this.damageTaken++; }
   onPlayerDied() {
     this.deaths++; this.state = 'dead'; this.deadTimer = 2.4;
-    this.ui.show('dead', true); this.audio.setIntensity(0);
+    this.ui.show('dead', true); this.audio.setIntensity(0); if (this.net.live) this.net.down();
   }
   onPlayerFell() {
     if (this.player.dead) return;
@@ -470,6 +482,7 @@ export class Game {
   }
   respawn() {
     if (this.arenaMode?.active) return this.player.dead ? this.arenaMode.finish() : this.arenaMode.restart(); // one life
+    if (this.net.respawn()) return; // friends are still fighting: only this robot goes back
     const p = this.player;
     p.reset(); p.setPosition(this.cp.pos, this.cp.yaw);
     this.camera.snap(p.pos, this.world ? this.cp.yaw + Math.PI : this.camera.yaw);
@@ -502,7 +515,7 @@ export class Game {
     if (this.world) this.ach.unlock('kolos'); else this.ach.levelDone({ damage: this.damageTaken, flowersAll, deaths: this.deaths, diff: this.levelDiff, boss: !!d.boss });
     if (total > (this.save.best[d.id] || 0)) this.save.best[d.id] = total;
     if (!this.world) { this.save.unlocked = Math.max(this.save.unlocked, Math.min(this.levelIdx + 1, last)); this.save.lastLevel = Math.min(this.levelIdx + 1, last); }
-    delete this.save.run;
+    if (!this.net.noRun) delete this.save.run;
     this.writeSave();
     this.speed.levelDone(d, t, this.levelIdx >= last);
   }
@@ -563,14 +576,16 @@ export class Game {
     if (this.state === 'roll') { this.rollT += dt; if (this.rollT > 43 || (this.rollT > 1 && inp.anyRawPressed(['jump', 'confirm', 'pause']))) this.endRoll(); }
 
     const sim = this.stopT > 0 ? dt * 0.04 : this.state === 'play' ? this.fight.scale(dt) : dt;
-    if (this.state !== 'paused' && this.state !== 'note') this.tickTimers(dt);
+    if ((this.state !== 'paused' && this.state !== 'note') || this.net.busy) this.tickTimers(dt);
     this.stopT = Math.max(0, this.stopT - dt);
     this.time += dt;
 
-    if (this.state === 'play' || this.state === 'dead') this.updatePlay(sim, dt);
+    if (this.net.busy) { const fz = this.player.frozen; this.player.frozen = true; this.updatePlay(sim, dt); this.player.frozen = fz; } // a menu does not stop a shared city
+    else if (this.state === 'play' || this.state === 'dead') this.updatePlay(sim, dt);
     else if (this.state === 'cine') { this.cutscene?.update(dt); this.updateAmbient(dt); this.player.update(dt, inp, this.camera); }
     else if (this.state === 'menu') { this.updateMenuCam(dt); this.updateAmbient(dt); this.player.update(dt, inp, this.camera); }
     else if (this.state === 'results' || this.state === 'roll') { this.updateMenuCam(dt, true); this.updateAmbient(dt); }
+    this.net.update(dt);
     this.speed.tick(dt);
     this.arenaMode.update(dt);
     // world
@@ -688,20 +703,23 @@ export class Game {
   updatePlay(dt, rawDt) {
     const p = this.player, inp = this.input;
     if (this.state === 'play') this.levelTime += rawDt;
-    this.fight.update(rawDt); this.workshop.update(rawDt);
+    this.fight.update(rawDt); this.workshop.update(rawDt); this.weapons.update(dt);
     p.update(dt, inp, this.camera);
     this.camera.update(rawDt, p, inp, this.level.col);
     const W = this.world;
+    this.net.simming = true;
     for (const e of this.enemies) if (!W || e.dead || W.awake(e.pos)) e.update(dt);
     this.enemies = this.enemies.filter((e) => e.alive);
-    const bossNear = this.boss && (!W || W.awake(this.boss.pos, 52)), bossOn = bossNear && this.boss.active && !this.boss.dead; // walk away and KOLOS stays with the tree
-    this.bossNear = bossNear; if (bossNear || this.boss?.dead) this.boss.update(dt);
+    const bossSim = this.boss && (!W || W.awake(this.boss.pos, 52)), bossNear = bossSim && (!this.net.live || this.net.near(this.boss.pos, 52)), bossOn = bossNear && this.boss.active && !this.boss.dead; // walk away and KOLOS stays with the tree
+    this.bossNear = bossNear; if (bossSim || this.boss?.dead) this.boss.update(dt);
+    this.net.simming = false;
     this.camera.distBoost = damp(this.camera.distBoost, bossOn ? 2.4 : W?.camBoost || 0, 1.5, rawDt);
     this.camera.lookUp = damp(this.camera.lookUp, bossOn ? 0.9 : 0, 1.5, rawDt);
     this.combat.update(dt); this.bombs.update(dt);
     this.updateAmbient(dt);
     if (this.state === 'dead') {
       this.deadTimer -= rawDt;
+      if (this.net.live) this.net.downTick(rawDt);
       if (this.deadTimer <= 0) this.respawn();
     }
     // combo decay
@@ -714,10 +732,10 @@ export class Game {
     }
     // interactables
     let near = null, nd = 1.7;
+    const helping = this.net.live && this.net.helping(rawDt);
     for (const it of this.interactables) { if (it.kind === 'spot' && !it.prompt()) continue; const d = it.pos.distanceTo(p.pos); if (d < nd) { nd = d; near = it; } }
-    this.ui.prompt(near && this.state === 'play' ? near.prompt() : '');
-    this.ui.touchReady(!!(near && this.state === 'play'));
-    if (near && this.state === 'play' && inp.pressed('interact')) near.interact();
+    if (!helping) { this.ui.prompt(near && this.state === 'play' ? near.prompt() : ''); this.ui.touchReady(!!(near && this.state === 'play')); }
+    if (near && !helping && this.state === 'play' && inp.pressed('interact')) near.interact();
     if (W) W.update(rawDt); // open world: beacons, yards and the heart of the city work by place, in any order
     // checkpoints
     if (!W) for (const c of this.checkpoints) if (!c.active && p.pos.z < c.z && !p.dead) {
@@ -752,7 +770,7 @@ export class Game {
     if (!W && this.boss && !this.boss.active && !this.boss.dead && p.pos.z < this.def.center.z + this.def.radius + 1) this.bossIntro();
     // music intensity
     const chasing = this.enemies.some((e) => !e.dead && ['chase', 'windup', 'strike', 'alert', 'recover', 'hurt'].includes(e.state));
-    this.audio.setIntensity(chasing || W?.active?.tense || (a && a.locked) || bossOn ? 1 : 0);
+    this.audio.setIntensity(chasing || W?.active?.tense || W?.events.tense || (a && a.locked) || bossOn ? 1 : 0);
     if (this.boss && this.boss.active && !this.boss.dead) this.audio.setBossPhase(this.boss.phase);
     this.updateObjective();
     this.ui.updateHUD(this);
@@ -760,6 +778,7 @@ export class Game {
   collectFlower(f) {
     const T = f.t, p = this.player;
     if (T.goal && (this.world ? !this.world.canTake(f) : this.arena && !this.arena.cleared)) { if (!this._cageMsgT || this.time - this._cageMsgT > 3) { this._cageMsgT = this.time; this.ui.toast('Virüs kafesi! Önce bölgeyi temizle'); } return; }
+    this.net.picked(f);
     f.collect(); if (!f.extra) this.flowersGot++;
     if (f.secret) this.foundSecret(f.secretId);
     this.audio.play('pickup', null, f.type);
