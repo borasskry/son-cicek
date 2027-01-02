@@ -22,7 +22,7 @@ class Magpie {
     const model = { chestW: 0.3, chestH: 0.28, chestD: 0.26, headR: 0.2, eyes: 2, eyeR: 0.07, eyeGap: 0.1, legLen: 0.3, armLen: 0.26, rust: 0.3, eyeColor: '#ffe14a', glowColor: '#ff6ac2', ears: true, antenna: true, backpack: true, seed: 64, base: [0.16, 0.17, 0.24] };
     this.mats = robotMaterials({ damage: 0.3, ...model }); ({ rig: this.rig, anim: this.anim } = createRig('saksagan', { haloScale: 2.6, ...model, mats: this.mats, scale: 1.05 }));
     this.root = this.rig.root; g.scene.add(this.root); // its tail feathers and the loot
-    const f = new THREE.MeshStandardMaterial({ color: 0x1b2038, roughness: 0.35, metalness: 0.6, side: THREE.DoubleSide }); for (const s of [-1, 0, 1]) { const q = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.02, 0.6), f); q.position.set(s * 0.1, -0.08, -0.42); q.rotation.set(-0.5, s * 0.35, 0); this.rig.parts.chest.add(q); }
+    if (!this.rig.model) { const f = new THREE.MeshStandardMaterial({ color: 0x1b2038, roughness: 0.35, metalness: 0.6, side: THREE.DoubleSide }); for (const s of [-1, 0, 1]) { const q = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.02, 0.6), f); q.position.set(s * 0.1, -0.08, -0.42); q.rotation.set(-0.5, s * 0.35, 0); this.rig.parts.chest.add(q); } } // (the modelled magpie has its own)
     this.loot = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), new THREE.MeshBasicMaterial({ color: C(3, 2.1, 0.7) })); this.loot.position.y = 1.72; this.root.add(this.loot);
     this.em = g.pool.add(pos, '#ffd27a', 18, 9, { priority: 2 });
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ map: blobShadowTexture(), transparent: true, depthWrite: false, opacity: 0.8 })); this.shadow.rotation.x = -Math.PI / 2; g.scene.add(this.shadow);

@@ -500,4 +500,38 @@ def vizilti():
     ch.lathe([(.020, 0), (.012, .06), (1e-4, .16)], 'body', BARE, frame((0, -.01, -.19), (0, -.25, -1)), n=8); ch.tube([(.05, -.06, -.02), (.085, -.13, .0), (.07, -.19, .05)], .007, 'body', STEEL, n=6, mirror=True); vein(ch, 'body', [(.07, .05, .07), (.095, .01, .03), (.085, -.03, -.03)], .005, mirror=True)
     return ch
 
-CAST = dict(pas7=(pas7, 1024), kolos=(kolos, 1024), cakal=(cakal, 768), hantal=(hantal, 768), gozcu=(gozcu, 768), siper=(siper, 768), avci=(avci, 768), onarici=(onarici, 768), bickin=(bickin, 768), saatli=(saatli, 512), vizilti=(vizilti, 512))
+
+# ================================================================ Saksağan: the market thief, a magpie in navy and white
+def saksagan():
+    ch = Char('saksagan', seed=64, lod=.72, size=1.35, rust=.16, wear=.42, stains=.35, paint=(.15, .19, .34), accent=(.84, .83, .78), steel=(.17, .175, .20))
+    humanoid(ch, hips=.50, leg=(.070, .035), thigh=.225, shin=.215, foot=.10, spine=.075, chest=.115, arm=(.145, .10), upper=.17, lower=.17, wrist=.04, neck=.19)
+    b = ch.bpos; C0 = T(0, b('chest')[1], 0); o = C0[:3, 3]
+    ch.loft([(-.05, .08, .08, 2.8), (-.04, .125, .115, 2.8), (.02, .155, .14, 2.8), (.045, .10, .095, 2.8)], 'hips', B, T(*b('hips')), n=20); waist(ch, .042, .545, .61, 4)
+    ch.loft([(-.085, .10, .10, 2.4), (-.07, .15, .15, 2.4), (-.005, .21, .195, 2.4), (.065, .235, .20, 2.4), (.125, .19, .165, 2.3), (.155, .10, .10, 2.2)], 'chest', A, C0, n=26, seams=[lambda x, y, z: np.where(z > 0, y-.09+np.abs(x)*.5, 9)])
+    ch.loft([(-.065, .09, .05, 2.4, 0, .055), (.0, .15, .07, 2.4, 0, .072), (.06, .15, .06, 2.4, 0, .077), (.10, .08, .04, 2.3, 0, .066)], 'chest', B, C0, n=20, seams=[lambda x, y, z: x])      # white breast
+    core(ch, tuple(o+np.array([0, .035, .104])), (0, 0, 1), .015, BRASS)
+    # feathered collar and short wings on the shoulders
+    for i in range(7):
+        a = (i-3)*.42+pi; ch.plate([(-.030, 0), (.030, 0), (.034, -.07), (0, -.115), (-.034, -.07)], .008, 'chest', A if i % 2 else B, C0 @ T(0, .165, 0) @ R('Y', a) @ T(0, 0, .062) @ R('X', -.75), chip=.6)
+    for i, (L, c) in enumerate(((.20, A), (.165, A), (.13, B))): ch.plate([(-.035, 0), (.035, 0), (.040, -L*.6), (.012, -L), (-.032, -L*.72)], .008, 'upperarm.l', c, T(*(b('upperarm.l')+np.array([.005+.028*i, .050-.004*i, -.012-.010*i]))) @ R('Y', pi) @ R('Z', 1.35+.10*i) @ R('X', .15), mirror=True, chip=.6)
+    # long tail on the four spring bones
+    p0 = np.array([0, b('hips')[1]+.05, -.075]); par = 'hips'
+    for i in range(4):
+        nm = f'scarf{i}'; q = p0+np.array([0, -.035*i, -.105*i]); ch.bone(nm, par, q); par = nm
+        for dx, k in ((0, 1), (.036, .82), (-.036, .82)):
+            M = frame(q+np.array([dx*(1+i*.45), -.003*(dx != 0), 0]), norm((-dx*1.2, .32, 1)), (0, 1, -.32)); e = -.145*k
+            ch.plate([(-.026, .012), (.026, .012), (.029, e), (.0 if i == 3 else .014, e-(.05 if i == 3 else .008)), (-.029, e)], .007, nm, B if (i == 3 or (dx and i == 2)) else A, M, chip=.5)
+    # loot sack
+    ch.loft([(-.10, .07, .06, 2.2), (-.085, .15, .12, 2.3), (-.01, .19, .15, 2.3), (.06, .15, .12, 2.3), (.10, .06, .05, 2.1)], 'chest', RUB, C0 @ T(.02, .05, -.155) @ R('Z', .2), n=18); ch.ring(.030, .010, 'chest', BRASS, C0 @ T(.0, .145, -.15) @ R('Z', .2), n=12, m=5)
+    ch.tube([o+np.array([-.02, .14, -.12]), o+np.array([-.09, .165, -.02]), o+np.array([-.085, .08, .095]), o+np.array([.05, -.05, .105]), o+np.array([.10, -.06, .02])], .010, 'chest', RUB, n=6)
+    # head: round skull, goggle eyes, beak, crest
+    hd = b('head'); K = T(*hd); ch.cyl(.026, .06, 'chest', RUB, T(hd[0], hd[1]-.01, hd[2]), n=12)
+    ch.loft([(.0, .08, .09, 2.3), (.012, .13, .14, 2.3), (.06, .185, .20, 2.2), (.115, .19, .205, 2.1), (.165, .145, .16, 2.1), (.195, .07, .08, 2), (.20, .03, .03, 2)], 'head', A, K, n=26, seams=[lambda x, y, z: np.where(z < .03, y-.13, 9)])
+    for ex in (.052, -.052): eye(ch, 'head', hd+np.array([ex, .105, .099]), norm((ex*6, .06, 1)), .041, rim=1.22, n=22)
+    ch.loft([(0, .058, .046, 2.3), (.05, .042, .034, 2.2), (.105, .020, .016, 2.1), (.135, .006, .005, 2)], 'head', BRASS, frame(hd+np.array([0, .063, .088]), norm((0, -.16, 1)), Y), n=14, seams=[lambda x, y, z: z+.004])
+    for i, (L, ry) in enumerate(((.13, 0), (.10, .45), (.10, -.45))): ch.plate([(-.014, 0), (.014, 0), (.017, L*.6), (0, L), (-.015, L*.55)], .007, 'head', B if i == 0 else A, K @ T(0, .185, -.02) @ R('Y', ry) @ R('X', -.85), chip=.5)
+    ch.disc(.030, .022, 'head', frame(hd+np.array([.090, .09, -.02]), X), mirror=True, n=16)
+    std_arm(ch, w=.66, fore=.92, sh_r=.042, hand_size=.92); std_leg(ch, w=.66, shin=.92, foot=(.082, .15, .060), hip_r=.040)
+    return ch
+
+CAST = dict(saksagan=(saksagan, 768), pas7=(pas7, 1024), kolos=(kolos, 1024), cakal=(cakal, 768), hantal=(hantal, 768), gozcu=(gozcu, 768), siper=(siper, 768), avci=(avci, 768), onarici=(onarici, 768), bickin=(bickin, 768), saatli=(saatli, 512), vizilti=(vizilti, 512))

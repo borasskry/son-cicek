@@ -5,7 +5,7 @@ import { CollisionWorld } from './collision.js';
 import { Batcher, mat4, worldUV } from './batch.js';
 import { THEMES } from './themes.js';
 import { makeWet } from '../gfx/reflection.js';
-import { asphaltTextures, pavementTextures, facadeTextures, rustTextures, shutterTexture, plankTexture, fogNoiseTexture, crackDecalTexture, makeCanvas, toTexture } from '../gfx/textures.js';
+import { stoneTexture, asphaltTextures, pavementTextures, facadeTextures, rustTextures, shutterTexture, plankTexture, fogNoiseTexture, crackDecalTexture, makeCanvas, toTexture } from '../gfx/textures.js';
 import { shopAtlasTexture } from '../gfx/shoptex.js';
 import * as P from './props.js';
 import { setupLook } from '../gfx/lighting.js';
@@ -43,6 +43,7 @@ export function makeMaterials(refl, q) {
     paintMetal: std({ map: rust.map, roughnessMap: rust.rmMap, normalMap: rust.normalMap, vertexColors: true, metalness: 0.35, roughness: 1 }),
     crate: std({ map: plankTexture(), roughness: 0.75 }),
     concrete: std({ map: pave.map, normalMap: pave.normalMap, roughness: 0.85, color: 0xc4c8d0 }),
+    stone: std({ map: stoneTexture(), roughness: 0.75, vertexColors: true }), // relief on the facades
     plastic: std({ vertexColors: true, color: 0x222428, roughness: 0.25, metalness: 0.1 }),
     fabric: std({ vertexColors: true, roughness: 0.8 }),
     cable: std({ color: 0x050506, roughness: 0.35, metalness: 0.3 }),
@@ -80,7 +81,7 @@ export function makeMaterials(refl, q) {
           float a = n * n2 * e * uAlpha; gl_FragColor = vec4(uColor * a, a); }`,
     }),
   };
-  for (const m of [ground, sidewalk, ...facades, ...farFacades, MATS.marking, MATS.shutter]) m.userData.noCast = true;
+  for (const m of [ground, sidewalk, ...facades, ...farFacades, MATS.marking, MATS.shutter, MATS.stone]) m.userData.noCast = true;
   const wn = asp.normalMap.clone(); wn.needsUpdate = true;
   MATS.water = makeWet(std({ color: 0x02080a, roughness: 0.06, metalness: 0.1, normalMap: wn, normalScale: new THREE.Vector2(0.3, 0.3) }), refl, { strength: 1.5, streak: 1.6, base: 0.6, puddle: 2.0, ripples: 1.4 });
   MATS.water.userData.noCast = true;

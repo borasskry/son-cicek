@@ -28,6 +28,7 @@ import { NotePickup, HoloProjector, Checkpoint, Wreck } from '../entities/intera
 import { SecretArea } from '../entities/secret.js';
 import { buildRobot, robotMaterials } from '../entities/robotModel.js';
 import { preloadModels, preloadLazy } from '../entities/glbRig.js';
+import { loadProps } from '../world/propkit.js';
 import { LEVELS, STORY } from './levels.js';
 import { CITY } from './world.js';
 import { OpenWorld } from './openworld.js';
@@ -120,7 +121,7 @@ export class Game {
     // GLB characters (models.js): loaded before the entities exist; a failed or slow file leaves the
     // procedural robot in place (preloadModels never throws, each file has its own timeout)
     this.ui.setLoading(0.85, 'Robotlar uyanıyor…'); await nextFrame();
-    this.models = await preloadModels();
+    [this.models] = await Promise.all([preloadModels(), loadProps()]);
     this.player = new Player(this);
     this.ui.setLoading(0.9, 'Yağmur başlıyor…'); await nextFrame();
     const lv = this.params.get('level');

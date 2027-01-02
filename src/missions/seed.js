@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Mission, V, C } from './mission.js';
 import { HALL, TURRETS } from '../world/garden.js';
+import { loose } from '../world/propkit.js';
 import { dampAngle } from '../core/math.js';
 
 const DOORS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
@@ -19,11 +20,13 @@ function bugGeo() {
   return (BUG = mergeGeometries(parts.map((g) => { for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k); return g; })));
 }
 const bugMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.45 }), eyeGeo = new THREE.SphereGeometry(0.055, 8, 6), eyeMat = new THREE.MeshBasicMaterial({ color: C(1.2, 3, 0.4) });
+const glowMat = new THREE.MeshBasicMaterial({ color: C(1.6, 2.6, 0.4) }), KIT = {};
+const bugKit = (big) => (KIT[big] ??= loose('bocek', big ? 0x8a2418 : 0xc8783a)); // the modelled beetle; without its file the shapes above
 
 class Bug { // duck-typed like an Enemy so every weapon works on it
   constructor(g, m, pos, big) {
     this.g = this.game = g; this.m = m; this.type = 'bocek'; this.big = big; this.pos = pos.clone(); this.home = pos.clone(); this.vel = V(0, 0, 0); this.yaw = Math.atan2(HALL.x - pos.x, HALL.z - pos.z); this.hp = this.maxHp = big ? 110 : 18; this.alive = true; this.dead = false; this.state = 'chase'; this.radius = big ? 0.75 : 0.42; this.spawnIdx = null; this.sees = true;
-    this.T = { name: big ? 'Ana Böcek' : 'Pas Böceği', points: big ? 250 : 40, mass: big ? 3 : 0.7, height: big ? 1.3 : 0.6, dmg: big ? 12 : 6 }; this.root = new THREE.Group(); const b = (this.body = new THREE.Mesh(bugGeo(), bugMat)); this.root.add(b); for (const s of [-1, 1]) { const e = new THREE.Mesh(eyeGeo, eyeMat); e.position.set(s * 0.11, 0.33, 0.53); b.add(e); } this.root.scale.setScalar(big ? 2 : 0.95 + Math.random() * 0.25); g.scene.add(this.root);
+    this.T = { name: big ? 'Ana Böcek' : 'Pas Böceği', points: big ? 250 : 40, mass: big ? 3 : 0.7, height: big ? 1.3 : 0.6, dmg: big ? 12 : 6 }; this.root = new THREE.Group(); const K = bugKit(!!big), b = (this.body = K ? new THREE.Mesh(K.geo, K.mat) : new THREE.Mesh(bugGeo(), bugMat)); this.root.add(b); if (K) b.add(new THREE.Mesh(K.eye, eyeMat), new THREE.Mesh(K.glow, glowMat)); else for (const s of [-1, 1]) { const e = new THREE.Mesh(eyeGeo, eyeMat); e.position.set(s * 0.11, 0.33, 0.53); b.add(e); } this.root.scale.setScalar(big ? 2 : 0.95 + Math.random() * 0.25); b.castShadow = true; g.scene.add(this.root);
     this.shadow = new THREE.Object3D(); g.scene.add(this.shadow); this.bar = { visible: false }; this.lastSeen = V(0, 0, 0); this.ph = Math.random() * 6; this.slow = 0; this.cd = 1; this.flash = 0;
   }
   chestPos() { return V(this.pos.x, this.pos.y + (this.big ? 0.7 : 0.35), this.pos.z); } setState() {} sync() { this.root.position.copy(this.pos); }

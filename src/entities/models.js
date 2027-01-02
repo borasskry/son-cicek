@@ -32,6 +32,7 @@ export const MODELS = {
   onarici: { kit: true, lazy: true, url: 'models/onarici.glb', haloSize: 0.16 },
   bickin: { kit: true, lazy: true, url: 'models/bickin.glb', haloSize: 0.13, style: { guard: 'guard' } },
   vizilti: { kit: true, lazy: true, url: 'models/vizilti.glb', haloSize: 0.26, Animator: DroneAnimator },
+  saksagan: { kit: true, lazy: true, url: 'models/saksagan.glb', refScale: 1.05, haloSize: 0.2 }, // the market thief (tail on the spring bones)
   avci: { kit: true, lazy: true, url: 'models/avci.glb', haloSize: 0.14, style: { idle: 'zIdle', walk: 'zWalk', hunch: 0.1 } },
 };
 

@@ -12,8 +12,9 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 # paint A, paint B (accent), dark steel, bare metal, rubber, brass, glow (emissive), eye, battery
-A, B, STEEL, BARE, RUB, BRASS, GLOW, EYE, BATT = range(9)
-TEXTURED = (A, B, STEEL, BARE, RUB, BRASS)
+A, B, STEEL, BARE, RUB, BRASS, GLOW, EYE, BATT, WOOD, CONC, CLOTH, PLAST, GLASS = range(14)
+TEXTURED = (A, B, STEEL, BARE, RUB, BRASS, WOOD, CONC, CLOTH, PLAST)      # A, CLOTH and PLAST can be tinted in the game (props)
+CKEY = {A: 'paint', B: 'accent', STEEL: 'steel', BARE: 'bare', RUB: 'rubber', BRASS: 'brass', WOOD: 'wood', CONC: 'conc', CLOTH: 'paint', PLAST: 'paint'}
 
 # world orientation (x, y, z, w) of each KayKit bone in the T-pose
 def _q(x, y, z, w): return np.array([x, y, z, w], float)
@@ -40,12 +41,12 @@ def S(x, y=None, z=None):
 
 class Part:
     def __init__(s, v, f, bone, mat, seams, mirror, M, chip, tag):
-        s.v, s.f, s.bone, s.mat, s.seams, s.mirror, s.M, s.chip, s.tag = v, f, bone, mat, seams, mirror, M, chip, tag
+        s.v, s.f, s.bone, s.mat, s.seams, s.mirror, s.M, s.chip, s.tag, s.cx = v, f, bone, mat, seams, mirror, M, chip, tag, 0.0      # cx: x of the mirror plane
 
 
 class Char:
     def __init__(s, name, **look):
-        s.name = name; s.parts = []; s.bones = []; s.look = look; s.decals = []; s.nodes = {}; s.lod = look.pop('lod', 1.0)
+        s.name = name; s.parts = []; s.bones = []; s.look = look; s.decals = []; s.nodes = {}; s.occ = []; s.dens = {}; s.lod = look.pop('lod', 1.0)
     # ---- skeleton
     def bone(s, name, parent, pos, quat=(0, 0, 0, 1)):
         s.bones.append(dict(name=name, parent=parent, pos=np.array(pos, float), q=np.array(quat, float))); return s
@@ -203,13 +204,21 @@ def bake(ch, size=1024, ao_samples=8, preview=None):
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
     bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=0.004, area_weight=0.3, scale_to_bounds=False)
     bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale()
+    if ch.dens:      # texel density per bone (big props get less)
+        bpy.ops.object.mode_set(mode='OBJECT'); dn = [ch.dens.get(p.bone, 1.0) for p in tex]; uvd = me.uv_layers.active.data; pdv = me.attributes['pid'].data
+        for pl in me.polygons:
+            k = dn[pdv[pl.index].value]
+            if k != 1: 
+                for li in pl.loop_indices: uvd[li].uv = uvd[li].uv*k
+        bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT')
     bpy.ops.uv.pack_islands(margin=0.004, rotate=True)
     bpy.ops.object.mode_set(mode='OBJECT')
     # mirrored twins only occlude
     mv, mf, off = [], [], 0
     for p in ch.parts:
-        vs = ([p.v*np.array([-1, 1, 1])] if p.mirror else []) + ([p.v] if p.mat not in TEXTURED else [])
+        vs = ([p.v*np.array([-1, 1, 1])+np.array([2*p.cx, 0, 0])] if p.mirror else []) + ([p.v] if p.mat not in TEXTURED else [])
         for v in vs: mv.append(v); mf += [tuple(a+off for a in q) for q in p.f]; off += len(v)
+    for v, f in ch.occ: mv.append(np.array(v, float)); mf += [tuple(a+off for a in q) for q in f]; off += len(v)
     if mv: m2 = bpy.data.meshes.new('occ'); m2.from_pydata(C(np.concatenate(mv)).tolist(), [], mf); o2 = bpy.data.objects.new('occ', m2); sc.collection.objects.link(o2)
 
     mat = bpy.data.materials.new('bake'); mat.use_nodes = True; nt = mat.node_tree; nt.nodes.clear(); me.materials.append(mat)
@@ -267,6 +276,7 @@ def bake(ch, size=1024, ao_samples=8, preview=None):
     nx = nx/nz - diff(1); ny = ny/nz + diff(0); nrm = np.stack([nx, ny, np.ones_like(nx)], -1); nrm /= np.linalg.norm(nrm, axis=-1, keepdims=True)
     nrm[~M] = (0, 0, 1)
     col, orm, nrm = (dilate(a, M) for a in (col, orm, nrm*0.5+0.5))
+    if ch.look.get('tintable'): col = np.concatenate([col, dilate(ch.tint[..., None], M)], -1)      # alpha = how much of the texel is paint
     ch.maps = dict(color=col, orm=orm, normal=nrm); ch.tris = tris; ch.tex = tex
     return ch
 
@@ -282,7 +292,7 @@ def dilate(a, M, it=10):
 
 # ---------------------------------------------------------------- paint: linear-ish sRGB colours, returns colour, (ao, rough, metal), height (m)
 DEFAULT = dict(paint=(0.72, 0.70, 0.65), accent=(0.80, 0.36, 0.12), steel=(0.20, 0.21, 0.23), bare=(0.52, 0.52, 0.53), rubber=(0.07, 0.07, 0.08), brass=(0.62, 0.45, 0.22),
-               rust=0.4, wear=0.5, dirt=0.5, rustcol=(0.36, 0.16, 0.07), stains=0.5, size=1.5, seed=0)
+               wood=(0.46, 0.33, 0.21), conc=(0.50, 0.50, 0.49), rust=0.4, wear=0.5, dirt=0.5, rustcol=(0.36, 0.16, 0.07), stains=0.5, size=1.5, seed=0)
 def paint(ch, tex, P, N, BN, AO, AOs, ID, M, texel):
     L = {**DEFAULT, **ch.look}; H, W = ID.shape; col = np.zeros((H, W, 3)); orm = np.zeros((H, W, 3)); orm[..., 0] = 1; orm[..., 1] = 0.6; hgt = np.zeros((H, W))
     p = P[M]; n = N[M]; i = ID[M]; ao = AO[M]; aos = AOs[M]; k = 1.5/L['size']; q = p*k + L['seed']*3.7
@@ -296,15 +306,15 @@ def paint(ch, tex, P, N, BN, AO, AOs, ID, M, texel):
         if not t.seams: continue
         m = i == j; lp = (np.linalg.inv(t.M) @ np.c_[p[m], np.ones(m.sum())].T).T[:, :3]
         for fn in t.seams: d[m] = np.minimum(d[m], np.abs(fn(lp[:, 0], lp[:, 1], lp[:, 2])))
-    w = max(0.0036/k, texel*1.9); groove = 1-ss(w*0.45, w, d); lip = ss(w*0.9, w*1.3, d)*(1-ss(w*1.5, w*3.2, d))
+    w = max(0.0036/k, texel*L.get('seamw', 1.9)); groove = 1-ss(w*0.45, w, d); lip = ss(w*0.9, w*1.3, d)*(1-ss(w*1.5, w*3.2, d))
     edge = np.maximum(edge, lip*0.22)
     h = -groove*0.0022/k
-    c = np.zeros((len(p), 3)); ro = np.zeros(len(p)); me = np.zeros(len(p))
+    c = np.zeros((len(p), 3)); ro = np.zeros(len(p)); me = np.zeros(len(p)); tint = np.zeros(len(p))
     rustN = big*0.55+mid*0.45; cav = 1-ss(0.45, 0.95, ao)
     for mt in TEXTURED:
         m = mats == mt
         if not m.any(): continue
-        b = np.array(L[('paint', 'accent', 'steel', 'bare', 'rubber', 'brass')[mt]], float)
+        b = np.array(L[CKEY[mt]], float)
         cc = np.repeat(b[None], m.sum(), 0)*(0.90+0.2*(mid[m]-0.5)[:, None]+0.10*(big[m]-0.5)[:, None])
         if mt in (A, B):
             r, mm = 0.46+0.22*mid[m], np.full(m.sum(), 0.08)
@@ -315,6 +325,14 @@ def paint(ch, tex, P, N, BN, AO, AOs, ID, M, texel):
             st = np.array([0.36, 0.355, 0.35])*(0.8+0.5*fine[m])[:, None]; cc = lerp(cc, st, ch1); r = r*(1-ch1)+0.38*ch1; mm = mm*(1-ch1)+0.92*ch1
             h[m] -= ch1*0.0007/k
             ru = ss(0.60-0.30*L['rust'], 0.78-0.26*L['rust'], rustN[m]+0.26*cav[m]+0.16*halo+0.06*(fine[m]-0.5))
+            tint[m] = (1-ch1)*(1-ru) if mt == A else 0
+        elif mt == WOOD:     # planks: long grain, grey weathering, darker ends
+            g = fbm(lpq(tex, i, p, m)*np.array([70, 5, 70])+2, 3); r = 0.72+0.2*(g-0.5); mm = np.zeros(m.sum()); ru = np.zeros(m.sum()); cc = cc*(0.62+0.75*g)[:, None]; cc = lerp(cc, np.array([0.40, 0.38, 0.35])*(0.7+0.6*g)[:, None], ss(0.42, 0.68, big[m])*0.6); h[m] += (g-0.5)*0.0035/k; cc = cc*(1+0.5*edge[m])[:, None]
+        elif mt == CONC:     # cast concrete: pores, stains, pale broken edges
+            r = 0.80+0.15*(mid[m]-0.5); mm = np.zeros(m.sum()); ru = np.zeros(m.sum()); pore = ss(0.74, 0.82, vnoise(q[m]*60))*ss(0.4, 0.6, mid[m]); cc = cc*(0.80+0.45*mid[m])[:, None]*(1-0.45*pore)[:, None]; cc = lerp(cc, cc*np.array([0.55, 0.52, 0.46]), ss(0.50, 0.72, streak[m])*0.8); cc = lerp(cc, np.array([0.66, 0.65, 0.62])*np.ones_like(cc), edge[m]*ss(0.4, 0.6, fine[m])*0.7); h[m] += (mid[m]-0.5)*0.004/k-pore*0.003/k
+        elif mt in (CLOTH, PLAST):
+            r = (0.82 if mt == CLOTH else 0.34)+0.2*(mid[m]-0.5); mm = np.zeros(m.sum()); ru = np.zeros(m.sum()); tint[m] = 1; cc = cc*(0.86+0.3*(big[m]-0.3))[:, None]; cc = lerp(cc, cc*np.array([0.5, 0.46, 0.42]), ss(0.50, 0.75, streak[m])*0.55)
+            if mt == CLOTH: h[m] += (fine[m]-0.5)*0.002/k
         else:
             r = {STEEL: 0.40, BARE: 0.30, RUB: 0.78, BRASS: 0.32}[mt]+0.25*(mid[m]-0.3); mm = np.full(m.sum(), {STEEL: 0.9, BARE: 1.0, RUB: 0.0, BRASS: 1.0}[mt])
             e = edge[m]*(0.0 if mt == RUB else 0.7); cc = cc*(1+e*0.9)[:, None]; r = r-0.1*e
@@ -328,12 +346,20 @@ def paint(ch, tex, P, N, BN, AO, AOs, ID, M, texel):
     for dc in ch.decals:
         m = np.isin(i, [j for j, t in enumerate(tex) if t.tag == dc['tag']]); lp = (np.linalg.inv(dc['M']) @ np.c_[p[m], np.ones(m.sum())].T).T[:, :3]; im = dc['img']
         u = (lp[:, 0]/dc['w']+0.5)*(im.shape[1]-1); v = (0.5-lp[:, 1]/dc['h'])*(im.shape[0]-1); ok = (u >= 0) & (v >= 0) & (u < im.shape[1]-1) & (v < im.shape[0]-1) & (lp[:, 2] > 0)
-        a = np.zeros(m.sum()); a[ok] = im[v[ok].round().astype(int), u[ok].round().astype(int)]; a *= (1-ss(0.50, 0.62, fine[m]*0.6+edge[m]*0.6+mid[m]*0.25))*(1-0.8*me[m]); c[m] = lerp(c[m], np.array(dc['col'])*(0.85+0.3*mid[m])[:, None], a*0.95)
+        a = np.zeros(m.sum()); a[ok] = im[v[ok].round().astype(int), u[ok].round().astype(int)]; a *= (1-ss(0.50, 0.62, fine[m]*0.6+edge[m]*0.6+mid[m]*0.25))*(1-0.8*me[m]); c[m] = lerp(c[m], np.array(dc['col'])*(0.85+0.3*mid[m])[:, None], a*0.95); tint[m] *= 1-a
     # dirt sits in crevices and under the seams
     dirt = np.clip(cav*0.9+groove*0.9, 0, 1)*(0.5+0.5*L['dirt']); c = lerp(c, np.array([0.055, 0.045, 0.04])*np.ones_like(c), np.clip(dirt, 0, 0.92)*0.85); ro = ro*(1-dirt*0.5)+0.85*dirt*0.5; me = me*(1-groove*0.6)
     h += (micro-0.5)*0.00012/k + (mid-0.5)*0.0009/k                                                  # hammered, slightly dented sheet
     col[M] = np.clip(c, 0, 1); orm[M] = np.clip(np.stack([0.35+0.65*ao, ro, me], -1), 0.03, 1); hgt[M] = h
+    # share of a texel's colour that the game's paint tint multiplies: f * paint / colour (linear), exact for any tint
+    lin = lambda a: np.clip(a, 0, 1)**2.2; lum = lin(c)@np.array([.3, .59, .11]); tm = np.zeros((H, W)); tm[M] = np.clip(tint*lin(np.mean(L['paint'])*(1-np.clip(dirt, 0, .92)*.85))/(lum+1e-4), 0, 1); ch.tint = tm
     return col, orm, hgt
+
+
+def lpq(tex, i, p, m):      # part-local coordinates (grain runs along local Y), shifted per part
+    o = np.zeros((m.sum(), 3)); ii = i[m]; pp = p[m]
+    for j in np.unique(ii): k = ii == j; o[k] = (np.linalg.inv(tex[j].M) @ np.c_[pp[k], np.ones(k.sum())].T).T[:, :3]+j*1.37
+    return o
 
 
 def text_decal(txt, font=90, pad=10):
@@ -371,16 +397,16 @@ def export(ch, path, webp=88, tex=1024):
         o = []
         for uv, pos, nn, i in tr:
             p = parts[i]; o.append((uv, pos, nn, J.index(p.bone)))
-            if p.mirror: f = np.array([-1, 1, 1]); o.append((uv[::-1], pos[::-1]*f, nn[::-1]*f, J.index(other(p.bone))))
+            if p.mirror: f = np.array([-1, 1, 1]); o.append((uv[::-1], pos[::-1]*f+np.array([2*p.cx, 0, 0]), nn[::-1]*f, J.index(other(p.bone))))
         return o
     ch.tricount = 0; prims = [prim(tw(ch.tris, ch.tex), 0)]; mats = []
     def image(a, q):
         im = Image.fromarray((np.clip(a, 0, 1)*255).round().astype(np.uint8))
         if tex != im.width: im = im.resize((tex, tex), Image.LANCZOS)
-        b = io.BytesIO(); im.save(b, 'WEBP', quality=q, method=6); return dict(bufferView=view(b.getvalue()), mimeType='image/webp')
+        b = io.BytesIO(); im.save(b, 'WEBP', quality=q, method=6, exact=True); return dict(bufferView=view(b.getvalue()), mimeType='image/webp')
     images = [image(ch.maps['color'], webp), image(ch.maps['orm'], webp-6), image(ch.maps['normal'], webp)]
     mats.append(dict(name='body', pbrMetallicRoughness=dict(baseColorTexture=dict(index=0), metallicRoughnessTexture=dict(index=1)), normalTexture=dict(index=2), occlusionTexture=dict(index=1)))
-    for mt, nm in ((GLOW, 'glow'), (EYE, 'eye'), (BATT, 'battery')):
+    for mt, nm in ((GLOW, 'glow'), (EYE, 'eye'), (BATT, 'battery'), (GLASS, 'glass')):
         ps = [p for p in ch.parts if p.mat == mt]; tr = []
         for i, p in enumerate(ps):
             me = bpy.data.meshes.new('g'); me.from_pydata(C(p.v).tolist(), [], [tuple(f) for f in p.f]); me.update(); me.calc_loop_triangles(); n = C1(np.array([v.normal[:] for v in me.vertices]))
