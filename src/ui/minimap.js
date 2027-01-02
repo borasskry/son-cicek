@@ -1,16 +1,22 @@
 // Minimap (HUD, turns with the camera), the full map (pause screen, tap a district to mark it) and the
 // on-screen marker that points at the marked destination.
-import { PITCH, EDGE, HALF, WATER, DISTRICTS } from '../world/city.js';
+import { PITCH, EDGE, HALF, WATER, DISTRICTS, WEST, EAST } from '../world/city.js';
+import { PLANT } from '../world/plant.js';
+import { HALL, WHEEL } from '../world/garden.js';
+import { NUM } from '../game/openworld.js';
 
 const S = 2; // base map pixels per metre
-const SIZE = EDGE * 2 * S;
-const px = (v) => (v + EDGE) * S;
+const SPAN = EAST - WEST, NORTH = -SPAN / 2; // the city is wider than it is deep: a square window around it
+const SIZE = SPAN * S;
+const px = (v) => (v - WEST) * S, pz = (v) => (v - NORTH) * S;
 
 function baseMap() {
   const c = document.createElement('canvas'); c.width = c.height = SIZE; const x = c.getContext('2d');
-  x.fillStyle = '#39465c'; x.fillRect(0, 0, SIZE, SIZE);
-  const rect = (x0, x1, z0, z1) => x.fillRect(px(x0), px(z0), (x1 - x0) * S, (z1 - z0) * S);
-  for (const D of Object.values(DISTRICTS)) if (D.sx) { x.fillStyle = D.color + '26'; rect(Math.min(0, D.sx * EDGE), Math.max(0, D.sx * EDGE), Math.min(0, D.sz * EDGE), Math.max(0, D.sz * EDGE)); }
+  x.fillStyle = '#0a101b'; x.fillRect(0, 0, SIZE, SIZE);
+  const rect = (x0, x1, z0, z1) => x.fillRect(px(x0), pz(z0), (x1 - x0) * S, (z1 - z0) * S);
+  x.fillStyle = '#39465c'; rect(-EDGE, EDGE, -EDGE, EDGE); rect(EDGE, EAST, -EDGE, EDGE);
+  for (const D of Object.values(DISTRICTS)) if (D.sx && D.sx < 2) { x.fillStyle = D.color + '26'; rect(Math.min(0, D.sx * EDGE), Math.max(0, D.sx * EDGE), Math.min(0, D.sz * EDGE), Math.max(0, D.sz * EDGE)); }
+  x.fillStyle = DISTRICTS.factory.color + '26'; rect(EDGE, EAST, -EDGE, -36); x.fillStyle = DISTRICTS.garden.color + '26'; rect(EDGE, EAST, -36, EDGE);
   x.fillStyle = DISTRICTS.plaza.color + '40'; rect(-30, 30, -30, 30);
   for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) {
     if (!i && !j) continue;
@@ -25,7 +31,11 @@ function baseMap() {
   }
   x.fillStyle = '#1f9fb0'; for (const w of WATER) rect(w[0], w[1], w[2], w[3]);
   x.fillStyle = '#46546d'; rect(-72 - 2, -72 + 2, -111, -105); rect(-74, -70, -39, -33); rect(-111, -105, -74, -70); rect(-39, -33, -74, -70);
-  x.fillStyle = '#9be37a'; x.beginPath(); x.arc(px(0), px(0), 7 * S, 0, 7); x.fill();
+  // the eastern column: power station, fairground, greenhouse
+  x.fillStyle = '#141b29'; rect(PLANT.x - PLANT.half, PLANT.x + PLANT.half, PLANT.z - PLANT.half, PLANT.z + PLANT.half); x.strokeStyle = DISTRICTS.factory.color; x.lineWidth = 2; x.strokeRect(px(PLANT.x - PLANT.half), pz(PLANT.z - PLANT.half), PLANT.half * 2 * S, PLANT.half * 2 * S);
+  x.strokeStyle = '#ff9ad8'; x.lineWidth = 3; x.beginPath(); x.arc(px(WHEEL.x), pz(WHEEL.z), 9 * S, 0, 7); x.stroke(); for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI; x.beginPath(); x.moveTo(px(WHEEL.x + Math.cos(a) * 9), pz(WHEEL.z + Math.sin(a) * 9)); x.lineTo(px(WHEEL.x - Math.cos(a) * 9), pz(WHEEL.z - Math.sin(a) * 9)); x.stroke(); }
+  x.fillStyle = '#24452f'; rect(HALL.x - HALL.half, HALL.x + HALL.half, HALL.z - HALL.half, HALL.z + HALL.half); x.strokeStyle = DISTRICTS.garden.color; x.lineWidth = 2; x.strokeRect(px(HALL.x - HALL.half), pz(HALL.z - HALL.half), HALL.half * 2 * S, HALL.half * 2 * S);
+  x.fillStyle = '#9be37a'; x.beginPath(); x.arc(px(0), pz(0), 7 * S, 0, 7); x.fill();
   return c;
 }
 
@@ -34,8 +44,8 @@ export class MiniMap {
     this.g = g; this.t = 0;
     this.el = document.querySelector('.minimap'); this.cv = this.el.querySelector('canvas'); this.full = document.querySelector('.fullmap canvas'); this.wp = document.querySelector('.waypoint');
     this.full.addEventListener('click', (e) => {
-      const r = this.full.getBoundingClientRect(), k = (EDGE * 2) / r.width, x = (e.clientX - r.left) * k - EDGE, z = (e.clientY - r.top) * k - EDGE;
-      this.pick(Math.abs(x) < 34 && Math.abs(z) < 34 ? 'plaza' : Object.values(DISTRICTS).find((D) => D.sx && D.sx * x >= 0 && D.sz * z >= 0)?.key);
+      const r = this.full.getBoundingClientRect(), k = SPAN / r.width, x = (e.clientX - r.left) * k + WEST, z = (e.clientY - r.top) * k + NORTH;
+      this.pick(Math.abs(x) < 34 && Math.abs(z) < 34 ? 'plaza' : x > 112 ? (z < -36 ? 'factory' : 'garden') : Object.values(DISTRICTS).find((D) => D.sx && D.sx < 2 && D.sx * x >= 0 && D.sz * z >= 0)?.key);
     });
     document.querySelector('.fullmap .fm-next').addEventListener('click', (e) => { e.stopPropagation(); this.cycle(); });
   }
@@ -48,8 +58,9 @@ export class MiniMap {
     this.pick(list[(list.indexOf(w.goal) + 1) % list.length]);
   }
   icons(x, scale, rot = 0) {
-    const g = this.g, w = g.world, put = (wx, wz, fn) => { x.save(); x.translate(px(wx), px(wz)); x.rotate(-rot); x.scale(1 / scale, 1 / scale); fn(); x.restore(); };
+    const g = this.g, w = g.world, put = (wx, wz, fn) => { x.save(); x.translate(px(wx), pz(wz)); x.rotate(-rot); x.scale(1 / scale, 1 / scale); fn(); x.restore(); };
     const dot = (r, c, ring) => { x.beginPath(); x.arc(0, 0, r, 0, 7); x.fillStyle = c; x.fill(); if (ring) { x.lineWidth = 1.5; x.strokeStyle = ring; x.stroke(); } };
+    for (const m of w.missions || []) if (!m.done) for (const i of m.icons?.() || []) put(i.x, i.z, () => dot(i.r || 3.5, i.c, '#0a1420'));
     for (const c of g.checkpoints) put(c.root.position.x, c.root.position.z, () => { x.fillStyle = c.active ? '#6fe0ff' : '#8a94a8'; x.fillRect(-2.2, -2.2, 4.4, 4.4); });
     for (const y of w.yards) put(y.kok.pos.x, y.kok.pos.z, () => {
       if (y.taken) { dot(5, '#4a5a48', '#9be37a'); return; }
@@ -67,15 +78,15 @@ export class MiniMap {
     x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, SIZE, SIZE); x.drawImage(this.base, 0, 0);
     this.icons(x, k / d);
     x.setTransform(d, 0, 0, d, 0, 0); x.textAlign = 'center'; x.font = '600 11px "Segoe UI", system-ui, sans-serif';
-    const w = this.g.world, m = (v) => ((v + EDGE) / (EDGE * 2)) * (n / d);
-    for (const D of Object.values(DISTRICTS)) { const y = D.sx ? D.sz * 72 - 33 : 24; x.lineWidth = 3; x.strokeStyle = '#060a12'; x.fillStyle = D.color; x.strokeText(D.title, m(D.sx * 72), m(y) + 4); x.fillText(D.title, m(D.sx * 72), m(y) + 4); }
-    document.querySelector('.fm-info').innerHTML = w.ready ? 'Dört Kök Çiçeği de sende. Kalp Ağacı’na dön.' : `Kök Çiçekleri ${w.taken}/4 · İşaretli: <b>${DISTRICTS[w.goal].title}</b>`;
+    const w = this.g.world, m = (v, o = WEST) => ((v - o) / SPAN) * (n / d);
+    for (const D of Object.values(DISTRICTS)) { const y = D.sx ? D.sz * 72 - 33 : 24; x.lineWidth = 3; x.strokeStyle = '#060a12'; x.fillStyle = D.color; x.strokeText(D.title, m(D.sx * 72), m(y, NORTH) + 4); x.fillText(D.title, m(D.sx * 72), m(y, NORTH) + 4); }
+    document.querySelector('.fm-info').innerHTML = w.ready ? `${NUM[w.total]} Kök Çiçeği de sende. Kalp Ağacı’na dön.` : `Kök Çiçekleri ${w.taken}/${w.total} · İşaretli: <b>${DISTRICTS[w.goal].title}</b>`;
   }
   drawMini() {
     this.base ||= baseMap();
     const g = this.g, [x, n, d] = this.fit(this.cv), p = g.player.pos, k = (n / 110) / S, rot = g.camera.yaw; if (!n) return; // 110 m across
     x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, n, n); x.save(); x.beginPath(); x.arc(n / 2, n / 2, n / 2 - 1, 0, 7); x.clip(); x.fillStyle = '#0a0f19'; x.fillRect(0, 0, n, n);
-    x.translate(n / 2, n / 2); x.rotate(rot); x.scale(k, k); x.translate(-px(p.x), -px(p.z)); x.drawImage(this.base, 0, 0);
+    x.translate(n / 2, n / 2); x.rotate(rot); x.scale(k, k); x.translate(-px(p.x), -pz(p.z)); x.drawImage(this.base, 0, 0);
     this.icons(x, k / d, rot);
     x.restore();
     // marked destination on the rim when it is off the map

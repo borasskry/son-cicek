@@ -97,6 +97,7 @@ export class Enemy {
     return l;
   }
   canSeePlayer(d) {
+    if (this.game.player.hidden) return false;
     const p = this.game.player;
     if (p.dead) return false;
     if (d < 3.5) return true;

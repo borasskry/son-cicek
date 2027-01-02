@@ -218,7 +218,7 @@ export class UI {
     const r = save.run, L = r && levels[r.level];
     cont.classList.toggle('hidden', !L);
     const rd = r && r.diff && r.diff !== (save.difficulty || 'normal') ? ` · ${getDiff(r.diff).label}` : '';
-    cont.innerHTML = 'Devam Et' + (L ? `<small class="cont-sub">${L.world ? `Kök Çiçekleri ${r.world?.t?.length || 0}/4 · ✿ ${r.flowers?.length || 0}` : `${L.name} · ${L.title}`}${rd}</small>` : '');
+    cont.innerHTML = 'Devam Et' + (L ? `<small class="cont-sub">${L.world ? `Kök Çiçekleri ${r.world?.t?.length || 0}/5 · ✿ ${r.flowers?.length || 0}` : `${L.name} · ${L.title}`}${rd}</small>` : '');
     this.setDiffLabel(this.g.diffChoice);
     const ab = $('#menu [data-act=achievements]');
     if (ab && this.g.ach) ab.innerHTML = `Başarımlar <small class="ach-mini">${this.g.ach.count}/${ACHIEVEMENTS.length}</small>`;
