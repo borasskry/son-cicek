@@ -1,5 +1,12 @@
 # PROGRESS
 
+## Görevler ve şehir olayları (Bora: "hep aynı tarz olmasın, robot binada kalsın, gücü gitsin, başka robot kovalasın")
+- Görevler `src/missions/` (taban `mission.js`; durum düz `this.s` nesnesinde, kayıt ve birlikte oyun onu taşır). Mahalle verisindeki `mission` alanı hangisinin oynanacağını seçer. Bitince 9 parça ve mahalleye göre bir silah verir (`OpenWorld.reward`).
+- Harita doğuya büyüdü: santral (`world/plant.js`), lunapark ve sera (`world/garden.js`). Beş Kök Çiçeği var.
+- Olaylar `src/game/events.js`: kapsül, Cıvata, kurye yarışı, sokaktaki Avcı. 1-2 dakikada bir, görev ve avlu dışında, yalnız tek kişilik oyunda.
+- Test: `node tools/missiontest.cjs`, `node tools/eventtest.cjs`, baştan sona `node tools/worldplay.cjs`.
+- Açık: gerçek telefonda akıcılık ölçülmedi. En ağır bakış çatı (Düşük ayarda ~1140 çizim çağrısı).
+
 ## Dövüş (Bora: "aynı tuşa 2-3 kez basınca ölüyor, bu olmasın")
 - Kurallar `src/game/fight.js` (stil, dersler, ağır çekim, açıklar), robotlar `src/entities/enemy.js`, tür ve saldırı tabloları `src/entities/enemyTypes.js`, Atölye `src/game/workshop.js`, geçici prosedürel dövüş pozları `src/entities/fightPoses.js` (GLB modelde atlanır).
 - Renk dili: sarı parıltı savuşturulur, kırmızı parıltıdan kaçılır; parıltı hep vuruştan 0,34 sn önce. Hafif vuruş dengeyi bitiremez; ağır vuruş, savuşturma, duvar ya da fırlatılan robot bitirir.

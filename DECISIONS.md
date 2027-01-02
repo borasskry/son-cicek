@@ -135,3 +135,9 @@
 - Dersler yazıyla değil anında verilir: ilk sarı/kırmızı parıltıda zaman neredeyse durur ve doğru düğme yanar. Her ders bir kez (`save.fightSeen`).
 - Sıra kuralı: normalde aynı anda en çok 2 yakın saldırgan, art arda vuruşlar arasında en az 0,4 sn; ekran dışındaki robot bekler.
 - Atölye geliştirmeleri "Yeni Oyun"da silinmez: harcanan emek kaybolmasın.
+
+- Görevler: avlu kilidi yerine her mahalleye ayrı bir oyun türü (gizlenme, kovalamaca, süreye karşı parkur, siper alma, savunma). Hepsi aynı hareket ve tuşlarla oynanır; yeni düğme eklenmedi.
+- Avcı iki katmanlı: "yönetmen" oyuncunun yerini bilir ama Avcı'yı yalnız o tarafa iter; Avcı görmeden ya da duymadan saldırmaz (Alien: Isolation yaklaşımı). Haksız ölüm hissini önler.
+- Görevde ölmek ya da süreyi kaçırmak ilerlemeyi silmez; yapılan kısım kalır.
+- Şehir olayları zorunlu değil ve uzaklaşınca kendiliğinden biter: açık dünyada oyuncuyu bir yere zorlamamak için.
+- Uzaktaki ışık hüzmeleri MSAA altında varying taşırıp siyah kareye yol açıyordu: gölgelendiricilerde varying'ler sınırlanır.
