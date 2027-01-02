@@ -43,7 +43,7 @@ export class Achievements {
     const g = this.g;
     if (id === 'rezonans') return `${this.data.syn.length}/3`;
     if (id === 'arsivci') { const all = this.lore(); const f = new Set(g.save.notes || []); return `${all.filter((i) => f.has(i)).length}/${all.length}`; }
-    if (id === 'gizli') { return `${(g.save.secrets || []).length}/5`; }
+    if (id === 'gizli') { return `${(g.save.secrets || []).length}/${g.secretIds().length}`; }
     return '';
   }
   lore() { return [...this.g.city.notes, ...this.g.city.holos].map((e) => e.id); }

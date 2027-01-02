@@ -10,7 +10,7 @@ const holoMat = () => new THREE.ShaderMaterial({
     void main(){ vec3 p = position; float g = step(0.97, fract(sin(floor(uTime*12.0)*91.7)*437.5)); p.x += g * sin(p.y*40.0) * 0.03;
       vec4 w = modelMatrix * vec4(p,1.0); vY = w.y; vN = normalize(normalMatrix*normal); vec4 mv = viewMatrix * w; vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
   fragmentShader: `uniform float uTime; uniform float uA; uniform vec3 uColor; varying vec3 vN; varying vec3 vV; varying float vY;
-    void main(){ float f = pow(1.0 - abs(dot(vN, vV)), 1.6); float scan = 0.55 + 0.45 * step(0.5, fract(vY * 28.0 - uTime * 2.0));
+    void main(){ float f = pow(max(0.0, 1.0 - abs(dot(vN, vV))), 1.6); float scan = 0.55 + 0.45 * step(0.5, fract(vY * 28.0 - uTime * 2.0));
       float flick = 0.85 + 0.15 * sin(uTime * 37.0) * sin(uTime * 13.0);
       float a = (0.25 + f) * scan * flick * uA; gl_FragColor = vec4(uColor * a * 2.2, a); }`,
 });
@@ -59,8 +59,8 @@ export class NotePickup {
       vertexShader: `varying float vH; varying vec3 vN; varying vec3 vV;
         void main(){ vH = uv.y; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `uniform vec3 uColor; uniform float uT; varying float vH; varying vec3 vN; varying vec3 vV;
-        void main(){ float fall = pow(1.0 - vH, 1.7); float edge = 1.0 - abs(dot(normalize(vN), vV));
-          float scan = 0.75 + 0.25 * sin(vH * 46.0 - uT * 3.0);
+        void main(){ float vh_ = clamp(vH, 0.0, 1.0); float fall = pow(max(0.0, 1.0 - vh_), 1.7); float edge = 1.0 - abs(dot(normalize(vN), vV));
+          float scan = 0.75 + 0.25 * sin(vh_ * 46.0 - uT * 3.0);
           float a = fall * (0.14 + edge * edge * 0.9) * scan; gl_FragColor = vec4(uColor * a, a); }`,
     });
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.35, 2.4, 20, 1, true), this.beamMat);

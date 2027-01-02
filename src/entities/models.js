@@ -1,6 +1,8 @@
+import { QuadAnimator, DroneAnimator } from '../anim/quad.js';
+
 // Character model manifest: which GLB (if any) replaces each procedural robot.
-// `null` = keep the procedural model. Meshy models land here one by one (see ASSETS.md);
-// until a file is listed AND loads, the game uses robotModel.js exactly as before.
+// Our own characters come from tools/blender (see ASSETS.md). If a file does not load, or the role is `null`,
+// the game falls back to the procedural robot in robotModel.js.
 //
 // Entry fields:
 //   url        path under public/ (e.g. 'models/pas7.glb'); meshopt / Draco compressed GLBs are fine
@@ -15,13 +17,23 @@
 //              -> halo sprites + the eye spot light anchor (bloom does the glow)
 //   glow       emissive multiplier for materials that are emissive in the file (eyes, cores, veins)
 //   wet        apply the rain-wet shader to textured PBR materials (needs normal map + UVs)
+//   lazy       fetched in the background after the start (ensureModel(role) in glbRig.js waits for it)
+//   kit        modelled by tools/blender (skinned body + helper bones), moved by src/anim; `rig` picks the clip set,
+//              `style` the gait, `refScale` the game's scale option at which the file is shown in its own size
 export const MODELS = {
-  pas7: null,
-  cakal: null,
-  hantal: null,
-  gozcu: null,
-  siper: null,
-  kolos: null,
+  pas7: { kit: true, url: 'models/pas7.glb', refScale: 1, haloSize: 0.26 },
+  cakal: { kit: true, url: 'models/cakal.glb', refScale: 0.95, size: 0.86, haloSize: 0.16, Animator: QuadAnimator },
+  hantal: { kit: true, url: 'models/hantal.glb', refScale: 1.6, size: 0.93, rig: 'large', haloSize: 0.34 },
+  gozcu: { kit: true, url: 'models/gozcu.glb', refScale: 1.2, size: 0.95, haloSize: 0.4, style: { guard: 'aim1' } },
+  siper: { kit: true, url: 'models/siper.glb', refScale: 1.3, size: 1, haloSize: 0.16 },
+  kolos: { kit: true, url: 'models/kolos.glb', refScale: 3.1, rig: 'large', haloSize: 0.9 },
+  // newer faces (rigs for the combat and mission code): runner with a bomb, mechanic, duellist, drone, the hunter
+  saatli: { kit: true, lazy: true, url: 'models/saatli.glb', haloSize: 0.2 },
+  onarici: { kit: true, lazy: true, url: 'models/onarici.glb', haloSize: 0.16 },
+  bickin: { kit: true, lazy: true, url: 'models/bickin.glb', haloSize: 0.13, style: { guard: 'guard' } },
+  vizilti: { kit: true, lazy: true, url: 'models/vizilti.glb', haloSize: 0.26, Animator: DroneAnimator },
+  saksagan: { kit: true, lazy: true, url: 'models/saksagan.glb', refScale: 1.05, haloSize: 0.2 }, // the market thief (tail on the spring bones)
+  avci: { kit: true, lazy: true, url: 'models/avci.glb', haloSize: 0.14, style: { idle: 'zIdle', walk: 'zWalk', hunch: 0.1 } },
 };
 
 // CC0 test models for verifying the pipeline only (public/models/test/LICENSE.md). Never a default:

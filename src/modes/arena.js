@@ -2,9 +2,10 @@
 // the boss, story and collectibles stripped out. Between waves three flowers bloom in front of PAS-7:
 // walking into one picks it and the other two wither. One life; score + best (score, wave) per
 // difficulty in localStorage (guarded).
+import { promote, TRAIT_IDS } from '../game/elites.js';
+import { trialMode } from './trials.js';
 import * as THREE from 'three';
 import { LEVELS } from '../game/levels.js';
-import { Enemy } from '../entities/enemy.js';
 import { Flower } from '../entities/flower.js';
 import './modes.css';
 
@@ -16,17 +17,20 @@ export const ARENA_DEF = {
   cineTriggers: [], intro: null, outro: null, rain: 1.2,
   objective: (g) => g.arenaMode.objective(),
 };
-const CHOICES = ['sifa', 'volt', 'kalkan', 'ruzgar', 'yildiz', 'isik'];
-const CHOICE_NAME = { sifa: 'Şifa', volt: 'Volt', kalkan: 'Kalkan', ruzgar: 'Rüzgâr', yildiz: 'Yıldız', isik: 'Işık' };
+const CHOICES = ['sifa', 'volt', 'kalkan', 'ruzgar', 'yildiz', 'ates', 'buz'];
+const CHOICE_NAME = { sifa: 'Şifa', volt: 'Volt', kalkan: 'Kalkan', ruzgar: 'Rüzgâr', yildiz: 'Yıldız', ates: 'Ateş', buz: 'Buz' };
 
 // wave n (1-based): how many robots and which types may appear
 export function waveplan(n) {
   const pool = ['cakal'];
   if (n >= 2) pool.push('gozcu');
   if (n >= 3) pool.push('hantal');
+  if (n >= 3) pool.push('saatli');
   if (n >= 4) pool.push('siper');
+  if (n >= 5) pool.push('vizilti');
+  if (n >= 6) pool.push('onarici');
   const count = Math.min(14, 2 + Math.round(n * 1.6));
-  const types = [];
+  const types = n >= 7 || n === 5 ? ['bickin'] : []; // a duellist leads the later waves
   // every type in the pool shows up at least once, the rest is random (Çakal weighted)
   for (const t of pool) if (types.length < count) types.push(t);
   while (types.length < count) types.push(Math.random() < 0.35 ? 'cakal' : pool[Math.floor(Math.random() * pool.length)]);
@@ -43,8 +47,8 @@ export class ArenaMode {
   best(diff = this.g.save.difficulty || 'normal') { const b = this.data[diff]; return b && typeof b === 'object' ? b : { score: 0, wave: 0 }; }
   get center() { const d = this.def; return new THREE.Vector3(d.center.x, 0, d.center.z); }
 
-  start() {
-    const g = this.g;
+  start(trial = null) {
+    const g = this.g; this.trial = trial; this.run = null; this.def = trial ? { ...ARENA_DEF, title: trial.n } : ARENA_DEF;
     g.ui.setRoot(null);
     this.active = true; this.over = false;
     g._runDiff = null;
@@ -53,10 +57,10 @@ export class ArenaMode {
     this.alertT = 0; this.diffKey = g.levelDiff || 'normal';
     const C = this.center, P = g.player;
     P.setPosition(C.clone().add(new THREE.Vector3(0, 0, 11)), Math.PI);
-    g.cp = { pos: P.pos.clone(), yaw: Math.PI };
+    g.cp = { pos: P.pos.clone(), yaw: Math.PI }; g.barrels.clear(); g.puddles.clear(); if (!this.trial) { g.barrels.ring(C, 6, 9.5); for (const x of [-5, 5]) g.puddles.add(C.clone().setX(C.x + x)); }
     g.audio.setMusic('explore', this.def.music || {});
     g.beginPlay();
-    g.ui.toast('ARENA — dalgalar arasında bir çiçek seç. Tek can!', 3.5);
+    if (trial) trialMode.begin(this, trial); else g.ui.toast('ARENA: dalgalar arasında bir çiçek seç. Tek can!', 3.5);
     this.hud(true);
   }
   stop() {
@@ -64,6 +68,10 @@ export class ArenaMode {
     this.active = false; this.hud(false);
   }
 
+  spawnOne(type, elite) {
+    const g = this.g, pos = this.spawnPoint(), e = g.spawnEnemy(type, pos, { yaw: Math.atan2(g.player.pos.x - pos.x, g.player.pos.z - pos.z), elite, alert: true });
+    g.glow.burst(pos.clone().setY(1), new THREE.Color(0.4, 1.4, 0.25), 24, 3, 0.7, 0.1, -1); return e;
+  }
   // ground point on a ring around the plaza center, away from the player
   spawnPoint() {
     const g = this.g, C = this.center, P = g.player.pos, col = g.level.col;
@@ -82,16 +90,17 @@ export class ArenaMode {
   spawnWave() {
     const g = this.g;
     this.wave++; this.phase = 'fight';
-    const plan = waveplan(this.wave);
+    const plan = waveplan(this.wave); g.barrels.reset();
     this.waveEnemies = []; this.spawned = 0;
     plan.types.forEach((type, i) => {
       g.after(i * 0.45, () => {
         if (!this.active || this.over) return;
         const pos = this.spawnPoint();
-        const e = new Enemy(g, type, pos, { yaw: Math.atan2(g.player.pos.x - pos.x, g.player.pos.z - pos.z) });
+        const e = g.spawnEnemy(type, pos, { yaw: Math.atan2(g.player.pos.x - pos.x, g.player.pos.z - pos.z) });
         e.maxHp = Math.round(e.maxHp * plan.hpMul); e.hp = e.maxHp;
         e.lastSeen.copy(g.player.pos); e.setState('alert');
-        g.enemies.push(e); this.waveEnemies.push(e); this.spawned++;
+        if (this.wave >= 3 && (i === 1 || (this.wave >= 6 && i === 4) || (this.wave >= 9 && i % 3 === 0))) promote(e, TRAIT_IDS[(this.wave + i) % TRAIT_IDS.length]);
+        this.waveEnemies.push(e); this.spawned++;
         g.glow.burst(pos.clone().setY(1), new THREE.Color(0.4, 1.4, 0.25), 24, 3, 0.7, 0.1, -1);
       });
     });
@@ -128,6 +137,7 @@ export class ArenaMode {
     if (!this.active) return;
     if (g.state === 'dead' && !this.over) { this.over = true; g.deadTimer = 1e9; g.after(2.2, () => this.finish()); }
     if (this.over || g.state !== 'play') return;
+    if (this.trial) { trialMode.update(this, dt); this.hudUpdate(); return; }
     if (this.phase === 'fight') {
       this.waveEnemies = this.waveEnemies.filter((e) => !e.dead);
       // spawns are staggered: the wave is over once all of them came and went
@@ -153,13 +163,14 @@ export class ArenaMode {
     this.hudUpdate();
   }
   objective() {
+    if (this.trial) return this.trial.h;
     if (this.phase === 'choose') return 'Bir çiçeğin üstüne yürü ve <b>seç</b> — diğerleri solar';
     if (this.phase === 'rest') return `Hazırlan — <b>dalga ${this.wave + 1}</b> geliyor`;
     return `Dalga ${this.wave}: <b>robotları etkisiz bırak</b>`;
   }
 
   finish() {
-    const g = this.g;
+    const g = this.g; if (this.trial) { if (this.run) trialMode.finish(this); return; }
     if (!this.active) return;
     g.ui.show('dead', false);
     g.state = 'results'; g.input.releaseLock(); g.ui.setHUD(false);
@@ -182,10 +193,10 @@ export class ArenaMode {
   refreshMenu() {
     const b = document.querySelector('#menu [data-act=arena]'); if (!b) return;
     const best = this.best();
-    b.innerHTML = 'Arena' + (best.score ? `<small class="arena-sub">en iyi ${best.score.toLocaleString('tr-TR')} · dalga ${best.wave}</small>` : '<small class="arena-sub">hayatta kalma · dalga dalga robot</small>');
+    b.innerHTML = 'Arena' + (best.score ? `<small class="arena-sub">en iyi ${best.score.toLocaleString('tr-TR')} · dalga ${best.wave}</small>` : '<small class="arena-sub">hayatta kalma ve denemeler</small>');
   }
   // pause menu "Kontrol noktasından" / "Bölümü yeniden başlat" and the results "Tekrar" restart the arena
-  restart() { this.start(); }
+  restart() { this.start(this.trial); }
 
   hud(on) {
     if (!this.el) {
@@ -197,6 +208,7 @@ export class ArenaMode {
   }
   hudUpdate() {
     if (!this.el) return;
+    if (this.trial) { const q = trialMode.text(this); if (this._txt !== q) { this._txt = q; this.el.firstChild.textContent = q; } this.el.lastChild.firstChild.style.transform = `scaleX(${trialMode.bar(this).toFixed(3)})`; this.el.classList.toggle('rest', this.run.lead > 0); return; }
     const alive = this.waveEnemies.length + Math.max(0, (this.pending || 0) - (this.spawned || 0));
     const txt = this.phase === 'fight' ? `DALGA ${this.wave} · ${alive} robot` : this.phase === 'choose' ? `DALGA ${this.wave} TEMİZ · çiçek seç` : `DALGA ${this.wave + 1} · ${Math.ceil(Math.max(0, this.restT))}`;
     if (this._txt !== txt) { this._txt = txt; this.el.firstChild.textContent = txt; }

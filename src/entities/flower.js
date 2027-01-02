@@ -5,14 +5,15 @@ import { glowTexture } from '../gfx/textures.js';
 import { mergeStatic } from '../gfx/merge.js';
 
 export const FLOWER_TYPES = {
-  isik: { name: 'Işık Çiçeği', petal: '#cfe4ff', edge: '#7ff0ff', core: '#ffcf6a', glow: '#ffc46b', points: 100, petals: 6, size: 1, light: '#ffb85a' },
+  ates: { name: 'Ateş Çiçeği', petal: '#ff3b2a', edge: '#ffb3a6', core: '#ffd9d0', glow: '#ff4a30', points: 100, petals: 6, size: 1, light: '#ff5a3a' },
+  buz: { name: 'Buz Çiçeği', petal: '#cfe4ff', edge: '#7ff0ff', core: '#eafcff', glow: '#9fe2ff', points: 100, petals: 6, size: 1, light: '#a8dcff' },
   yildiz: { name: 'Yıldız Çiçeği', petal: '#ff6fd8', edge: '#ffe0ff', core: '#ffffff', glow: '#ff5fd0', points: 500, petals: 8, size: 1.15, light: '#ff5fd0' },
   sifa: { name: 'Şifa Çiçeği', petal: '#7dff9a', edge: '#e0ffe8', core: '#f0fff0', glow: '#5dff8a', points: 50, heal: 35, petals: 5, size: 1, light: '#5dff8a' },
-  volt: { name: 'Volt Çiçeği', petal: '#4fc8ff', edge: '#ffffff', core: '#e0f8ff', glow: '#3fb8ff', points: 50, power: 'overcharge', petals: 5, size: 1.05, light: '#3fb8ff' },
+  volt: { name: 'Volt Çiçeği', petal: '#3f66ff', edge: '#c3d2ff', core: '#e0e8ff', glow: '#3f6dff', points: 50, power: 'overcharge', petals: 5, size: 1.05, light: '#4a78ff' },
   gizli: { name: 'Gizli Çiçek', petal: '#d6b4ff', edge: '#ffffff', core: '#fff0ff', glow: '#b77bff', points: 750, petals: 9, size: 1.15, light: '#b77bff' },
   ruzgar: { name: 'Rüzgâr Çiçeği', petal: '#9dfff0', edge: '#ffffff', core: '#f0fffb', glow: '#6affd6', points: 50, power: 'wind', petals: 7, size: 1.05, light: '#6affd6' },
   kalkan: { name: 'Kalkan Çiçeği', petal: '#a57bff', edge: '#e8dcff', core: '#ffffff', glow: '#9a6bff', points: 50, power: 'shield', petals: 6, size: 1.05, light: '#9a6bff' },
-  kok: { name: 'Kök Çiçeği', petal: '#fff0c0', edge: '#7fe8ff', core: '#ffffff', glow: '#ffe08a', points: 1000, petals: 9, size: 2.3, light: '#ffd27a', goal: true },
+  kok: { name: 'Kök Çiçeği', petal: '#ffc62e', edge: '#fff0b0', core: '#fff2b8', glow: '#ffcf4a', points: 1000, petals: 9, size: 2.3, light: '#ffd27a', goal: true },
 };
 
 // Lily-like petal: narrow pointed blade that opens outward and recurves at the tip.
@@ -71,7 +72,9 @@ export class Flower {
     const stemMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#2b6a4c').lerp(new THREE.Color(T.edge), 0.2) }); // dark teal, as in the reference
     const stem = new THREE.Mesh(new THREE.TubeGeometry(stemCurve, 12, 0.008, 5), stemMat);
     const flower = (this.flower = new THREE.Group()); flower.add(stem); flower.scale.setScalar(S); root.add(flower);
-    this.mat = petalMaterial(T);
+    // seen from a few metres the colour has to read at once: a coloured flower is its own hue down to the heart
+    const hue = new THREE.Color(T.glow), deep = (c, k) => new THREE.Color(c).lerp(hue, k);
+    this.mat = petalMaterial({ petal: T.petal, core: deep(T.core, 0.8), edge: deep(T.edge, T.goal ? 0.6 : 0.5) });
     const leafMat = petalMaterial({ core: '#123d2a', petal: '#2c8a5c', edge: T.edge }); leafMat.uniforms.uInt.value = 0.9;
     this.leafMat = leafMat;
     for (const [y, a] of [[0.1, 1.45], [0.17, -1.8]]) {
@@ -83,10 +86,10 @@ export class Flower {
     }
     const inner = new THREE.Group(); head.add(inner); inner.rotation.y = 0.4; inner.scale.setScalar(0.6);
     for (let i = 0; i < Math.ceil(T.petals / 2); i++) { const p = new THREE.Mesh(PETAL, this.mat); p.rotation.order = 'YXZ'; p.rotation.y = (i / Math.ceil(T.petals / 2)) * Math.PI * 2; p.rotation.x = 0.1; inner.add(p); }
-    const core = new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(T.core).multiplyScalar(2.4) })); // ×5 bloomed into a white ball hiding the petals
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 8), new THREE.MeshBasicMaterial({ color: deep(T.core, 0.6).multiplyScalar(1.9) })); // ×5 bloomed into a white ball hiding the petals
     core.position.y = 0.03; head.add(core);
     // stamens with glowing anthers
-    const stamMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(T.core).lerp(new THREE.Color('#ffc86b'), 0.5).multiplyScalar(1.7) });
+    const stamMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(T.core).lerp(new THREE.Color(T.goal ? '#ffc86b' : T.glow), 0.5).multiplyScalar(1.7) });
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2, r = 0.03, h = 0.11 + (i % 2) * 0.025;
       const st = new THREE.Mesh(STAMEN[i % 2], stamMat);
@@ -111,6 +114,7 @@ export class Flower {
   update(dt) {
     if (!this.alive) return;
     this.time += dt;
+    if (this.sealed) { this.grow = 0; this.root.scale.setScalar(0.001); this.emitter.mult = 0; return; } // not in bloom yet (guarded Kök Çiçeği)
     this.grow = Math.min(1, this.grow + dt * 0.8);
     const g = 1 - Math.pow(1 - this.grow, 3);
     this.root.scale.setScalar(g);

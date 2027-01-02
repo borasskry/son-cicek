@@ -210,85 +210,225 @@ export function buildRobot(o = {}) {
   return { root, parts, mats, height, opt };
 }
 
-// Procedural animator for robot parts
+// Procedural animator for robot parts. Every state (gait, air, dash, attacks, hurt, death, kneel) writes a
+// full pose into one flat array; weights that ease in and out blend them, so nothing ever snaps. Feet are
+// kept on the ground by solving the hip height from the leg angles.
+// limb rotations: negative x swings forward, positive knee folds back; side +1 = armL/legL (local +x)
+const J = { ty: 0, tx: 1, tz: 2, hy: 3, hz: 4, hx: 5, lh: 6, lk: 7, la: 8, lz: 9, rh: 10, rk: 11, ra: 12, rz: 13, ls: 14, lo: 15, le: 16, rs: 17, ro: 18, re: 19, bp: 20, by: 21, lsy: 22, rsy: 23, N: 24 };
+const arm = (o, side, x, z, e, y = 0) => { const L = side > 0; o[L ? J.ls : J.rs] = x; o[L ? J.lo : J.ro] = z * side; o[L ? J.le : J.re] = e; o[L ? J.lsy : J.rsy] = y * side; };
+// foot: world pitch of the foot (0 = flat, positive = toes down)
+const leg = (o, side, hip, knee, foot = 0, out = 0) => { const L = side > 0; o[L ? J.lh : J.rh] = hip; o[L ? J.lk : J.rk] = knee; o[L ? J.la : J.ra] = foot; o[L ? J.lz : J.rz] = out * side; };
+const mix = (a, b, w) => { if (w > 0.001) for (let i = 0; i < J.N; i++) a[i] += (b[i] - a[i]) * w; };
+const sm = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+const mixn = (a, b, t) => a + (b - a) * t;
+
 export class RobotAnimator {
-  constructor(rig) { this.rig = rig; this.phase = 0; this.blink = 0; this.nextBlink = 2; this.t = 0; this.lookYaw = 0; this.lookPitch = 0; this.punch = 0; this.punchSide = 1; this.crouch = 0; }
+  constructor(rig) {
+    this.rig = rig; this.t = Math.random() * 10; this.phase = Math.random() * 6; this.steps = 0;
+    this.blink = 0; this.nextBlink = 2; this.lookYaw = 0; this.lookPitch = 0;
+    this.p = new Float32Array(J.N); this.q = new Float32Array(J.N); this.atk = new Float32Array(J.N);
+    this.w = { move: 0, run: 0, air: 0, dash: 0, atk: 0, guard: 0, kneel: 0 };
+    this.speed = 0; this.accel = 0; this.lean = 0; this.yaw0 = null;
+    this.landT = 9; this.landK = 0; this.hurtT = 9; this.hurtS = 1; this.wasHurt = false; this.deadT = 0; this.idleT = 0; this.first = true;
+  }
+  ease(k, to, rate, dt) { this.w[k] += (to - this.w[k]) * (this.first ? 1 : 1 - Math.exp(-rate * dt)); return this.w[k]; }
+
+  // wind-up / strike / follow-through for each attack. a = progress 0..1, g = the strike starts, h = it lands
+  attackPose(o, type, side, a, g, h, s) {
+    o.fill(0);
+    const w = sm(0, g * 0.95, a) * (1 - sm(g, h, a)), e = sm(g, h, a), back = sm(h + 0.25, 1, a), k = e * (1 - back * 0.55);
+    if (type === 'uppercut') {
+      // sink, twist, then drive up through the legs
+      o[J.ty] = side * 0.7 * w - side * 0.55 * k; o[J.tx] = 0.5 * w - 0.22 * k; o[J.hx] = -0.25 * w - 0.3 * k;
+      arm(o, side, mixn(0.55, -2.75, e) + back * 1.3, 0.12, mixn(-1.5, -0.45, e));
+      arm(o, -side, -0.5 + 0.7 * k, 0.25, -1.7);
+      leg(o, side, -0.95 * w + 0.35 * k, 1.5 * w + 0.15 * k, 0.5 * k); leg(o, -side, -0.75 * w - 0.35 * k, 1.5 * w + 0.45 * k);
+      o[J.by] = 0.14 * k;
+    } else if (type === 'slam') {
+      o[J.tx] = -0.35 * w + 0.75 * k; o[J.hx] = 0.25 * w - 0.35 * k;
+      for (const sd of [1, -1]) { arm(o, sd, mixn(-2.95 * sm(0, g * 0.9, a), -0.75, e), 0.12, mixn(-0.7, -0.15, e)); leg(o, sd, sd * 0.25 - 0.15 * w - 0.75 * k, 0.25 + 1.0 * k, 0, 0.12); }
+    } else if (type === 'lunge') {
+      // jackal: coil low, then throw the whole body forward, claws first
+      o[J.tx] = 0.55 * w + 0.85 * k; o[J.hx] = -0.45 * w - 0.65 * k;
+      for (const sd of [1, -1]) { arm(o, sd, mixn(0.9 * w, -1.75, e) + back * 0.8, 0.3 - 0.2 * e, mixn(-1.1, -0.12, e)); leg(o, sd, mixn(-1.05 * w, sd * 0.75, e), mixn(1.8 * w, 0.35, e), sd < 0 ? 0.6 * k : 0); }
+    } else if (type === 'bash') {
+      o[J.ty] = -0.45 * w + 0.5 * k; o[J.tx] = 0.2 * w + 0.5 * k; o[J.hx] = -0.2 * k;
+      arm(o, 1, -0.9, -0.3, -1.1); arm(o, -1, 0.4 * w + 0.5 * k, 0.25, -1.1);
+      leg(o, 1, -0.5 * w - 0.75 * k, 0.9 * w + 0.7 * k); leg(o, -1, -0.3 * w + 0.6 * k, 0.9 * w + 0.25 * k, 0.5 * k);
+    } else if (type === 'shoot') {
+      // arm levelled at once, kicked up by the shot, settling again
+      const r = s.hitAt === undefined ? 0 : (1 - sm(0, 0.75, a)) * sm(0, 0.06, a);
+      o[J.ty] = -side * (0.42 - 0.25 * r); o[J.tx] = 0.06 - 0.2 * r; o[J.hx] = -0.05;
+      arm(o, side, -1.52 - 0.5 * r, 0, -0.06 - 0.55 * r); arm(o, -side, -0.95, -0.22, -1.25);
+      leg(o, side, 0.35, 0.3, 0.2, 0.06); leg(o, -side, -0.4, 0.45, 0, 0.06);
+    } else if (type === 'throw') {
+      // overarm lob
+      const c = sm(0, 0.18, a) * (1 - sm(0.18, 0.34, a)), f = sm(0.16, 0.36, a) * (1 - sm(0.6, 1, a) * 0.6);
+      o[J.ty] = side * 0.75 * c - side * 0.6 * f; o[J.tx] = -0.25 * c + 0.45 * f; o[J.hx] = -0.3 * f;
+      arm(o, side, mixn(-2.7 * sm(0, 0.16, a), -0.7, f), 0.25, mixn(-1.7, -0.1, f)); arm(o, -side, -1.3 * c + 0.4 * f, 0.3, -0.5 - 0.6 * f);
+      leg(o, side, 0.15 * c + 0.45 * f, 0.5 * c + 0.3 * f, 0.5 * f); leg(o, -side, -0.55 * c - 0.5 * f, 0.5 * c + 0.55 * f);
+    } else {
+      // straight punch: hips and shoulder turn into it, the other fist guards, front foot steps in
+      const d = s.lunging ? 1.35 : 1;
+      o[J.ty] = side * 0.55 * w - side * 0.62 * k * d; o[J.tx] = 0.05 * w + 0.24 * k * d; o[J.hx] = -0.15 * k;
+      arm(o, side, mixn(0.45 * w, -1.62, e) + back * 0.45, mixn(0.25, -0.12, e), mixn(-2.05, -0.04, e) - back * 0.9);
+      arm(o, -side, -0.75 + 0.35 * k, 0.05, -1.95);
+      leg(o, side, -0.15 * w - 0.62 * k * d, 0.5 * w + 0.72 * k); leg(o, -side, -0.2 * w + 0.55 * k * d, 0.5 * w + 0.3 * k, 0.55 * k);
+    }
+  }
+
   update(dt, s) {
-    // s: { speed, onGround, vy, attack (0..1 progress), attackType, dash, hurt, dead, kneel, look }
-    const P = this.rig.parts; this.t += dt;
-    const sp = Math.min(s.speed / 5, 1.6);
-    this.phase += dt * (4 + s.speed * 2.1);
+    // s: { speed, onGround, vy, dash, attack (0..1), attackType, attackSide, hitAt, land, slamDive, slamLand, flip,
+    //      guard, fidget, hurt, dead, kneel, lookYaw, lookPitch, tilt }
+    const P = this.rig.parts, L = this.rig.opt.legLen, p = this.p, q = this.q; this.t += dt;
+    const t = this.t, inv = 1 / Math.max(dt, 1e-3);
+    // speed, braking and turning drive the leans
+    const v0 = this.speed; this.speed += (s.speed - this.speed) * (this.first ? 1 : 1 - Math.exp(-12 * dt));
+    this.accel += (Math.max(-20, Math.min(20, (this.speed - v0) * inv)) - this.accel) * Math.min(1, dt * 9);
+    const yaw = P.root ? P.root.rotation.y : 0; let dy = this.yaw0 === null ? 0 : yaw - this.yaw0; this.yaw0 = yaw;
+    dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    const turn = Math.max(-7, Math.min(7, dy * inv));
+    this.lean += (-turn * Math.min(1, this.speed / 5) * 0.045 - this.lean) * Math.min(1, dt * 8);
+
+    const v = this.speed, air = this.ease('air', s.onGround ? 0 : 1, s.onGround ? 22 : 16, dt);
+    const move = this.ease('move', s.onGround && v > 0.15 ? Math.min(1, v / 1.6) : 0, 12, dt), run = this.ease('run', sm(2.2, 5, v), 8, dt), fast = sm(5.6, 7, v);
+    const guard = this.ease('guard', s.guard && !s.dead ? 1 : 0, 7, dt);
+    this.idleT = v > 0.2 || s.guard || !s.onGround || s.attack > 0 || s.kneel ? 0 : this.idleT + dt;
+
+    // ---- standing: breathing, weight shifting from foot to foot
+    const br = Math.sin(t * 2), shift = Math.sin(t * 0.55);
+    p.fill(0);
+    p[J.tx] = 0.03 + br * 0.018; p[J.tz] = shift * 0.035; p[J.ty] = Math.sin(t * 0.4) * 0.05; p[J.hz] = -shift * 0.03;
+    for (const sd of [1, -1]) { arm(p, sd, 0.04 + br * 0.03 + Math.sin(t * 0.9 + sd) * 0.03, 0.14 + br * 0.015, -0.32 - br * 0.03); leg(p, sd, -0.05 - 0.05 * sd * shift, 0.12 + 0.08 * sd * shift, 0, 0.05); }
+    // left alone for a while: looks over its own hand, then around
+    const f = s.fidget ? this.idleT % 11 : 0;
+    if (f > 6 && f < 9.2) { const k = sm(6, 6.6, f) * (1 - sm(8.6, 9.2, f)); p[J.rs] = mixn(p[J.rs], -1.0, k); p[J.ro] = mixn(p[J.ro], 0.1, k); p[J.re] = mixn(p[J.re], -1.65, k); p[J.rsy] = k * Math.sin(t * 3) * 0.3; p[J.hx] += 0.28 * k; p[J.hy] -= 0.3 * k; }
+    if (guard > 0.001) {
+      // fists up, knees soft
+      q.fill(0); const b = Math.sin(t * 5) * 0.03;
+      q[J.tx] = 0.16 + b; q[J.ty] = 0.22; q[J.hy] = -0.2; arm(q, 1, -0.85 + b, 0.05, -1.75); arm(q, -1, -0.6 - b, 0.1, -1.9); leg(q, 1, -0.5, 0.65 + b, 0, 0.08); leg(q, -1, 0.12, 0.6 + b, 0.15, 0.1);
+      mix(p, q, guard * (1 - move * 0.75));
+    }
+
+    // ---- gait: walk -> run -> sprint. Foot forward at sin = 1, knee folds while the leg travels forward
+    const cad = 3.6 + v * 2.25 - fast * v * 0.25; // steps get longer, not just quicker, at a run
+    const ph0 = this.phase; if (s.onGround) this.phase += dt * cad * (v > 0.15 ? 1 : 0);
     const ph = this.phase;
-    const walk = s.onGround ? Math.min(sp * 1.4, 1) : 0;
-    const swing = Math.sin(ph) * 0.75 * walk;
-    const air = s.onGround ? 0 : 1;
-    // legs
-    const legs = [[P.legL, 1], [P.legR, -1]];
-    for (const [lg, k] of legs) {
-      const sw = swing * k;
-      lg.hip.rotation.x = -sw - air * (k > 0 ? 0.7 : 0.2) - this.crouch * 1.2;
-      lg.knee.rotation.x = Math.max(0, Math.sin(ph + (k > 0 ? 0 : Math.PI) - 0.6)) * 1.1 * walk + air * (k > 0 ? 1.1 : 0.4) + this.crouch * 2.1;
-      lg.ankle.rotation.x = -lg.hip.rotation.x - lg.knee.rotation.x + 0.0 * walk - this.crouch * 0.0;
-      lg.hip.rotation.z = 0;
+    if (v > 0.5 && s.onGround && Math.floor(ph / Math.PI - 0.5) !== Math.floor(ph0 / Math.PI - 0.5)) this.steps++;
+    if (move > 0.001) {
+      q.fill(0);
+      const A = mixn(0.42, 0.82, run) + fast * 0.12, sn = Math.sin(ph), cs = Math.cos(ph);
+      for (const sd of [1, -1]) {
+        const a = sn * sd, c = Math.cos(ph + 0.35) * sd, sw = Math.max(0, c);
+        leg(q, sd, -a * A - 0.12 * run - sw * 0.22 * run, 0.14 + sw * mixn(0.75, 1.55, run) + Math.max(0, -c) * 0.12, a < 0 ? -a * 0.55 * mixn(0.5, 1, run) + sw * 0.4 * run : -a * 0.22);
+        arm(q, sd, a * mixn(0.4, 0.95, run) + 0.05, 0.13 + 0.05 * run, mixn(-0.35, -1.25, run) - Math.max(0, -a) * 0.35, -0.15 * run);
+      }
+      // shoulders counter the hips, the chest leads into a run
+      q[J.ty] = sn * mixn(0.08, 0.2, run); q[J.tz] = cs * 0.035; q[J.tx] = mixn(0.05, 0.2, run) + fast * 0.14; q[J.hx] = -q[J.tx] * 0.6; q[J.hy] = -q[J.ty] * 0.8;
+      q[J.by] = Math.abs(cs) * mixn(0.012, 0.055, run) * (1 - 0.2 * fast);
+      if (guard > 0.01) { const g = guard * 0.5; for (const sd of [1, -1]) { const S = sd > 0 ? J.ls : J.rs, E = sd > 0 ? J.le : J.re; q[S] = mixn(q[S], -0.7, g); q[E] = mixn(q[E], -1.7, g); } }
+      mix(p, q, move);
     }
-    // body bob
-    const bob = Math.abs(Math.sin(ph)) * 0.035 * walk + Math.sin(this.t * 2) * 0.006;
-    P.hips.position.y = (this.rig.opt.legLen * 2 + 0.07) + bob - this.crouch * 0.2;
-    P.torso.rotation.x = 0.08 * sp + (s.dash ? 0.5 : 0) + this.crouch * 0.4;
-    P.torso.rotation.y = Math.sin(ph) * 0.1 * walk;
-    P.torso.rotation.z = 0;
-    // arms
-    const arms = [[P.armL, 1], [P.armR, -1]];
-    for (const [a, k] of arms) {
-      a.sh.rotation.x = swing * k * 0.9 + air * -0.6;
-      a.sh.rotation.z = k * (0.12 + air * 0.5);
-      a.sh.rotation.y = 0;
-      a.elbow.rotation.x = -0.35 - walk * 0.3 - air * 0.4;
+    p[J.tx] += Math.max(-0.28, Math.min(0.22, this.accel * 0.014)) * (1 - air);
+
+    // infected robots: jackals prowl low with the claws forward, heavies rock from foot to foot with hanging arms
+    if (s.gait === 'prowl') { p[J.tx] += 0.42; p[J.hx] -= 0.42; p[J.lh] -= 0.35; p[J.rh] -= 0.35; p[J.lk] += 0.6; p[J.rk] += 0.6; p[J.ls] -= 0.55; p[J.rs] -= 0.55; p[J.le] -= 0.35; p[J.re] -= 0.35; }
+    else if (s.gait === 'heavy') { p[J.tz] += Math.sin(ph) * 0.13 * move; p[J.hz] -= Math.sin(ph) * 0.08 * move; p[J.tx] += 0.14; p[J.hx] -= 0.1; p[J.lo] += 0.16; p[J.ro] -= 0.16; p[J.lz] += 0.08; p[J.rz] -= 0.08; }
+
+    // ---- air: knees tuck on the way up, legs reach for the ground on the way down
+    if (air > 0.001) {
+      const vy = s.vy ?? 0, up = sm(-1.5, 5, vy), fall = sm(0, -9, vy);
+      q.fill(0);
+      q[J.tx] = 0.16 * up + 0.12 - 0.08 * fall; q[J.hx] = -0.25 * up + 0.3 * fall;
+      leg(q, 1, mixn(-0.95, -0.45, fall) - 0.2 * up, mixn(1.35, 0.45, fall), 0.25); leg(q, -1, mixn(-0.25, -0.15, fall) + 0.35 * up, mixn(0.9, 0.35, fall), 0.45);
+      const fl = Math.sin(t * 16) * 0.12 * fall;
+      arm(q, 1, mixn(-1.0, -0.7, fall) + fl, 0.35 + 0.85 * fall, -0.7); arm(q, -1, mixn(0.35, -0.5, fall) - fl, 0.35 + 0.85 * fall, -0.8);
+      mix(p, q, air);
     }
-    // attack overlay
-    if (s.attack > 0) {
-      const p = s.attack;
-      const ext = p < 0.35 ? p / 0.35 : 1 - (p - 0.35) / 0.65;
-      const arm = s.attackSide > 0 ? P.armL : P.armR;
-      if (s.attackType === 'uppercut') {
-        arm.sh.rotation.x = -1.2 - ext * 1.6; arm.elbow.rotation.x = -1.2 + ext * 0.9;
-        P.torso.rotation.x -= ext * 0.3;
-      } else if (s.attackType === 'slam') {
-        for (const [a] of arms) { a.sh.rotation.x = -2.6 + ext * 2.4; a.elbow.rotation.x = -0.3; }
-        P.torso.rotation.x += ext * 0.5;
-      } else if (s.attackType === 'shoot') {
-        arm.sh.rotation.x = -1.5; arm.elbow.rotation.x = -0.05; arm.sh.rotation.z = 0;
-      } else {
-        arm.sh.rotation.x = -1.45 * ext - 0.1; arm.elbow.rotation.x = -1.6 * (1 - ext) - 0.05; arm.sh.rotation.z = -s.attackSide * 0.25 * ext;
-        P.torso.rotation.y += s.attackSide * 0.45 * ext;
+    // ---- dash: a low spear, arms swept back, one leg trailing
+    const dash = this.ease('dash', s.dash ? 1 : 0, s.dash ? 40 : 12, dt);
+    if (dash > 0.001) {
+      q.fill(0); q[J.tx] = 0.75; q[J.hx] = -0.6; q[J.bp] = 0.12;
+      arm(q, 1, 1.15, 0.25, -0.15); arm(q, -1, 1.0, 0.3, -0.2); leg(q, 1, -1.0, 1.1); leg(q, -1, 0.95, 0.35, 0.9);
+      mix(p, q, dash);
+    }
+    // ---- attacks
+    const on = s.attack > 0;
+    if (on) {
+      const pl = s.hitAt !== undefined; // the player passes its impact time; enemies telegraph up to 0.34, then strike
+      this.attackPose(this.atk, s.attackType, s.attackSide || 1, s.attack, pl ? (s.hitAt || 0.35) * 0.45 : 0.34, pl ? s.hitAt || 0.35 : 0.5, s);
+      if (s.slamDive) { // air slam: both fists overhead, knees pulled in
+        const o = this.atk; o.fill(0); o[J.tx] = 0.5; o[J.hx] = 0.25; o[J.bp] = 0.25; for (const sd of [1, -1]) { arm(o, sd, -2.5, -0.05, -0.55); leg(o, sd, -1.1 - sd * 0.15, 1.9, 0.4); }
       }
     }
-    if (s.kneel) {
-      // reference pose: kneel and reach
-      P.hips.position.y = 0.3;
-      P.legL.hip.rotation.x = -1.6; P.legL.knee.rotation.x = 1.6; P.legL.ankle.rotation.x = 0;
-      P.legR.hip.rotation.x = 0.2; P.legR.knee.rotation.x = 1.9; P.legR.ankle.rotation.x = -0.9;
-      // the flower sits to the robot's right: the right hand reaches for it (almost touching, as in
-      // the reference), the left rests on the raised left knee, torso turned a little toward it
-      P.torso.rotation.x = 0.4; P.torso.rotation.y = -0.22;
-      P.armR.sh.rotation.x = -1.0 - Math.sin(this.t * 1.2) * 0.05; P.armR.sh.rotation.z = -0.3; P.armR.elbow.rotation.x = -0.38 - Math.sin(this.t * 1.2 + 0.6) * 0.04;
-      P.armL.sh.rotation.x = -0.55; P.armL.sh.rotation.z = 0.14; P.armL.elbow.rotation.x = -0.75;
+    const aw = this.ease('atk', on ? 1 : 0, on ? 34 : 11, dt);
+    if (aw > 0.001) {
+      // keep running legs under a shot or throw on the move
+      const o = this.atk, keep = (s.attackType === 'shoot' || s.attackType === 'throw') ? Math.max(move, air) : air * (s.slamDive ? 0 : 0.5);
+      if (keep > 0) for (let i = J.lh; i <= J.rz; i++) o[i] = mixn(o[i], p[i], keep);
+      mix(p, o, aw);
     }
+    // ---- touch-down: knees take the weight; an air slam ends in a fist on the ground
+    if (s.land) { this.landT = 0; this.landK = s.land; }
+    this.landT += dt;
+    const sq = this.landT < 0.34 ? this.landK * sm(0, 0.05, this.landT) * (1 - sm(0.07, 0.34, this.landT)) : 0;
+    if (sq > 0) { const k = sq * (1 - move * 0.45); p[J.lh] -= 0.85 * k; p[J.rh] -= 0.85 * k; p[J.lk] += 1.55 * k; p[J.rk] += 1.55 * k; p[J.tx] += 0.4 * k; p[J.hx] -= 0.2 * k; p[J.lo] += 0.35 * k; p[J.ro] -= 0.35 * k; }
+    if (s.slamLand > 0) {
+      q.fill(0); q[J.tx] = 0.85; q[J.hx] = -0.5; q[J.ty] = 0.3; arm(q, -1, -0.95, 0, -0.1); arm(q, 1, 0.9, 0.5, -0.4); leg(q, 1, -1.45, 1.75, 0, 0.15); leg(q, -1, -0.5, 1.9, 0.6, 0.2);
+      mix(p, q, sm(0, 0.45, s.slamLand));
+    }
+    // ---- hit reaction: head and chest thrown back, then recover
+    if (s.hurt && !this.wasHurt) { this.hurtT = 0; this.hurtS = -this.hurtS; }
+    this.wasHurt = s.hurt; this.hurtT += dt;
+    const hu = this.hurtT < 0.42 ? sm(0, 0.05, this.hurtT) * (1 - sm(0.1, 0.42, this.hurtT)) : 0;
+    if (hu > 0) { p[J.tx] -= 0.5 * hu; p[J.ty] += this.hurtS * 0.45 * hu; p[J.hx] -= 0.4 * hu; p[J.hz] += this.hurtS * 0.3 * hu; p[J.ls] += 0.5 * hu; p[J.rs] += 0.35 * hu; p[J.lo] += 0.55 * hu; p[J.ro] -= 0.55 * hu; p[J.lk] += 0.35 * hu; p[J.rk] += 0.35 * hu; p[J.lh] -= 0.15 * hu; p[J.rh] += 0.15 * hu; }
+
+    // ---- kneel (menu, story): reference pose, kneel and reach. The flower sits to the robot's right: the right
+    // hand almost touches it, the left rests on the raised knee, torso turned a little toward it
+    const kn = this.ease('kneel', s.kneel && !s.dead ? 1 : 0, 6, dt);
+    let fixed = 0, hipY = 0; // hips at a set height instead of standing on the feet
+    if (kn > 0.001) {
+      q.fill(0);
+      q[J.tx] = 0.4; q[J.ty] = -0.22; leg(q, 1, -1.6, 1.6, 0); leg(q, -1, 0.2, 1.9, 1.2);
+      arm(q, -1, -1.0 - Math.sin(t * 1.2) * 0.05, 0.3, -0.38 - Math.sin(t * 1.2 + 0.6) * 0.04); arm(q, 1, -0.55, 0.14, -0.75);
+      mix(p, q, kn); fixed = kn; hipY = 0.3;
+    }
+    // ---- power loss: knees give way, then it topples forward
+    this.deadT = s.dead ? this.deadT + dt : 0;
     if (s.dead) {
-      P.hips.position.y = 0.18; P.torso.rotation.x = -1.2; P.legL.hip.rotation.x = -1.4; P.legR.hip.rotation.x = -1.3;
-      P.legL.knee.rotation.x = 0.2; P.legR.knee.rotation.x = 0.5;
+      const a = sm(0, 0.28, this.deadT), b = sm(0.24, 0.62, this.deadT), bo = Math.sin(Math.min(1, Math.max(0, (this.deadT - 0.6) / 0.22)) * Math.PI) * 0.05;
+      q.fill(0);
+      q[J.tx] = mixn(0.45, 0.05, b); q[J.tz] = 0.12; q[J.hx] = mixn(0.5, -0.15, b); q[J.hy] = 0.5 * b; q[J.bp] = 1.5 * b - bo; q[J.by] = 0.17 * b;
+      leg(q, 1, mixn(-0.15, 0.1, b), mixn(1.75, 0.35, b), 0.9, 0.12); leg(q, -1, mixn(0.05, -0.1, b), mixn(1.7, 0.7, b), 0.9, 0.18);
+      arm(q, 1, mixn(0.15, -2.3, b), 0.35, -0.5); arm(q, -1, mixn(0.1, -0.35, b), 0.4, -0.35);
+      mix(p, q, a); fixed = a; hipY = mixn(L + 0.1, L * 2 + 0.07, b);
     }
-    // head look & hurt
-    this.lookYaw += ((s.lookYaw || 0) - this.lookYaw) * Math.min(1, dt * 5);
-    this.lookPitch += ((s.lookPitch || 0) - this.lookPitch) * Math.min(1, dt * 5);
-    P.head.rotation.y = this.lookYaw + Math.sin(this.t * 0.7) * 0.05;
-    P.head.rotation.x = this.lookPitch + (s.hurt ? -0.3 : 0);
-    P.head.rotation.z = Math.sin(this.t * 0.9) * 0.03 + (s.tilt || 0);
-    // blink
+
+    // ---- write the pose
+    const put = (g, hip, knee, foot, z) => { g.hip.rotation.x = hip; g.hip.rotation.z = z; g.knee.rotation.x = Math.max(0, knee); g.ankle.rotation.x = Math.max(-1.3, Math.min(1.1, foot - hip - Math.max(0, knee))); };
+    put(P.legL, p[J.lh], p[J.lk], p[J.la], p[J.lz]); put(P.legR, p[J.rh], p[J.rk], p[J.ra], p[J.rz]);
+    const reach = (h, k, ft) => L * (Math.cos(h) + Math.cos(h + Math.max(0, k))) + Math.max(0, Math.sin(ft)) * 0.14; // hip to sole, toes included
+    const stand = Math.max(reach(p[J.lh], p[J.lk], p[J.la]), reach(p[J.rh], p[J.rk], p[J.ra])) + 0.07;
+    const hy = mixn(mixn(stand, L * 2 + 0.02, air), hipY, fixed);
+    P.hips.position.y = hy + p[J.by] * (1 - fixed);
+    P.torso.rotation.set(p[J.tx], p[J.ty], p[J.tz]);
+    P.armL.sh.rotation.set(p[J.ls], p[J.lsy], p[J.lo]); P.armL.elbow.rotation.x = p[J.le];
+    P.armR.sh.rotation.set(p[J.rs], p[J.rsy], p[J.ro]); P.armR.elbow.rotation.x = p[J.re];
+    // whole body: lean into turns, pitch in a dash, fall when dead, somersault on the wind jump (about the waist)
+    const B = P.body, fl = s.flip > 0 ? sm(0, 1, s.flip) * Math.PI * 2 : 0, pitch = p[J.bp] + fl, H = fl ? 0.6 * this.rig.opt.scale : 0;
+    B.rotation.x = pitch; B.rotation.z = this.lean * (1 - fixed);
+    B.position.y = H * (1 - Math.cos(pitch)) + p[J.by] * fixed * this.rig.opt.scale; B.position.z = -H * Math.sin(pitch);
+
+    // ---- head: look, nod against the torso, blink
+    const lk = this.first ? 1 : Math.min(1, dt * 7);
+    this.lookYaw += ((s.lookYaw || 0) - this.lookYaw) * lk; this.lookPitch += ((s.lookPitch || 0) - this.lookPitch) * lk;
+    const calm = (1 - move) * (1 - aw);
+    P.head.rotation.set(this.lookPitch + p[J.hx], this.lookYaw + p[J.hy] + Math.sin(t * 0.7) * 0.05 * calm, Math.sin(t * 0.9) * 0.03 + p[J.hz] + (s.tilt || 0) - this.lean * 0.6);
     this.nextBlink -= dt;
     if (this.nextBlink < 0) { this.blink = 0.14; this.nextBlink = 2 + Math.random() * 3.5; }
     this.blink = Math.max(0, this.blink - dt);
-    const eyeS = this.blink > 0 ? Math.max(0.08, Math.abs(this.blink - 0.07) / 0.07) : 1;
+    const eyeS = this.blink > 0 ? Math.max(0.08, Math.abs(this.blink - 0.07) / 0.07) : 1 + 0.15 * hu;
     for (const e of P.eyeGroups) e.scale.y = eyeS * (s.dead ? 0.15 : 1);
+    this.first = false;
   }
 }

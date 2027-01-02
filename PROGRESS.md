@@ -1,5 +1,27 @@
 # PROGRESS
 
+## Görevler ve şehir olayları (Bora: "hep aynı tarz olmasın, robot binada kalsın, gücü gitsin, başka robot kovalasın")
+- Görevler `src/missions/` (taban `mission.js`; durum düz `this.s` nesnesinde, kayıt ve birlikte oyun onu taşır). Mahalle verisindeki `mission` alanı hangisinin oynanacağını seçer. Bitince 9 parça ve mahalleye göre bir silah verir (`OpenWorld.reward`).
+- Harita doğuya büyüdü: santral (`world/plant.js`), lunapark ve sera (`world/garden.js`). Beş Kök Çiçeği var.
+- Olaylar `src/game/events.js`: kapsül, Cıvata, kurye yarışı, sokaktaki Avcı. 1-2 dakikada bir, görev ve avlu dışında, yalnız tek kişilik oyunda.
+- Test: `node tools/missiontest.cjs`, `node tools/eventtest.cjs`, baştan sona `node tools/worldplay.cjs`.
+- Açık: gerçek telefonda akıcılık ölçülmedi. En ağır bakış çatı (Düşük ayarda ~1140 çizim çağrısı).
+
+## Dövüş (Bora: "aynı tuşa 2-3 kez basınca ölüyor, bu olmasın")
+- Kurallar `src/game/fight.js` (stil, dersler, ağır çekim, açıklar), robotlar `src/entities/enemy.js`, tür ve saldırı tabloları `src/entities/enemyTypes.js`, Atölye `src/game/workshop.js`, geçici prosedürel dövüş pozları `src/entities/fightPoses.js` (GLB modelde atlanır).
+- Renk dili: sarı parıltı savuşturulur, kırmızı parıltıdan kaçılır; parıltı hep vuruştan 0,34 sn önce. Hafif vuruş dengeyi bitiremez; ağır vuruş, savuşturma, duvar ya da fırlatılan robot bitirir.
+- Yeni robot doğurmak: `game.spawnEnemy(tür, pos, { yaw, patrol, dormant, hpMul, alert })`. Robota yeni saldırı: tabloya bir satır.
+- Silahlar `src/game/weapons.js`: bitirilen robot silahını hep, başka türlü düşen %30 bırakır. KOLOS: 2. evrede parça fırlatır (savuşturulursa geri gider), süpürme evre başına 1/2/3 vuruş.
+- Bitirişler `src/game/finishers.js`: her robotun kendi vuruş dizisi (savurup fırlatma, tekme, arkaya dolanma, havada üçleme…), silaha göre değişir; kamera yaklaşır.
+- Seçkinler `src/game/elites.js`: Öfkeli, Elektrikli, Zırhlı, Kararsız. `spawnEnemy(tür, yer, { elite: 'zirhli' })`; seviyede her 7 robottan biri (Zor'da 5), kolayda yok; arenada 3. dalgadan sonra.
+- Çevre: `src/game/barrels.js` (patlayan varil; vurunca en yakın robota uçar, atışla uzaktan patlar) ve `src/game/puddles.js` (sudaki robota ateş edince sudakilerin hepsi çarpılır, 7 sn sonra yeniden dolar). Robotların yanına kendiliğinden yerleşirler, arenada da var, denemelerde yok. Birlikte oyunda henüz kapalı.
+- Dövüş Denemeleri `src/modes/trials.js`: Arena menüsünde altı kısa kural (Ayna, Bovling, Cephanelik, Cam Gövde, Seçkinler, Kalabalık); süreye göre madalya, ilk kazanışta parça. Test: `node tools/trialtest.cjs`.
+- Test: `node tools/fighttest.cjs [url] [moves|duel]`. Son ölçüm (normal): yumruğa basıp duran bot Hantal ve Bıçkın'a 4 denemenin 4'ünde yeniliyor; parıltıya yanıt veren bot her robot grubunu yeniyor.
+
+## Kontroller ve animasyonlar
+- Dokunmatik: koşu halkası, ölü bölge, düğmeden kamera çevirme, kenara denk gelen ve çok kısa dokunuşlar, düğme boyutu ayarı, ATIL/ATIŞ dolum halkası.
+- Yeni poz karıştırmalı animatör (`robotModel.js`), düşmanlara türe özel yürüyüş ve saldırı pozları. Test: `node tools/controltest.cjs`.
+
 ## Günlük
 - Depo klonlandı (boştu), referans.jpg eklendi, ROADMAP/DECISIONS oluşturuldu.
 - **M1 tamam**: Vite+Three+postprocessing iskeleti; prosedürel ıslak asfalt + düzlemsel yansıma; neon sokak (binalar, tabelalar, lambalar, kablolar, sis kartları, yağmur, halkalar); paslı robot PAS-7 (prosedürel model+animasyon); çiçekler; 3 zombi tipi + AI; dövüş, HUD, menü, ayarlar, prosedürel ses ve müzik; Bölüm 1 (Neon Çarşı). Ekran görüntüleri: docs/screens/latest-*.png
@@ -110,3 +132,7 @@ Her Meshy harcaması buraya (ASSETS.md kural 4). Plan: Premium 3000 kredi, 30 g�
 - **Açık şehir**: oyun artık tek haritada geçiyor (`src/world/city.js` yerleşim, `src/game/world.js` içerik, `src/game/openworld.js` kurallar, `src/ui/minimap.js` harita). 4 mahalle + ortada Kalp Ağacı meydanı; dört Kök Çiçeği istenen sırayla, otomatik taşıma ve sonuç ekranı yok. Eski 5 sokak yalnız `?level=1..5` test alanı ve Arena için duruyor.
 - Yeni testler: `worldtest` (erişilebilirlik), `worldplay` (bot, serbest sıra), `worldsave` (kayıt/ölüm/boss). `lighttest 6` ve `perf 6` şehri ölçer. Düşük kalitede başlangıç noktası 783 çizim çağrısı (eski Bölüm 1: 654).
 - Uzaktaki robot/çiçekler uyur (`doze`: görünmez + matris güncellemesi yok), 55 m'den uzak yapı adaları yansımaya çizilmez.
+- **Renkli çiçekler ve bombalar**: sarı çiçek artık yalnız Kök Çiçeği; mahallenin robotları temizlenene kadar kapalı (`Flower.sealed`), temizlenince açar. Işık Çiçeği kalktı, yerine Ateş (kırmızı) ve Buz (beyaz) geldi. Her renkli çiçek kendi bombasını verir (renk başına en çok 3): alev, buz, şimşek, girdap, kasırga, yıldız, şifa; gizli çiçek her renkten 1. Kurallar ve efektler `src/game/bombs.js`, stiller `src/modes/bombs.css`. Atma: dokunmatik BOMBA, G, gamepad LB; seçme: alttaki kutular, 1–7, R, Select. Hedef kendiliğinden seçilir. Düşman tarafında `Enemy.control()` (donma/sersemleme/savrulma). Test: `node tools/bombtest.cjs [url] [görüntü klasörü]`.
+- Düzeltilen takılmalar: KOLOS faz sinematiği PAS-7 ölüyken başlayınca oyun donuyordu; kilitli mahallenin dışında kalan robot yüzünden bariyer açılmıyordu (robot geri çağrılıyor).
+- **Birlikte oyun** (`src/net/`): `link.js` bağlantı yolları, `net.js` eşitleme kuralları, `remote.js` arkadaşın PAS-7'si, `lobby.js` oda ekranı, `interp.js` ara değerleme. Kurucu `s` mesajıyla robot satırlarını, `w` ile dünyanın tam resmini yollar; misafir `p` ile kendi durumunu. Yeni bir görev eklerken: durum `s` içinde olsun, tuşla yapılan iş `act('ad', i)` ve `acts` listesiyle gitsin, hızlı değişen sayılar `fast()/fastIn()`, yalnız görüntü olanlar `guest(dt)`, ara sahne `this.scene()`. Yeni robot davranışı `row()/show()` çiftine eklenir. Hareketli zemin `W.time` okusun.
+- Birlikte oyun testleri: `cooptest` (oda, düşme, KOLOS), `coopfight` (dövüş, silah, seçkinler), `coopmission` (beş görev). Aynı testler gerçek WebRTC ile (`tools/nostrrelay.cjs` + `relay=ws://localhost:7447`) ve taklit canlı odayla (`mock=room`) koşar. Gerçek internet ve iki ayrı telefonla henüz denenmedi.

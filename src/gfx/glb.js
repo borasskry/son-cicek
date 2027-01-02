@@ -4,11 +4,8 @@
 let loaderP = null;
 const cache = new Map(); // url -> Promise<gltf|null>
 
-function base() {
-  // vite injects BASE_URL ('/son-cicek/' in production, './' in test builds)
-  try { return import.meta.env.BASE_URL || './'; } catch { return './'; }
-}
-export function assetUrl(path) { return /^(https?:|blob:|data:|\/)/.test(path) ? path : base() + path; }
+import { assetUrl } from './asseturl.js';
+export { assetUrl };
 
 function getLoader() {
   if (!loaderP) loaderP = (async () => {
