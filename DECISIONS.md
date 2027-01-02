@@ -141,3 +141,7 @@
 - Görevde ölmek ya da süreyi kaçırmak ilerlemeyi silmez; yapılan kısım kalır.
 - Şehir olayları zorunlu değil ve uzaklaşınca kendiliğinden biter: açık dünyada oyuncuyu bir yere zorlamamak için.
 - Uzaktaki ışık hüzmeleri MSAA altında varying taşırıp siyah kareye yol açıyordu: gölgelendiricilerde varying'ler sınırlanır.
+- Birlikte oyun (Bora: "oyunu çok oyunculu da düşünüyorum"): önce aynı şehirde 2-4 kişilik dostça oyun; yarışmalı mod sonraya kaldı. Şehri odayı kuran kişinin oyunu yürütür (robotlar, görevler, KOLOS), herkes kendi PAS-7'sini ve kendi aldığı hasarı hesaplar: gecikmede kontrol ağırlaşmaz, savuşturma adil kalır.
+- Kendi sunucumuz yok: tarayıcılar WebRTC ile doğrudan konuşur, birbirlerini Trystero'nun açık buluşma noktalarıyla bulur. Bedeli: aktarma (TURN) sunucusu olmadığı için bazı mobil veri çiftleri bağlanamayabilir ve oyuncuların IP adresi birbirine görünür. claude.ai önizlemesinde dış bağlantı kapalı, orada sayfanın canlı odası kullanılır.
+- Şehir olaylarından erzak kapsülü ve yarış birlikte oyunda da çıkar. Yarış ilk rekabetli parça: herkes Vız'a ve birbirine karşı koşar, sonucu kurucu söyler. Cıvata ve sokaktaki Avcı şimdilik tek kişilik.
+- Arkadaşlar varken ara sahneler oyunu durdurmaz, duraklatma da şehri durdurmaz. Düşen arkadaş yanında beklenerek kaldırılır; herkes düşerse takım son fenerden başlar. Misafirin kendi kaydına dokunulmaz.

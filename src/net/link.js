@@ -27,7 +27,11 @@ class LocalLink extends Link {
     };
     this.ch.postMessage({ k: 'hi', id: this.id }); this._bye = () => this.close(); addEventListener('pagehide', this._bye);
   }
-  send(m, to) { if (!this.closed) this.ch.postMessage({ id: this.id, to, m: JSON.parse(JSON.stringify(m)) }); }
+  // ?lag=120: a phone-like line, late and uneven but in order
+  send(m, to) {
+    const d = { id: this.id, to, m: JSON.parse(JSON.stringify(m)) }, lag = +new URLSearchParams(location.search).get('lag') || 0, go = () => { if (!this.closed) this.ch.postMessage(d); };
+    if (!lag) { go(); return; } const n = performance.now(); this.at = Math.max(this.at || 0, n + lag * (0.7 + Math.random() * 0.6)); setTimeout(go, this.at - n);
+  }
   close() { if (this.closed) return; this.ch.postMessage({ k: 'bye', id: this.id }); this.closed = true; this.ch.close(); removeEventListener('pagehide', this._bye); }
 }
 

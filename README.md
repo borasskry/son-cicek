@@ -89,6 +89,12 @@ KOLOS'un şok dalgalarının üstünden zıpla; sersemlediğinde göğsündeki �
 PAS-7'nin sırtındaki batarya aynı zamanda can göstergesidir.
 Dokunmatik kontroller telefonda kendiliğinden açılır; Ayarlar'dan zorlanabilir ve solak düzene (düğmeler solda) çevrilebilir.
 
+## Birlikte oyna
+
+2-4 kişi aynı şehirde oynar. Ana menüde **Birlikte Oyna**, biri **Oda Kur** der, diğerleri kodu yazar ya da davet bağlantısını açar. İstenen an katılınır. Görevler, robotlar, çiçekler ve KOLOS ortaktır; düşen arkadaşın yanında durunca ayağa kalkar.
+
+Oyunun sunucusu yoktur: tarayıcılar doğrudan konuşur ([Trystero](https://github.com/dmotz/trystero), MIT), yalnız birbirlerini bulmak için herkese açık buluşma noktaları kullanılır. Bu yüzden oyuncuların IP adresi birbirine görünür ve bazı mobil veri hatlarında bağlantı kurulamayabilir; o zaman Wi-Fi denenmelidir.
+
 ## İçerik
 
 - **Modlar**: Hikâye (5 bölüm), **Arena / Hayatta Kalma** (dalga dalga artan robotlar, dalga arası üç çiçekten birini seç, en iyi skor ve dalga kaydı), **Hız koşusu zamanlayıcısı** (bölüm ve tüm oyun süresi, zorluk başına rekor)

@@ -2,7 +2,7 @@
 // one small thing happens that is not about walking up to a robot and hitting it: a supply capsule to crack open before
 // the raiders arrive, a little repair robot to save (it then follows and helps), a race against a courier drone, and,
 // once the power station is done, the Hunter out on the streets. Nothing is forced: walk away and it passes.
-// For now only when playing alone: a shared city would need its own messages for each of these.
+// In a shared city the host picks the capsule or the race: everyone sees the same one, and the race is between friends too.
 import * as THREE from 'three';
 import { Mission, V, C } from '../missions/mission.js';
 import { NavGrid } from '../missions/nav.js';
@@ -26,7 +26,10 @@ class Happening extends Mission { // `y` only tells the shared helpers where it 
     if (this.over) return; this.over = true; if (text) this.g.ui.toast(text, 3.2); if (win) { this.g.audio.play('synergy'); this.E.won(this); } this.W.hud.clear(this); this.g.updateObjective();
   }
   target() { return this.at; }
-  dispose() { const g = this.g; for (const e of this.foes) if (!e.dead && flat(e.pos, g.player.pos) > 40) { e.dispose(); g.enemies = g.enemies.filter((q) => q !== e); } super.dispose(); }
+  // shared city: what the host's copy tells the others about itself, several times a second
+  fast() { return []; }
+  fastIn() {}
+  dispose() { const g = this.g; for (const e of this.foes) if (!e.dead && !this.W.players.some((p) => flat(e.pos, p.pos) < 40)) { e.dispose(); g.enemies = g.enemies.filter((q) => q !== e); } super.dispose(); }
 }
 
 // --- KARGO: falls out of the sky; stand by it while the lock opens, and hold the place against whoever else saw it
@@ -54,18 +57,21 @@ export class Cargo extends Happening {
       return;
     }
     if (this.got) { this.lid.rotation.x = Math.max(-1.9, this.lid.rotation.x - dt * 5); if (this.t > this.got + 5) this.gone = true; return; }
-    const inside = this.d < 3 && !P.dead && Math.abs(P.pos.y - this.at.y) < 2;
-    if (inside) { this.open = Math.min(1, this.open + dt / 11); if (Math.floor(this.open * 11) !== this.tick) { this.tick = Math.floor(this.open * 11); g.audio.play('ui'); } } else this.open = Math.max(0, this.open - dt / 40);
+    const real = !g.net.guest, mine = this.d < 3 && !P.dead && Math.abs(P.pos.y - this.at.y) < 2;
+    const inside = (this.in = real ? this.W.anyPlayer((p) => flat(p.pos, this.at) < 3 && Math.abs(p.pos.y - this.at.y) < 2) : this.in);
+    if (!real) { if (inside && Math.floor(this.open * 11) !== this.tick) { this.tick = Math.floor(this.open * 11); g.audio.play('ui'); } } else if (inside) { this.open = Math.min(1, this.open + dt / 11); if (Math.floor(this.open * 11) !== this.tick) { this.tick = Math.floor(this.open * 11); g.audio.play('ui'); } } else this.open = Math.max(0, this.open - dt / 40);
     this.ring.material.opacity = inside ? 0.8 : 0.35 + 0.2 * Math.sin(g.time * 4); this.lamp.color.setRGB(3 - this.open * 2.6, 0.5 + this.open * 2.4, 0.2 + this.open);
-    if ((inside || this.t > 24) && this.wave === 0) { this.wave = 1; this.raid(['cakal', 'bickin'], 'Yağmacılar geliyor!'); }
-    if (this.open > 0.55 && this.wave === 1) { this.wave = 2; this.raid(this.W.taken > 1 ? ['hantal', 'cakal'] : ['cakal', 'cakal'], 'Bir grup daha!'); }
-    if (this.d < 22) this.W.hud.set(this, { label: inside ? 'Kilit açılıyor' : 'Halkaya gir', bar: this.open, color: '#ffb45a' });
-    if (this.open >= 1) {
+    if (real && (inside || this.t > 24) && this.wave === 0) { this.wave = 1; this.raid(['cakal', 'bickin'], 'Yağmacılar geliyor!'); }
+    if (real && this.open > 0.55 && this.wave === 1) { this.wave = 2; this.raid(this.W.taken > 1 ? ['hantal', 'cakal'] : ['cakal', 'cakal'], 'Bir grup daha!'); }
+    if (this.d < 22) this.W.hud.set(this, { label: mine || inside ? 'Kilit açılıyor' : 'Halkaya gir', bar: this.open, color: '#ffb45a' });
+    if (real ? this.open >= 1 : this.won) {
       this.got = this.t; this.ring.visible = false; g.combat.ringFx(this.at, 3, C(0.6, 2.4, 0.9)); g.audio.play('powerUp', this.at); const a = P.yaw + Math.PI / 2; g.weapons.place(pick(['cekic', 'kalkan', 'top', 'kilic']), V(this.at.x + Math.sin(a) * 2, this.at.y + 0.3, this.at.z + Math.cos(a) * 2)); this.E.parts(10, V(this.at.x, 1.6, this.at.z)); P.hp = Math.min(P.maxHp, P.hp + 25);
       this.end(true, '<b>Kapsül açıldı!</b> Parça, silah ve onarım jeli');
-    } else if (this.t > 100) { this.end(false, 'Kapsül kilitlendi. Bir dahaki sefere.'); this.gone = true; }
+    } else if (real && this.t > 100) { this.end(false, 'Kapsül kilitlendi. Bir dahaki sefere.'); this.gone = true; }
   }
-  raid(types, t) { this.g.ui.toast(t, 2); this.g.audio.play('alert'); for (const k of types) { const p = this.E.spot(this.at, 15, 24); if (p) this.foe(k, p, { alert: true }); } }
+  fast() { return [Math.round(this.open * 100) / 100, this.in ? 1 : 0, this.got ? 1 : 0]; }
+  fastIn(a) { this.open = a[0]; this.in = !!a[1]; this.won = !!a[2]; }
+  raid(types, t) { this.g.net.shout(t); this.g.ui.toast(t, 2); this.g.audio.play('alert'); for (const k of types) { const p = this.E.spot(this.at, 15, 24); if (p) this.foe(k, p, { alert: true }); } }
   dispose() { this.W.dropBeam(this.beam); super.dispose(); }
 }
 
@@ -118,11 +124,26 @@ export class Race extends Happening {
     super(E, at); this.route = route.map((p) => V(p.x, 0.1, p.z)); this.i = 0; this.j = 0; this.phase = 0; const g = this.g, T = ENEMY_TYPES.vizilti, model = { ...T.model, virus: false, eyeColor: '#6fe0ff', glowColor: '#6fe0ff', seed: 5 };
     this.mats = robotMaterials({ damage: 0, ...model }); ({ rig: this.rig, anim: this.anim } = createRig('vizilti', { haloScale: 2.4, ...model, mats: this.mats, scale: 1 })); this.bot = this.rig.root; g.scene.add(this.bot); this.bp = this.at.clone(); this.byaw = 0; this.em = this.light(at.x, 1.8, at.z, '#6fe0ff', 16, 10);
     const geo = new THREE.TorusGeometry(1.9, 0.07, 8, 40); this.rings = this.route.map((p, i) => { const m = this.add(new THREE.Mesh(geo, basic(0.6, 2, 2.6, { a: 0.9 }))), q = this.route[i - 1] || this.at; m.position.set(p.x, 1.7, p.z); m.rotation.y = Math.atan2(p.x - q.x, p.z - q.z); m.visible = false; return m; });
-    this.beam = this.W.beam(this.at, '#6fe0ff'); this.call = this.spot({ id: 'yaris', pos: this.at, on: () => this.phase === 0, prompt: () => '<kbd>E</kbd> Yarışı kabul et', use: () => this.go() }); g.ui.toast('Kurye <b>Vız</b> yarışacak birini arıyor', 3);
+    this.beam = this.W.beam(this.at, '#6fe0ff'); this.call = this.spot({ id: 'yaris', pos: this.at, on: () => this.phase === 0, prompt: () => '<kbd>E</kbd> Yarışı kabul et', use: () => (g.net.guest ? g.net.emit({ k: 'olay', a: 'go' }) : this.go()) }); this.prog = {}; g.ui.toast('Kurye <b>Vız</b> yarışacak birini arıyor', 3);
   }
-  objective() { return this.phase === 0 ? 'Olay: kurye <b>Vız</b> ile yarış (istersen)' : `Halkalardan geç: <b>${this.i}/${this.route.length}</b>`; }
-  target() { return this.phase === 0 ? this.at : this.route[this.i] || this.at; }
-  go() { this.phase = 1; this.cd = 3; this.t = 0; this.W.dropBeam(this.beam); this.beam = null; this.W.say('Halkaları sırayla geç. Son halkaya önce varan kazanır!', 'VIZ', 3); this.g.updateObjective(); }
+  objective() { return this.phase && !this.in ? '' : this.phase === 0 ? 'Olay: kurye <b>Vız</b> ile yarış (istersen)' : `Halkalardan geç: <b>${this.i}/${this.route.length}</b>`; }
+  target() { return this.phase && !this.in ? null : this.phase === 0 ? this.at : this.route[this.i] || this.at; }
+  // --- among friends: everyone near the start runs, the host says who was first
+  fast() { return [this.phase, this.win ?? -2]; }
+  fastIn(a) { if (a[0] >= 1 && this.phase === 0) this.go(); if (a[1] > -2 && this.win === undefined) this.won(a[1]); }
+  passed(slot, i) { const n = this.g.net; this.prog[slot] = Math.max(this.prog[slot] || 0, i); if (!n.guest && i >= this.route.length && this.win === undefined && this.phase === 2) this.won(slot); }
+  won(slot) {
+    const g = this.g, me = slot === g.net.slot; this.win = slot; this.phase = 3; this.t = 0;
+    if (this.in) { this.E.parts(me ? 12 : 4, g.player.pos.clone().setY(g.player.pos.y + 1.6)); this.W.say(me ? 'Vay canına, paslı ama hızlısın! Al, bunlar senin.' : 'Güzel koştun! Herkese biraz parça.', 'VIZ', 4); }
+    this.end(me, me ? '<b>Yarışı kazandın!</b>' : `<b>${this.nick(slot)}</b> yarışı kazandı`);
+  }
+  nick(slot) { const d = document.createElement('i'); d.textContent = slot < 0 ? 'Vız' : slot === this.g.net.slot ? 'Sen' : this.g.net.others.find((p) => p.slot === slot)?.name || 'Arkadaşın'; return d.innerHTML; }
+  // how far everybody still has to run: my place and the closest rival
+  place(rest, mine) {
+    const l = [[-1, rest(this.j, this.bp)], ...this.g.net.others.filter((p) => this.prog[p.slot] !== undefined && !p.dead).map((p) => [p.slot, rest(this.prog[p.slot], p.pos)])].sort((a, b) => a[1] - b[1]), n = l.filter((q) => q[1] < mine).length, r = l[n ? n - 1 : 0];
+    return { lead: mine - l[0][1], label: `${n + 1}. sıradasın · ${this.nick(r[0])} ${Math.round(Math.abs(mine - r[1]))} m ${n ? 'önde' : 'arkada'}` };
+  }
+  go() { if (this.phase) return; this.in = !this.g.net.live || this.d < 45; this.phase = 1; this.cd = 3; this.t = 0; this.W.dropBeam(this.beam); this.beam = null; this.W.say('Halkaları sırayla geç. Son halkaya önce varan kazanır!', 'VIZ', 3); this.g.updateObjective(); }
   update(dt) {
     const g = this.g, P = g.player, B = this.bp; this.t += dt;
     if (this.phase === 1) { const c = Math.ceil(this.cd); this.cd -= dt; if (c !== this.shown) { this.shown = c; g.ui.toast(`<b>${c}</b>`, 0.8); g.audio.play('ui'); } if (this.cd <= 0) { this.phase = 2; this.t = 0; g.ui.toast('<b>BAŞLA!</b>', 1); g.audio.play('charged'); } }
@@ -130,15 +151,19 @@ export class Race extends Happening {
     if (this.phase === 2) {
       // both measured in metres still to run; the drone waits a little for a slow rival and pushes when it is behind
       const rest = (k, p) => { let s = k < this.route.length ? flat(p, this.route[k]) : 0; for (let n = k + 1; n < this.route.length; n++) s += flat(this.route[n - 1], this.route[n]); return s; }, lead = rest(this.i, P.pos) - rest(this.j, B);
-      v = lead > 12 ? 4.4 : lead < -9 ? 6.3 : 5.5; const q = this.route[this.j];
+      const live = g.net.live, pl = live && this.place(rest, rest(this.i, P.pos)); v = live ? 5.3 : lead > 12 ? 4.4 : lead < -9 ? 6.3 : 5.5; const q = this.route[this.j];
       if (q) { const dx = q.x - B.x, dz = q.z - B.z, l = Math.hypot(dx, dz) || 1, s = Math.min(l, v * dt); B.x += (dx / l) * s; B.z += (dz / l) * s; this.byaw = dampAngle(this.byaw, Math.atan2(dx, dz), 6, dt); if (l < 1) this.j++; }
-      const r = this.route[this.i]; if (r && flat(P.pos, r) < 2.3 && P.pos.y < 3.5) { this.i++; g.audio.play('combo', null, this.i); g.glow.burst(V(r.x, 1.6, r.z), C(0.5, 1.8, 2.4), 30, 4, 0.6, 0.12); this.g.updateObjective(); }
-      this.W.hud.set(this, { label: lead > 0 ? `Vız ${Math.round(lead)} m önde` : `${Math.round(-lead)} m öndesin`, pips: this.route.map((_, k) => (k < this.i ? 2 : k === this.i ? 1 : 0)), color: '#6fe0ff' });
+      const r = this.in && this.route[this.i]; if (live && this.in && this.prog[g.net.slot] !== this.i) { this.prog[g.net.slot] = this.i; g.net.emit({ k: 'rp', by: g.net.slot, i: this.i }); }
+      if (r && flat(P.pos, r) < 2.3 && P.pos.y < 3.5) { this.i++; g.audio.play('combo', null, this.i); g.glow.burst(V(r.x, 1.6, r.z), C(0.5, 1.8, 2.4), 30, 4, 0.6, 0.12); this.g.updateObjective(); }
+      if (live) {
+        if (this.in) { this.W.hud.set(this, { label: pl.label, pips: this.route.map((_, k) => (k < this.i ? 2 : k === this.i ? 1 : 0)), color: '#6fe0ff' }); if (this.i >= this.route.length) { if (this.prog[g.net.slot] !== this.i) g.net.emit({ k: 'rp', by: g.net.slot, i: this.i }); this.passed(g.net.slot, this.i); } else if (flat(P.pos, this.route[this.i]) > 80) { this.in = false; this.W.hud.clear(this); g.ui.toast('Yarıştan çıktın', 2); } }
+        if (!g.net.guest && this.phase === 2) { if (this.j >= this.route.length) this.won(-1); else if (this.t > 120) { this.end(false, 'Yarış iptal'); this.gone = true; } }
+      } else { this.W.hud.set(this, { label: lead > 0 ? `Vız ${Math.round(lead)} m önde` : `${Math.round(-lead)} m öndesin`, pips: this.route.map((_, k) => (k < this.i ? 2 : k === this.i ? 1 : 0)), color: '#6fe0ff' });
       if (this.i >= this.route.length) { this.phase = 3; this.t = 0; this.E.parts(12, B.clone().setY(1.6)); P.energy = P.maxEnergy || 100; this.W.say('Vay canına, paslı ama hızlısın! Al, bunlar senin.', 'VIZ', 4); this.end(true, '<b>Yarışı kazandın!</b>'); }
       else if (this.j >= this.route.length) { this.phase = 3; this.t = 0; this.E.parts(2, B.clone().setY(1.6)); this.W.say('Kazandım! Üzülme, teselli parçası benden.', 'VIZ', 4); this.end(false, 'Vız kazandı'); }
-      else if (this.t > 120 || flat(P.pos, this.route[this.i]) > 80) { this.end(false, 'Yarış iptal'); this.gone = true; }
+      else if (this.t > 120 || flat(P.pos, this.route[this.i]) > 80) { this.end(false, 'Yarış iptal'); this.gone = true; } }
     } else if (this.phase === 0) { this.byaw = dampAngle(this.byaw, Math.atan2(P.pos.x - B.x, P.pos.z - B.z), 4, dt); if (this.t > 75) { this.end(false); this.gone = true; } } else if (this.phase === 3) { B.y += dt * 5; if (this.t > 4) this.gone = true; }
-    this.rings.forEach((m, k) => { m.visible = this.phase > 0 && this.phase < 3 && k >= this.i && k < this.i + 3; m.material.opacity = k === this.i ? 0.95 : 0.3; m.scale.setScalar(k === this.i ? 1 + Math.sin(g.time * 6) * 0.04 : 0.9); });
+    this.rings.forEach((m, k) => { m.visible = this.in && this.phase > 0 && this.phase < 3 && k >= this.i && k < this.i + 3; m.material.opacity = k === this.i ? 0.95 : 0.3; m.scale.setScalar(k === this.i ? 1 + Math.sin(g.time * 6) * 0.04 : 0.9); });
     this.bot.position.set(B.x, B.y + 1.5 + Math.sin(g.time * 3) * 0.12, B.z); this.bot.rotation.y = this.byaw; this.em.pos.set(B.x, B.y + 1.9, B.z); this.mats.eye.color.copy(this.mats.eyeCol).multiplyScalar(3); this.anim.update(dt, { speed: v, onGround: false, attack: 0, tilt: 0 });
     if (v && Math.random() < 0.6) g.glow.spawn(B.x, B.y + 1.5, B.z, 0, 0.2, 0, C(0.4, 1.5, 2.2), 0.7, 0.14, 1, 0);
   }
@@ -165,9 +190,10 @@ export class Stalk extends Happening {
   dispose() { this.h.dispose(); super.dispose(); }
 }
 
+const SHARED = ['kargo', 'yaris']; // what a city with friends in it can have
 export const EVENTS = { kargo: Cargo, kurtar: Rescue, yaris: Race, av: Stalk };
 export class CityEvents {
-  constructor(g, W) { this.g = g; this.W = W; this.cur = null; this.pal = null; this.wait = 40; this.last = []; this.count = 0; }
+  constructor(g, W) { this.g = g; this.W = W; this.cur = null; this.pal = null; this.wait = 40; this.last = []; this.count = 0; this.n = 0; }
   // the whole city, sampled once, the first time something happens
   get grid() { return (this._grid ||= NavGrid.fromCol(this.g.level.col, WEST + 2, EAST - 2, -EDGE + 2, EDGE - 2)); }
   parts(n, p) { this.g.workshop.drop({ T: { points: n * 90 }, pos: p, chestPos: () => p }); }
@@ -191,21 +217,35 @@ export class CityEvents {
     const out = []; let q = from, acc = 0; for (const t of pts) { const path = this.grid.path(q, t); if (!path) return null; for (const p of path) { const l = flat(p, q), n = Math.ceil(l); for (let s = 1; s <= n; s++) { acc += l / n; if (acc >= 15) { acc = 0; out.push({ x: q.x + ((p.x - q.x) * s) / n, z: q.z + ((p.z - q.z) * s) / n }); } } q = p; } }
     return out.length >= 5 ? out.slice(0, 10) : null;
   }
-  start(id) {
-    const P = this.g.player.pos, at = this.spot(P, id === 'av' ? 20 : 20, id === 'av' ? 30 : 42); if (!at) return null; let route; if (id === 'yaris' && !(route = this.course(at))) return null;
-    this.cur = new EVENTS[id](this, at, route); this.cur.id = id; this.last = [id, ...this.last].slice(0, 2); this.g.updateObjective(); return this.cur;
+  start(id, P = this.g.player.pos) {
+    const at = this.spot(P, id === 'av' ? 20 : 20, id === 'av' ? 30 : 42); if (!at) return null; let route; if (id === 'yaris' && !(route = this.course(at))) return null;
+    this.n++; this.cur = new EVENTS[id](this, at, route); this.cur.id = id; this.last = [id, ...this.last].slice(0, 2); this.g.updateObjective(); return this.cur;
   }
   stop() { if (this.cur) { this.W.hud.clear(this.cur); this.cur.dispose(); this.cur = null; this.g.updateObjective(); } }
   objective() { return this.cur && !this.cur.over ? this.cur.objective() : ''; }
   target() { return this.cur && !this.cur.over ? this.cur.target() : null; }
   get tense() { return !!this.cur?.tense; }
   update(dt) {
-    const g = this.g, W = this.W, P = g.player; if (g.net.live) { this.stop(); this.adopt(null); return; }
+    const g = this.g, W = this.W, P = g.player; if (g.net.live) { this.shared(dt); return; }
     if (this.pal) { this.pal.update(dt); if (this.pal.left <= 0) { W.say('Dükkânı açmam lazım. Kendine iyi bak, PAS-7!', 'CIVATA', 4); this.parts(4, this.pal.pos.clone().setY(1)); this.adopt(null); } }
     const c = this.cur; if (c) { c.update(dt); if (c.gone || (c.d > 110 && !c.over)) { this.stop(); this.wait = 55 + Math.random() * 40; } return; }
     if (P.dead || g.arena || W.active || g.boss?.active || W.ready || this.inYard(P.pos) || Math.hypot(P.pos.x, P.pos.z) < 30 || P.pos.y > 1.5) return;
     if ((this.wait -= dt) > 0 || g.enemies.some((e) => !e.dead && flat(e.pos, P.pos) < 14 && !['idle', 'patrol'].includes(e.state))) return;
     const ids = Object.keys(EVENTS).filter((k) => !this.last.includes(k) && (k !== 'av' || W.yards.find((y) => y.key === 'factory')?.cleared)); this.wait = 8; this.start(this.count || this.last.length ? pick(ids) : 'kargo');
+  }
+  // --- a shared city: the host chooses and keeps the rules, a guest builds the same thing from its description
+  shared(dt) {
+    const g = this.g, W = this.W, c = this.cur; if (this.pal) this.adopt(null); if (g.net.guest) { if (c && !c.net) this.stop(); else c?.update(dt); return; }
+    if (c && !SHARED.includes(c.id)) { this.stop(); return; }
+    if (c) { c.update(dt); if (c.gone || (!c.over && W.players.every((p) => flat(p.pos, c.at) > 130))) { this.stop(); this.wait = 45 + Math.random() * 35; } return; }
+    if (g.boss?.active || W.ready || (this.wait -= dt) > 0) return; this.wait = 6;
+    const P = pick(W.players); if (P.dead || P.hidden || P.pos.y > 1.5 || this.inYard(P.pos) || Math.hypot(P.pos.x, P.pos.z) < 30 || g.enemies.some((e) => !e.dead && flat(e.pos, P.pos) < 14 && !['idle', 'patrol'].includes(e.state))) return;
+    this.start(SHARED.find((k) => k !== this.last[0]) || 'kargo', P.pos);
+  }
+  desc() { const c = this.cur; return c && SHARED.includes(c.id) ? { n: this.n, id: c.id, at: [c.at.x, c.at.y, c.at.z], r: c.route?.map((p) => [Math.round(p.x * 10) / 10, Math.round(p.z * 10) / 10]) } : null; }
+  built(d) {
+    if (!d || !SHARED.includes(d.id) || !Array.isArray(d.at)) { this.stop(); return; } if (this.cur?.net === d.n) return; this.stop(); const xz = (a) => ({ x: +a[0] || 0, z: +a[1] || 0 });
+    this.cur = new EVENTS[d.id](this, { x: +d.at[0] || 0, y: +d.at[1] || 0, z: +d.at[2] || 0 }, Array.isArray(d.r) ? d.r.slice(0, 12).map(xz) : []); this.cur.id = d.id; this.cur.net = d.n; this.g.updateObjective();
   }
   dispose() { this.stop(); this.adopt(null); }
 }
