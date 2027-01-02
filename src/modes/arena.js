@@ -16,8 +16,8 @@ export const ARENA_DEF = {
   cineTriggers: [], intro: null, outro: null, rain: 1.2,
   objective: (g) => g.arenaMode.objective(),
 };
-const CHOICES = ['sifa', 'volt', 'kalkan', 'ruzgar', 'yildiz', 'isik'];
-const CHOICE_NAME = { sifa: 'Şifa', volt: 'Volt', kalkan: 'Kalkan', ruzgar: 'Rüzgâr', yildiz: 'Yıldız', isik: 'Işık' };
+const CHOICES = ['sifa', 'volt', 'kalkan', 'ruzgar', 'yildiz', 'ates', 'buz'];
+const CHOICE_NAME = { sifa: 'Şifa', volt: 'Volt', kalkan: 'Kalkan', ruzgar: 'Rüzgâr', yildiz: 'Yıldız', ates: 'Ateş', buz: 'Buz' };
 
 // wave n (1-based): how many robots and which types may appear
 export function waveplan(n) {

@@ -1,0 +1,23 @@
+/* bomb selector (one chip per colour you carry) and the throw button */
+#bombs { position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: none; gap: 6px; align-items: center; pointer-events: none; }
+#bombs.on { display: flex; }
+#bombs button { --c: #fff; position: relative; width: 44px; height: 44px; padding: 0; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); background: rgba(8, 12, 22, 0.62); color: var(--c); font-size: 19px; line-height: 1; pointer-events: auto; touch-action: none; opacity: .78; }
+#bombs button span, #touch .tb.bomb > span { filter: drop-shadow(0 0 5px var(--c)); }
+#bombs button b { position: absolute; right: 4px; bottom: 3px; font-size: 11px; color: #fff; text-shadow: 0 1px 2px #000; }
+#bombs button kbd { position: absolute; left: 3px; top: 2px; border: 0; background: none; padding: 0; font-size: 9px; color: var(--dim); }
+#bombs button.sel { opacity: 1; border: 2px solid var(--c); background: color-mix(in srgb, var(--c) 24%, rgba(8, 12, 22, 0.75)); box-shadow: 0 0 14px color-mix(in srgb, var(--c) 60%, transparent); transform: translateY(-4px); }
+#bombs button.bump { animation: bombBump .35s ease-out; }
+#bombs em { position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, -9px); font: 11px/1 var(--disp); letter-spacing: .14em; white-space: nowrap; text-shadow: 0 1px 3px #000; }
+body.touch-ui #bombs button kbd { display: none; }
+@keyframes bombBump { 40% { transform: translateY(-8px) scale(1.2); } }
+@media (prefers-reduced-motion: reduce) { #bombs button.bump { animation: none; } }
+#touch .tb.bomb { --c: #fff; right: 54px; bottom: 172px; border: 2px solid var(--c); background: color-mix(in srgb, var(--c) 20%, rgba(10, 16, 28, 0.5)); }
+#touch .tb.bomb b { position: absolute; right: 2px; top: 0; min-width: 18px; font-size: 12px; line-height: 18px; border-radius: 9px; background: rgba(5, 8, 16, 0.85); color: #fff; }
+#touch .tb.bomb b:empty { display: none; }
+#touch .tb.bomb.none { opacity: .45; }
+/* phone upright: the corners are taken by stick and buttons, the strip goes above them */
+@media (orientation: portrait) and (max-width: 640px) { body.touch-ui #bombs { bottom: calc(282px + env(safe-area-inset-bottom)); } }
+/* spoken lines and prompts sit above the strip */
+@media (max-height: 520px) { .holo-sub { bottom: 86px; } .prompt { bottom: 92px; } #bombs button { width: 40px; height: 40px; } #bombs { bottom: 8px; } }
+/* power chips push the objective down instead of printing over it */
+@media (max-height: 520px), (max-width: 760px) { #hud:has(.powers span) .objective { margin-top: 30px; } }

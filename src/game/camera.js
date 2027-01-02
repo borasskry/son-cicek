@@ -1,6 +1,6 @@
 // Third-person follow camera with collision, shake and cinematic override.
 import * as THREE from 'three';
-import { clamp, damp, valueNoise } from '../core/math.js';
+import { clamp, damp, dampAngle, angleDiff, valueNoise } from '../core/math.js';
 
 export class FollowCamera {
   constructor() {
@@ -12,19 +12,29 @@ export class FollowCamera {
   }
   addShake(a) { if (this.shakeEnabled === false) return; this.trauma = Math.min(1, this.trauma + a); }
   snap(pos, yaw) { if (yaw !== undefined) this.yaw = yaw; this.smoothTarget.copy(pos).setY(pos.y + 1.05); this.curDist = this.dist; }
+  // cutscenes and menus use the plain lens
+  resetLens() { if (this.cam.fov !== 55) { this.cam.fov = 55; this.cam.updateProjectionMatrix(); } }
   update(dt, player, input, col) {
     this.t += dt;
     if (this.cine) return this.applyShake(dt);
     this.yaw -= input.look.x; this.pitch = clamp(this.pitch + input.look.y, -0.45, 1.1);
     const looking = Math.abs(input.look.x) + Math.abs(input.look.y) > 0.0005;
     this.idle = looking ? 0 : this.idle + dt;
-    // gentle auto-follow for pad/touch players
-    const hs = Math.hypot(player.vel.x, player.vel.z);
-    if (input.lastDevice !== 'kbm' && this.idle > 1.2 && hs > 2) {
-      let want = player.yaw + Math.PI, d = want - this.yaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
-      this.yaw += d * Math.min(1, dt * 0.8);
+    // thumbs cannot steer and look at once: the camera swings behind the robot by itself. sin() makes it
+    // strongest when running sideways and zero when running at the camera, so turning back never spins the view
+    const hs = Math.hypot(player.vel.x, player.vel.z), auto = input.lastDevice !== 'kbm';
+    if (auto && hs > 1.5 && player.dashT <= 0) {
+      const ease = clamp((this.idle - 0.35) / 0.8, 0, 1), d = angleDiff(this.yaw, player.yaw + Math.PI);
+      if (!player.fighting) this.yaw += Math.sin(d) * Math.min(1, hs / 5) * 1.5 * ease * dt;
+      if (this.idle > 1.4) this.pitch = damp(this.pitch, 0.22, 0.9, dt);
     }
-    if (input.pressed('recenter')) this.yaw = player.yaw + Math.PI;
+    // in a fight keep the robot being hit in view
+    if (auto && player.fighting && player.focus && !player.focus.dead && this.idle > 0.5) {
+      const d = angleDiff(this.yaw, Math.atan2(player.pos.x - player.focus.pos.x, player.pos.z - player.focus.pos.z));
+      if (Math.abs(d) > 0.5) this.yaw += (d - Math.sign(d) * 0.5) * Math.min(1, dt * 1.8);
+    }
+    if (input.pressed('recenter')) this.swing = 0.35;
+    if (this.swing > 0) { this.swing -= dt; this.yaw = dampAngle(this.yaw, player.yaw + Math.PI, 14, dt); }
     this.target.copy(player.pos).setY(player.pos.y + 1.05);
     this.smoothTarget.x = damp(this.smoothTarget.x, this.target.x, 14, dt);
     this.smoothTarget.z = damp(this.smoothTarget.z, this.target.z, 14, dt);
@@ -40,6 +50,9 @@ export class FollowCamera {
     // keep above ground
     const gy = col.groundAt(this.cam.position.x, this.cam.position.z, this.cam.position.y, 0.1);
     if (isFinite(gy) && this.cam.position.y < gy + 0.25) this.cam.position.y = gy + 0.25;
+    // speed opens the lens a little
+    const fov = 55 + (player.dashT > 0 ? 8 : player.sprinting ? 5 : 0);
+    if (Math.abs(this.cam.fov - fov) > 0.02) { this.cam.fov = damp(this.cam.fov, fov, player.dashT > 0 ? 14 : 5, dt); this.cam.updateProjectionMatrix(); }
     this.cam.lookAt(origin.x, origin.y + 0.1 + this.lookUp, origin.z);
     this.fill.position.lerpVectors(this.cam.position, player.pos, 0.35).setY(player.pos.y + 1.8);
     this.applyShake(dt);

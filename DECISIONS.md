@@ -126,3 +126,6 @@
 - Açık şehir (Bora: "düz koridor olmasın, oyuncu kendi gitmek istediği yere gitsin"): beş sokağı kapıyla bağlamak yerine 3×3 yapı adalı yeni bir harita kuruldu; sokak ızgarası her kavşakta seçim verir, meydan her yerden görünür bir yön noktasıdır. Mahalle havası (sis, ışık, yağmur) konuma göre karışır, yükleme ekranı yok.
 - Avlu savaşı oyuncu içeri girince kapanır, robotlar bitince açılır; bu tek kilitli andır. Kalp Ağacı'na dört çiçek olmadan gidilebilir ama KOLOS uyanmaz. Meydanda yenilince meydandaki fenerden devam edilir.
 - Hedef zorunlu değil, öneri: işaret en yakın çiçeği gösterir, oyuncu duraklatma haritasından değiştirebilir.
+- Kontroller (Bora: "kontrol mekanizmasını geliştir"): joystick halkasının dışına çekince koşu (1,32x; klavye/gamepad'de atılma tuşu basılı tutulunca). Otomatik kamera `sin(açı)` ile döner: kameraya doğru koşarken görüntü savrulmaz. Atış dokunmatik/gamepad'de önce kamera konisine, sonra önündeki/en yakın robota gider; duvar arkasına gitmez. Yumruk en fazla ~1,9 m'lik boşluğu adımla kapatır.
+- Kısa dokunuşlar `input.tap` ile bir sonraki kareye kadar saklanır: düşük FPS'te iki kare arasına sığan dokunuş kayboluyordu.
+- Animatör her durumu tam poz olarak yazar ve ağırlıklarla karıştırır; kalça yüksekliği bacak açılarından çözülür, ayaklar yere basar. Fırlatma: `player.throwAnim = 0.4` (bırakma ~0,12 sn).

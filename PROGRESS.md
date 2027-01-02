@@ -1,5 +1,9 @@
 # PROGRESS
 
+## Kontroller ve animasyonlar
+- Dokunmatik: koşu halkası, ölü bölge, düğmeden kamera çevirme, kenara denk gelen ve çok kısa dokunuşlar, düğme boyutu ayarı, ATIL/ATIŞ dolum halkası.
+- Yeni poz karıştırmalı animatör (`robotModel.js`), düşmanlara türe özel yürüyüş ve saldırı pozları. Test: `node tools/controltest.cjs`.
+
 ## Günlük
 - Depo klonlandı (boştu), referans.jpg eklendi, ROADMAP/DECISIONS oluşturuldu.
 - **M1 tamam**: Vite+Three+postprocessing iskeleti; prosedürel ıslak asfalt + düzlemsel yansıma; neon sokak (binalar, tabelalar, lambalar, kablolar, sis kartları, yağmur, halkalar); paslı robot PAS-7 (prosedürel model+animasyon); çiçekler; 3 zombi tipi + AI; dövüş, HUD, menü, ayarlar, prosedürel ses ve müzik; Bölüm 1 (Neon Çarşı). Ekran görüntüleri: docs/screens/latest-*.png
@@ -110,3 +114,5 @@ Her Meshy harcaması buraya (ASSETS.md kural 4). Plan: Premium 3000 kredi, 30 g�
 - **Açık şehir**: oyun artık tek haritada geçiyor (`src/world/city.js` yerleşim, `src/game/world.js` içerik, `src/game/openworld.js` kurallar, `src/ui/minimap.js` harita). 4 mahalle + ortada Kalp Ağacı meydanı; dört Kök Çiçeği istenen sırayla, otomatik taşıma ve sonuç ekranı yok. Eski 5 sokak yalnız `?level=1..5` test alanı ve Arena için duruyor.
 - Yeni testler: `worldtest` (erişilebilirlik), `worldplay` (bot, serbest sıra), `worldsave` (kayıt/ölüm/boss). `lighttest 6` ve `perf 6` şehri ölçer. Düşük kalitede başlangıç noktası 783 çizim çağrısı (eski Bölüm 1: 654).
 - Uzaktaki robot/çiçekler uyur (`doze`: görünmez + matris güncellemesi yok), 55 m'den uzak yapı adaları yansımaya çizilmez.
+- **Renkli çiçekler ve bombalar**: sarı çiçek artık yalnız Kök Çiçeği; mahallenin robotları temizlenene kadar kapalı (`Flower.sealed`), temizlenince açar. Işık Çiçeği kalktı, yerine Ateş (kırmızı) ve Buz (beyaz) geldi. Her renkli çiçek kendi bombasını verir (renk başına en çok 3): alev, buz, şimşek, girdap, kasırga, yıldız, şifa; gizli çiçek her renkten 1. Kurallar ve efektler `src/game/bombs.js`, stiller `src/modes/bombs.css`. Atma: dokunmatik BOMBA, G, gamepad LB; seçme: alttaki kutular, 1–7, R, Select. Hedef kendiliğinden seçilir. Düşman tarafında `Enemy.control()` (donma/sersemleme/savrulma). Test: `node tools/bombtest.cjs [url] [görüntü klasörü]`.
+- Düzeltilen takılmalar: KOLOS faz sinematiği PAS-7 ölüyken başlayınca oyun donuyordu; kilitli mahallenin dışında kalan robot yüzünden bariyer açılmıyordu (robot geri çağrılıyor).

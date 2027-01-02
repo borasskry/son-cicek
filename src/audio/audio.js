@@ -153,6 +153,19 @@ export class AudioEngine {
         for (let i = 0; i < 6; i++) this.noise(0.03, 0.15, t + 0.08 + R() * 0.4, out, 'highpass', 3000, 3000, 1);
         this.noise(0.8, 0.12, t, wet, 'lowpass', 1200, 200, 0.7);
         break;
+      case 'bombThrow': this.noise(0.2, 0.14, t, out, 'bandpass', 600, 2400, 3, 0.02); this.osc('sine', 420, 760, 0.16, 0.07, t, out); break;
+      case 'bombMini': this.noise(0.25, 0.22, t, out, 'lowpass', 3200, 200, 0.8); this.osc('sine', 190 + R() * 60, 50, 0.2, 0.25, t, out); this.osc('sine', NOTE(88 + (R() * 8 | 0)), NOTE(88), 0.3, 0.04, t, wet); break;
+      case 'bomb':
+        this.noise(0.6, 0.38, t, out, 'lowpass', 2200, 70, 0.7); this.osc('sine', 110, 30, 0.5, 0.5, t, out);
+        if (arg === 'ates') this.noise(1.6, 0.16, t + 0.1, out, 'bandpass', 500, 240, 0.8, 0.1);
+        else if (arg === 'buz') for (let i = 0; i < 7; i++) this.osc('sine', 2200 + R() * 2600, 2000 + R() * 1800, 0.3, 0.035, t + i * 0.03, wet);
+        else if (arg === 'volt') for (let i = 0; i < 6; i++) this.osc('square', 400 + R() * 1600, 90 + R() * 500, 0.07, 0.06, t + i * 0.03, out, { filter: this.bp(2600, 2) });
+        else if (arg === 'kalkan') this.osc('sawtooth', 320, 45, 1.4, 0.12, t, out, { filter: this.lp(700), a: 0.1 });
+        else if (arg === 'ruzgar') this.noise(1.2, 0.26, t, out, 'bandpass', 300, 1900, 2.2, 0.15);
+        else if (arg === 'sifa') [0, 4, 7, 12].forEach((s, i) => this.osc('sine', NOTE(76 + s), NOTE(76 + s), 0.5, 0.06, t + i * 0.05, wet));
+        else [0, 7, 12].forEach((s, i) => this.osc('triangle', NOTE(84 + s), NOTE(84 + s), 0.35, 0.05, t + i * 0.04, wet));
+        break;
+      case 'iceBreak': for (let i = 0; i < 6; i++) this.osc('sine', 2600 + R() * 2800, 1800 + R() * 1200, 0.14, 0.04, t + R() * 0.1, out); this.noise(0.18, 0.14, t, out, 'highpass', 3500, 5000, 1); break;
       case 'hurt': this.osc('square', 240, 90, 0.25, 0.14, t, out, { filter: this.lp(1600) }); this.noise(0.12, 0.2, t, out, 'bandpass', 1200, 400, 1.5); this.osc('sine', 2600, 1800, 0.1, 0.04, t, out); break;
       case 'shieldHit': this.osc('sine', 1500, 1500, 0.5, 0.12, t, out); this.osc('sine', 2250, 2250, 0.4, 0.06, t, wet); break;
       case 'synergy': [0, 7, 12, 16, 19].forEach((st, i) => { this.osc('triangle', NOTE(67 + st), NOTE(67 + st), 0.5, 0.06, t + i * 0.05, wet); }); this.osc('sawtooth', NOTE(43), NOTE(55), 0.6, 0.05, t, out, { filter: this.lp(1200) }); break;
