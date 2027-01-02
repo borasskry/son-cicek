@@ -174,6 +174,19 @@ export class AudioEngine {
       case 'block': this.osc('square', 900, 700, 0.08, 0.07, t, out, { filter: this.bp(1800, 4) }); this.osc('sine', 2400, 2300, 0.18, 0.05, t, wet); this.noise(0.05, 0.12, t, out, 'highpass', 4000, 4000, 1); break;
       case 'shieldBreak': this.noise(0.4, 0.3, t, out, 'bandpass', 3000, 600, 1.5); this.osc('square', 600, 90, 0.4, 0.1, t, out, { filter: this.lp(2000) }); this.osc('sine', 1900, 1200, 0.5, 0.05, t, wet); break;
       case 'deflect': this.osc('triangle', 1800, 2600, 0.25, 0.15, t, out); this.osc('sine', 3600, 3600, 0.3, 0.05, t, wet); break;
+      // fight language: gold glint rings high and clean, red growls low
+      case 'cueGold': this.osc('sine', 2100, 2600, 0.16, 0.11, t, out); this.osc('sine', 3150, 3900, 0.2, 0.05, t, wet); break;
+      case 'cueRed': this.osc('sawtooth', 150, 95, 0.3, 0.16, t, out, { filter: this.lp(900) }); this.osc('square', 310, 210, 0.22, 0.05, t, out, { filter: this.bp(700, 3) }); break;
+      case 'guardUp': this.osc('square', 520, 760, 0.05, 0.04, t, out, { filter: this.bp(1500, 3) }); this.noise(0.05, 0.05, t, out, 'highpass', 3000, 3000, 1); break;
+      case 'parry': this.noise(0.05, 0.35, t, out, 'highpass', 4500, 4500, 0.8, 0.001); [1780, 2670, 4020].forEach((f, i) => this.osc('sine', f, f * 0.99, 0.55 - i * 0.12, 0.12 - i * 0.03, t, i ? wet : out)); this.osc('sine', 180, 60, 0.14, 0.3, t, out); break;
+      case 'closeCall': this.noise(0.5, 0.14, t, out, 'bandpass', 3000, 300, 2, 0.01); this.osc('sine', 900, 220, 0.5, 0.09, t, wet); break;
+      case 'charged': this.osc('sine', 660, 1320, 0.14, 0.1, t, out); this.osc('triangle', 1320, 2640, 0.16, 0.04, t + 0.04, wet); break;
+      case 'stagger': this.noise(0.25, 0.22, t, out, 'bandpass', 1800, 300, 1.2); this.osc('sawtooth', 420, 55, 0.5, 0.12, t, out, { filter: this.lp(1300) }); this.osc('sine', 1560, 1500, 0.5, 0.06, t, wet); break;
+      case 'finishUp': this.noise(0.35, 0.16, t, out, 'bandpass', 300, 2400, 2, 0.15); this.osc('sawtooth', 70, 240, 0.35, 0.07, t, out, { filter: this.lp(900) }); break;
+      case 'finisher': this.noise(0.35, 0.5, t, out, 'lowpass', 5000, 150, 0.8); this.osc('sine', 110, 28, 0.6, 0.7, t, out); this.osc('sine', 740, 720, 0.7, 0.07, t, wet); this.noise(0.05, 0.3, t, out, 'highpass', 4000, 4000, 1, 0.001); break;
+      case 'bullrush': this.osc('sawtooth', 60, 130, 1, 0.16, t, out, { filter: this.lp(600) }); this.noise(0.9, 0.14, t, out, 'lowpass', 700, 300, 1, 0.1); break;
+      case 'part': this.osc('triangle', 1760 + R() * 300, 2400, 0.07, 0.05, t, this.sfx); break;
+      case 'mend': this.osc('sine', 700, 1050, 0.3, 0.05, t, out); this.osc('sine', 1400, 2100, 0.3, 0.02, t + 0.05, wet); break;
       case 'empty': this.osc('square', 200, 180, 0.04, 0.05, t, out, { filter: this.lp(900) }); break;
       case 'pickup': {
         const scale = [0, 3, 5, 7, 10, 12, 15, 17, 19];
@@ -199,6 +212,17 @@ export class AudioEngine {
         break;
       case 'laser': this.osc('sawtooth', 220, 200, 1.0, 0.08, t, out, { filter: this.bp(900, 3) }); this.osc('sine', 1800, 1700, 1.0, 0.03, t, out); break;
       case 'thunder': this.noise(2.5, 0.5, t, this.amb, 'lowpass', 400, 60, 0.7, 0.05); this.noise(0.4, 0.3, t, this.amb, 'lowpass', 2000, 300, 0.7); break;
+      // missions: the hunter, the power station, valves and clocks
+      case 'stomp': this.osc('sine', 82, 34, 0.24, 0.55, t, out); this.noise(0.09, 0.16, t, out, 'lowpass', 1100, 160, 0.9); this.osc('square', 190, 120, 0.05, 0.03, t + 0.05, out, { filter: this.bp(700, 4) }); break;
+      case 'screech': this.osc('sawtooth', 340, 1180, 0.32, 0.12, t, out, { filter: this.bp(1500, 5) }); this.osc('sawtooth', 1240, 260, 0.75, 0.12, t + 0.28, out, { filter: this.bp(1900, 4) }); this.osc('square', 77, 49, 0.95, 0.14, t, out, { filter: this.lp(420) }); this.noise(0.9, 0.09, t + 0.1, wet, 'bandpass', 2600, 700, 2); break;
+      case 'avciHear': this.osc('square', 240, 300, 0.1, 0.07, t, out, { filter: this.bp(900, 5) }); this.osc('square', 300, 210, 0.16, 0.07, t + 0.14, out, { filter: this.bp(900, 5) }); break;
+      case 'heart': for (const d of [0, 0.15]) this.osc('sine', 62, 38, 0.15, (d ? 0.28 : 0.42) * (0.35 + 0.65 * (arg || 0)), t + d, this.sfx); break;
+      case 'siren': for (let i = 0; i < 2; i++) this.osc('triangle', 520, 780, 0.28, 0.11, t + i * 0.32, out); break;
+      case 'powerDown': this.osc('sawtooth', 320, 24, 1.5, 0.16, t, this.sfx, { filter: this.lp(900) }); this.osc('sine', 120, 20, 1.7, 0.4, t, this.sfx); this.noise(0.15, 0.2, t, out, 'highpass', 2500, 5000, 0.8); break;
+      case 'powerUp': { const k = 1 + (arg || 1) * 0.16; this.osc('sawtooth', 30, 170 * k, 1.1, 0.12, t, this.sfx, { filter: this.lp(1100) }); this.osc('sine', 40, 110 * k, 1.1, 0.3, t, this.sfx); this.noise(0.5, 0.08, t, wet, 'bandpass', 400, 2600, 2, 0.1); break; }
+      case 'valve': for (let i = 0; i < 5; i++) this.osc('sawtooth', 430 + R() * 120, 300 + R() * 90, 0.16, 0.045, t + i * 0.2, out, { filter: this.bp(1300, 7) }); this.noise(1.3, 0.14, t + 0.5, out, 'bandpass', 700, 2600, 1, 0.3); break;
+      case 'door': this.osc('square', 150, 90, 0.07, 0.1, t, out, { filter: this.lp(800) }); this.noise(0.16, 0.14, t, out, 'bandpass', 900, 350, 2); break;
+      case 'tick': this.osc('square', 1150, 1150, 0.035, 0.07, t, this.sfx, { filter: this.bp(1600, 3) }); break;
       case 'grow': for (let i = 0; i < 12; i++) { const f = NOTE(60 + [0, 4, 7, 11, 12, 16, 19, 23][i % 8] + Math.floor(i / 8) * 12); this.osc('sine', f, f, 1.6, 0.06, t + i * 0.12, wet); } break;
     }
   }

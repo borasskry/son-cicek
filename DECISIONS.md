@@ -129,3 +129,9 @@
 - Kontroller (Bora: "kontrol mekanizmasını geliştir"): joystick halkasının dışına çekince koşu (1,32x; klavye/gamepad'de atılma tuşu basılı tutulunca). Otomatik kamera `sin(açı)` ile döner: kameraya doğru koşarken görüntü savrulmaz. Atış dokunmatik/gamepad'de önce kamera konisine, sonra önündeki/en yakın robota gider; duvar arkasına gitmez. Yumruk en fazla ~1,9 m'lik boşluğu adımla kapatır.
 - Kısa dokunuşlar `input.tap` ile bir sonraki kareye kadar saklanır: düşük FPS'te iki kare arasına sığan dokunuş kayboluyordu.
 - Animatör her durumu tam poz olarak yazar ve ağırlıklarla karıştırır; kalça yüksekliği bacak açılarından çözülür, ayaklar yere basar. Fırlatma: `player.throwAnim = 0.4` (bırakma ~0,12 sn).
+
+- Dövüş (Bora: "aynı tuşa 2-3 kez basınca ölüyor"): can yerine denge (Sekiro/Sifu) belirleyici oldu. Düşmanın canını şişirmek yerine her türe farklı bir karşılık verildi; hafif vuruş tek başına dengeyi kıramaz.
+- Tek yeni düğme: SAVUN. Ağır vuruşlar VUR düğmesini basılı tutmaya, bitiriş aynı düğmeye bağlandı (yazısı BİTİR olur): telefonda parmak sayısı artmasın.
+- Dersler yazıyla değil anında verilir: ilk sarı/kırmızı parıltıda zaman neredeyse durur ve doğru düğme yanar. Her ders bir kez (`save.fightSeen`).
+- Sıra kuralı: normalde aynı anda en çok 2 yakın saldırgan, art arda vuruşlar arasında en az 0,4 sn; ekran dışındaki robot bekler.
+- Atölye geliştirmeleri "Yeni Oyun"da silinmez: harcanan emek kaybolmasın.

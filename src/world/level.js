@@ -66,7 +66,7 @@ export function makeMaterials(refl, q) {
           vec3 n = normalize(normalMatrix * normal); vF = abs(dot(n, normalize(-mv.xyz)));
           vW = (modelMatrix * vec4(position,1.0)).xyz; gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `uniform float uTime; uniform float uInt; varying vec3 vC; varying float vY; varying float vF; varying vec3 vW;
-        void main(){ float a = pow(vY, 1.6) * pow(vF, 2.0) * uInt;
+        void main(){ float vy_ = clamp(vY, 0.0, 1.0); float vf_ = clamp(vF, 0.0, 1.0); float a = pow(max(vy_, 0.0), 1.6) * vf_ * vf_ * uInt;
           a *= 0.75 + 0.25 * sin(vW.y * 3.0 + uTime * 2.0 + vW.x);
           gl_FragColor = vec4(vC * a, a); }`,
     }),

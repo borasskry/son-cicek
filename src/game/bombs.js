@@ -121,7 +121,7 @@ export class Bombs {
     const shell = new THREE.Mesh(this.geo.shell, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uC: { value: shade(type, 1.2) }, uA: { value: 1 } },
       vertexShader: 'varying float vF; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vF = 1.0 - abs(dot(normalize(normalMatrix*normal), normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }',
-      fragmentShader: 'uniform vec3 uC; uniform float uA; varying float vF; void main(){ float a = (vF*vF*vF + 0.06) * uA; gl_FragColor = vec4(uC * a, a); }',
+      fragmentShader: 'uniform vec3 uC; uniform float uA; varying float vF; void main(){ float vf_ = clamp(vF, 0.0, 1.0); float a = (vf_*vf_*vf_ + 0.06) * uA; gl_FragColor = vec4(uC * a, a); }',
     }));
     shell.position.copy(c); g.scene.add(shell);
     const ring = this.flat(this.geo.ring, shade(type, 1.3), c, 0.01), em = g.pool.add(c.clone().setY(c.y + 0.8), T.light, mini ? 14 : 34, r * 3.2, { priority: 4 }), shown = type === 'kalkan' ? 2.4 : r;

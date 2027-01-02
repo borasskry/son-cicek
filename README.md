@@ -55,6 +55,7 @@ Sonra ayrı bir terminalde (Playwright + headless Chromium):
 | `node tools/worldtest.cjs` · `worldsave` | Haritada her şeye yürünebilir mi, harita dışına çıkılabiliyor mu; kayıt, devam, ölüm, meydan savaşı |
 | `node tools/playthrough.cjs http://localhost:4173/ 1,2,3,4,5 normal` | Eski düz test sokakları (`?level=1..5`) |
 | `node tools/arenatest.cjs` · `speedtest` · `parkourtest` · `secrettest` | Arena, hız koşusu, parkur, gizli alanlar |
+| `node tools/fighttest.cjs` | Dövüş: her hamle, her robotun karşılığı; yumruğa basıp duran bot ile parıltıya yanıt veren botu karşılaştırır |
 | `node tools/difftest.cjs` · `achtest` · `combotest` · `aitest` | Zorluk, başarımlar, çiçek güçleri/kombo, düşman YZ |
 | `node tools/touchtest.cjs` · `padnavtest` | Dokunmatik kontroller, gamepad ile menü/ayarlar |
 | `node tools/audiotest.cjs` | Tüm ses efektleri, müzik modları, boss fazları, kırpılma yok |
@@ -72,7 +73,9 @@ GLB karakter denemesi: `?pas7=robot-expressive` (CC0 test modeli; `cakal`, `hant
 | Kamera | Fare (tıklayınca imleç kilitlenir) | Sağ çubuk | Ekranın sağında sürükle |
 | Zıpla (erken bırakınca kısa zıplar) | Boşluk | A | ⤒ |
 | Atılma (dash) | Shift | LB / LT | » |
-| Yumruk / elektrik kombosu (3. vuruş şok) | Sol tık / J | X / RB | ✊ |
+| Vur (basılı tut: ağır vuruş) | Sol tık / J | X | ✊ |
+| Savun (tam zamanında: savuştur) | C / L / Orta tık | RB | ⛨ |
+| Bitir (dengesi kırılan robotun yanında) | Sol tık / J | X | ✊ BİTİR |
 | Havada: yere ezme · Atılırken: atılma yumruğu | Sol tık / J | X / RB | ✊ |
 | Enerji atışı | Sağ tık / K / F | B / RT | ✦ |
 | Etkileşim (not, hologram; kayıt oynarken sonraki satır) | E | Y | E |
@@ -99,8 +102,9 @@ Dokunmatik kontroller telefonda kendiliğinden açılır; Ayarlar'dan zorlanabil
 - Çiçek türleri: Işık (puan), Yıldız (nadir, çok puan), Şifa (can), Volt (geçici aşırı yük: bedava enerji atışı), Kalkan (geçici koruma), **Rüzgâr** (hız + havada ikinci zıplama), Kök Çiçeği (bölüm hedefi)
 - **Güç sinerjileri**: iki güç aynı anda açıkken — Volt+Kalkan = *Fırtına Kalkanı* (yakındaki robotları otomatik çarpar), Volt+Rüzgâr = *Yıldırım Adımı* (atılırken geçtiğin robotlar çarpılır), Kalkan+Rüzgâr = *Kasırga* (dokunduğun robotlar savrulur)
 - **Çiçek zinciri**: 4,5 sn içinde art arda toplanan çiçekler artan bonus verir
-- Dövüş: 3 vuruşluk yumruk kombosu (3. vuruş elektrikli aparkat), havadan **yere ezme**, **atılma yumruğu**, enerji atışı, küre sektirme
-- 4 zombi robot tipi: **Hantal** (yavaş, dayanıklı; ezmeden önce yerde kırmızı uyarı), **Çakal** (yandan sarar, kürelerden kaçar), **Gözcü** (uzaktan ateş; atıştan önce kırmızı nişan çizgisi), **Siper** (Bölüm 3–4: önden kalkanla bloklar — arkasından vur ya da aparkat/yere ezme ile kalkanını kır)
+- Dövüş: dokunuş = hafif vuruş, basılı tutma = ağır vuruş (kombo adımına göre sert yumruk, havaya kaldırma, çevreyi süpürme), **savuşturma** (sarı parıltı), **kıl payı kaçış** (zaman yavaşlar), denge kırma ve **bitiriş**, duvara çarptırma, robotu robota fırlatma, havadan ezme, atılma yumruğu, mermiyi geri yollama
+- **Atölye** (duraklatma menüsü): robotlardan düşen parçalarla dokuz kalıcı geliştirme
+- 8 robot tipi: **Hantal** (zırhlı; hücumunu duvara çarptır), **Çakal** (aynı yumruğu ezberleyip kaçar), **Gözcü** (uzaktan ateş; mermisini geri yolla), **Siper** (önden kapalı; ağır vuruşla kır), **Saatli** (koşup patlar; diğerlerinin üstüne yumrukla), **Vızıltı** (uçan drone), **Onarıcı** (diğerlerini iyileştirir), **Bıçkın** (düellocu; üç vuruşunu savuştur)
 - Yapay zekâ: devriye → fark etme → grup alarmı → kovalama → oyuncuyu kaybedince son görülen yerde **arama**; aynı anda en fazla 2 yakın dövüşçü saldırır, diğerleri çevrede döner
 - **KOLOS**: 3 faz, faz geçişlerinde kısa ara sahne ve destek çiçekleri; ezme, süpürme, mermi yağmuru, **kök dikenleri** (yerde uyarı halkası), lazer (önce nişan ışını), minyon çağırma
 - Hit-stop, ekran sarsıntısı, kıvılcımlar, kombo ve skor sistemi, bölümler arası kesintisiz geçiş (istatistik ekranı yok, puan devam eder), localStorage en yüksek skor

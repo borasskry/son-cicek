@@ -4,7 +4,6 @@
 // difficulty in localStorage (guarded).
 import * as THREE from 'three';
 import { LEVELS } from '../game/levels.js';
-import { Enemy } from '../entities/enemy.js';
 import { Flower } from '../entities/flower.js';
 import './modes.css';
 
@@ -24,9 +23,12 @@ export function waveplan(n) {
   const pool = ['cakal'];
   if (n >= 2) pool.push('gozcu');
   if (n >= 3) pool.push('hantal');
+  if (n >= 3) pool.push('saatli');
   if (n >= 4) pool.push('siper');
+  if (n >= 5) pool.push('vizilti');
+  if (n >= 6) pool.push('onarici');
   const count = Math.min(14, 2 + Math.round(n * 1.6));
-  const types = [];
+  const types = n >= 7 || n === 5 ? ['bickin'] : []; // a duellist leads the later waves
   // every type in the pool shows up at least once, the rest is random (Çakal weighted)
   for (const t of pool) if (types.length < count) types.push(t);
   while (types.length < count) types.push(Math.random() < 0.35 ? 'cakal' : pool[Math.floor(Math.random() * pool.length)]);
@@ -88,10 +90,10 @@ export class ArenaMode {
       g.after(i * 0.45, () => {
         if (!this.active || this.over) return;
         const pos = this.spawnPoint();
-        const e = new Enemy(g, type, pos, { yaw: Math.atan2(g.player.pos.x - pos.x, g.player.pos.z - pos.z) });
+        const e = g.spawnEnemy(type, pos, { yaw: Math.atan2(g.player.pos.x - pos.x, g.player.pos.z - pos.z) });
         e.maxHp = Math.round(e.maxHp * plan.hpMul); e.hp = e.maxHp;
         e.lastSeen.copy(g.player.pos); e.setState('alert');
-        g.enemies.push(e); this.waveEnemies.push(e); this.spawned++;
+        this.waveEnemies.push(e); this.spawned++;
         g.glow.burst(pos.clone().setY(1), new THREE.Color(0.4, 1.4, 0.25), 24, 3, 0.7, 0.1, -1);
       });
     });

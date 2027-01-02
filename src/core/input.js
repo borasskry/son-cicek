@@ -4,9 +4,9 @@ const KEYMAP = {
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   Space: 'jump', ShiftLeft: 'dash', ShiftRight: 'dash',
   KeyJ: 'attack', KeyK: 'shoot', KeyF: 'shoot', KeyE: 'interact',
-  Escape: 'pause', KeyP: 'pause', KeyM: 'pause', Enter: 'confirm', KeyQ: 'recenter', KeyG: 'bomb', KeyR: 'bombNext',
+  Escape: 'pause', KeyP: 'pause', KeyM: 'pause', Enter: 'confirm', KeyQ: 'recenter', KeyG: 'bomb', KeyR: 'bombNext', KeyC: 'guard', KeyL: 'guard',
 };
-const ACTIONS = ['up', 'down', 'left', 'right', 'jump', 'dash', 'attack', 'shoot', 'interact', 'pause', 'confirm', 'recenter', 'bomb', 'bombNext'];
+const ACTIONS = ['up', 'down', 'left', 'right', 'jump', 'dash', 'attack', 'shoot', 'interact', 'pause', 'confirm', 'recenter', 'bomb', 'bombNext', 'guard'];
 
 export class Input {
   constructor(canvas) {
@@ -38,11 +38,13 @@ export class Input {
       if (this.wantLock && !this.locked && !this.isTouch) this._lock();
       if (e.button === 0) this.mouseBtn.attack = true;
       if (e.button === 2) this.mouseBtn.shoot = true;
+      if (e.button === 1) { this.mouseBtn.guard = true; e.preventDefault(); }
       this.lastDevice = 'kbm';
     });
     addEventListener('mouseup', (e) => {
       if (e.button === 0) this.mouseBtn.attack = false;
       if (e.button === 2) this.mouseBtn.shoot = false;
+      if (e.button === 1) this.mouseBtn.guard = false;
     });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('mousemove', (e) => {
@@ -191,7 +193,7 @@ export class Input {
       glx = dz(gp.axes[2] || 0); gly = dz(gp.axes[3] || 0);
       const b = (i) => gp.buttons[i] && gp.buttons[i].pressed;
       this.padBtn = {
-        jump: b(0), attack: b(2) || b(5), shoot: b(1) || b(7), bomb: b(4), bombNext: b(8), dash: b(6) || b(10), interact: b(3),
+        jump: b(0), attack: b(2), guard: b(5), shoot: b(1) || b(7), bomb: b(4), bombNext: b(8), dash: b(6) || b(10), interact: b(3),
         pause: b(9), confirm: b(0), recenter: b(11),
         up: b(12), down: b(13), left: b(14), right: b(15),
       };

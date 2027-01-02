@@ -43,6 +43,12 @@ export function takeApart(gltf) {
         }
         idx.push(map.get(i));
       }
+      // slivers come out of the exporter without a normal, and normalize(0) in a shader is NaN (a black frame through bloom)
+      const A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3();
+      for (let t = 0; t < idx.length; t += 3) for (let q = 0; q < 3; q++) {
+        const i = idx[t + q] * 3; if (N[i] * N[i] + N[i + 1] * N[i + 1] + N[i + 2] * N[i + 2] > 0.5) continue;
+        A.fromArray(P, idx[t] * 3); B.fromArray(P, idx[t + 1] * 3).sub(A); D.fromArray(P, idx[t + 2] * 3).sub(A); B.cross(D); if (B.lengthSq() > 0) B.normalize(); else B.set(0, 1, 0); B.toArray(N, i);
+      }
       const out = new THREE.BufferGeometry();
       out.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); out.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); out.setIndex(idx);
       (kit[bones[b].name] ||= {})[kind] = out;
