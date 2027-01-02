@@ -64,3 +64,10 @@ export async function loadProps() {
   if (g) { try { KIT = takeApart(g); } catch (e) { KIT = null; console.warn('[props]', e.message); } }
   return has();
 }
+
+// a prop as its own little object (things that move: the beetles): { geo, eye, glow, mat }, paint tinted with `color`
+export function loose(name, color = 0xffffff) {
+  const k = piece(name); if (!k) return null;
+  const geo = k.body.clone(), c = new THREE.Color(color), a = new Float32Array(geo.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) a.set([c.r, c.g, c.b], i);
+  geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); return { geo, eye: k.eye, glow: k.glow, mat };
+}

@@ -316,10 +316,20 @@ def door(ch, at):
     p.box((0, 2.36, .06), (1.24, .12, .14), STEEL, .01, n=8, e=20); p.loft([(0, 1.5, .5, 12, 0, .25), (.035, 1.5, .5, 12, 0, .25)], A, M=T(0, 2.52, 0) @ R('X', .18), n=12)
     p.rbox(.035, .22, .05, .012, BARE, M=T(.38, 1.18, .08), n=8); p.rbox(.16, .22, .07, .02, STEEL, M=T(.86, 1.35, .035), n=10); p.rbox(.30, .10, .10, .02, STEEL, M=T(0, 2.72, .06), n=10); p.rbox(.24, .06, .03, .01, EYE, M=T(0, 2.69, .115), n=8)
 
+def bug(ch, at):
+    p = Prop(ch, 'bocek', at, 1.5, ground=False)      # rust beetle of the greenhouse: 1.2 wide with its legs, 0.55 high, front +Z
+    el = p.loft([(-.50, .20, .12, 2.4, 0, .28), (-.44, .44, .26, 2.3, 0, .29), (-.25, .64, .40, 2.3, 0, .31), (0, .70, .45, 2.3, 0, .32), (.20, .62, .40, 2.3, 0, .31), (.28, .52, .32, 2.3, 0, .30)], A, M=LONG, n=24, tag='shell', seams=[lambda x, y, z: np.where(z > .2, x, 9), lambda x, y, z: np.where(z > .2, np.abs(x)-.17-.1*y, 9), lambda x, y, z: z-.22])
+    p.loft([(.24, .50, .34, 2.6, 0, .29), (.30, .54, .36, 2.6, 0, .29), (.42, .40, .28, 2.5, 0, .28), (.46, .26, .20, 2.4, 0, .27)], STEEL, M=LONG, n=18); p.loft([(.42, .22, .16, 2.4, 0, .28), (.47, .32, .24, 2.4, 0, .29), (.55, .30, .22, 2.4, 0, .29), (.61, .18, .13, 2.3, 0, .27)], A, M=LONG, n=16)
+    p.ball(.058, EYE, M=T(.11, .335, .545), n=12, m=7, both=True); p.ring(.060, .014, STEEL, M=frame((.113, .336, .548), norm((.5, .25, 1))), n=12, m=4, both=True)
+    p.tube([(.05, .22, .58), (.15, .20, .68), (.13, .19, .79), (.04, .18, .84)], lambda t: .030*(1-.75*t), BARE, n=6, both=True); p.tube([(.05, .38, .55), (.12, .52, .66), (.20, .56, .80)], lambda t: .010*(1-.5*t), STEEL, n=4, both=True)
+    for i, z in enumerate((.22, -.06, -.32)):
+        dz = (1-i)*.16; k = np.array([.50, .40, z+dz*.7]); f = np.array([.64, .0, z+dz*1.5]); p.ball(.05, STEEL, M=T(.30, .24, z), n=8, m=5, both=True); p.bar((.28, .24, z), k, .026, STEEL, both=True, sq=True); p.ball(.036, BRASS, M=T(*k), n=8, m=5, both=True); p.tube([k, (k+f)/2+np.array([.04, .02, 0]), f], lambda t: .024*(1-.7*t), BARE, n=5, sub=2, both=True)
+    for x, z, h in ((.10, -.10, .14), (-.14, .05, .11), (.02, -.30, .10)): p.lathe([(.03, 0), (.018, h*.6), (1e-4, h)], GLOW, M=T(x, .50, z) @ R('Z', -x*2), n=6)
+
 def props():
     ch = Char('props', seed=5, lod=.72, size=2.4, rust=.20, wear=.36, stains=.5, dirt=.6, paint=(.86, .86, .85), accent=(.74, .70, .58), steel=(.25, .26, .285), tintable=True, seamw=1.5); ch.bone('root', None, (0, 0, 0))
     g = iter([(x*11.0, z*11.0) for z in range(5) for x in range(6)])
     for f in (car, van, dumpster, barrel, crate, cone, barrier, vending, ac): f(ch, next(g))
     bags(ch, next(g), 'bag1', 3); bags(ch, next(g), 'bag2', 8)
-    for f in (lamp, cabinet, bench, hydrant, boat, container, balcony, escape, awning, tank, hvac, pole, door): f(ch, next(g))
+    for f in (lamp, cabinet, bench, hydrant, boat, container, balcony, escape, awning, tank, hvac, pole, door, bug): f(ch, next(g))
     return ch
