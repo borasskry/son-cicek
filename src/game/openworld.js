@@ -11,6 +11,7 @@ import { makeNeonEnv } from '../gfx/envmap.js';
 import { disposeTree } from '../core/dispose.js';
 import { WHEEL } from '../world/garden.js';
 import { MISSIONS, MissionHud } from '../missions/index.js';
+import { CityEvents } from './events.js';
 
 const KEYS = ['market', 'canal', 'factory', 'roofs', 'garden'];
 export const NUM = ['Sıfır', 'Bir', 'İki', 'Üç', 'Dört', 'Beş', 'Altı', 'Yedi'];
@@ -37,6 +38,7 @@ export class OpenWorld {
     this.hud = new MissionHud(g);
     for (const y of this.yards) { const k = def.districts[y.key].mission; if (k) y.mission = new MISSIONS[k](g, this, y); }
     this.missions = this.yards.flatMap((y) => (y.mission ? [y.mission] : []));
+    this.events = new CityEvents(g, this);
     this.setupRides();
     this.treeBeam = this.beam(new THREE.Vector3(0, 9, 0), '#b6ff8a'); this.treeBeam.visible = false;
     // air of the city: fog, sky and ambient light are mixed from the district themes around the player
@@ -111,12 +113,14 @@ export class OpenWorld {
     g.arenaWalls = y.roof ? this.ring(y.x, y.z, y.rx, y.rz, y.rx * 2, y.rz * 2, y.y) : this.ring(y.x, y.z, y.rx + 0.6, y.rz + 0.6, 6, 6, 0);
     g.ui.toast('VİRÜS BARİYERİ! Bölgeyi temizle'); g.audio.play('gate');
   }
+  // what a mission pays: parts for the workshop and, by the flower, a weapon the next district can use
+  reward(y) { this.events.parts(9, y.kok.pos.clone().setY(y.kok.pos.y + 1)); const q = y.kok.pos; if (this.nearest(q) && this.anyPlayer((p) => Math.hypot(p.pos.x - q.x, p.pos.z - q.z) < 30)) this.g.weapons.place({ market: 'kilic', canal: 'kalkan', factory: 'top', roofs: 'cekic', garden: 'kalkan' }[y.key], new THREE.Vector3(q.x + 1.8, q.y + 0.3, q.z)); }
   unlock(y, cleared) {
     const g = this.g;
     for (const w of g.arenaWalls || []) { g.scene.remove(w.mesh); disposeTree(w.mesh); w.box.active = false; }
     g.arenaWalls = []; y.locked = false; g.arena = null;
     if (!cleared) return;
-    this.open(y); g.ui.toast(y.mission ? '<b>Kök Çiçeği</b> açıyor!' : 'Mahalle temizlendi. <b>Kök Çiçeği</b> açıyor!', 3); g.audio.play('checkpoint'); g.audio.play('grow');
+    this.open(y); g.ui.toast(y.mission ? '<b>Kök Çiçeği</b> açıyor!' : 'Mahalle temizlendi. <b>Kök Çiçeği</b> açıyor!', 3); g.audio.play('checkpoint'); g.audio.play('grow'); if (y.mission) this.reward(y);
     g.glow.burst(y.kok.pos.clone().setY(y.kok.pos.y + 0.5), new THREE.Color(1.8, 1.4, 0.6), 60, 4, 1.3, 0.16, -1);
     if (g.damageTaken === y.hits) g.ach.unlock('kusursuz');
     g.saveRun();
@@ -199,7 +203,7 @@ export class OpenWorld {
     if (this.sayT > 0 && (this.sayT -= dt) <= 0 && !g.interactables.some((i) => i.playing)) g.ui.holoSub(null);
     this.rides(dt); g.net.simming = g.net.onMission = true;
     for (const m of this.missions) if (!m.done || m.lingers) { if (g.net.guest) m.guest(dt); else m.update(dt); } // in a shared city the host runs the missions
-    g.net.simming = g.net.onMission = false;
+    g.net.simming = g.net.onMission = false; this.events.update(dt);
     if (p.dead && !g.net.live) return;
     // beacons
     for (const c of p.dead ? [] : g.checkpoints) {
@@ -232,6 +236,7 @@ export class OpenWorld {
   }
   bossWalls() { return this.ring(0, 0, BOSS_R + 2, BOSS_R + 2, (BOSS_R + 2) * 2, (BOSS_R + 2) * 2, 0); }
   objective() {
+    const ev = this.events.objective(); if (ev) return ev;
     const k = this.goal, D = DISTRICTS[k];
     const m = this.active || (this.key && this.yards.find((y) => y.key === this.key && !y.cleared)?.mission);
     if (m) { const t = m.objective(); if (t) return t; }
@@ -274,7 +279,7 @@ export class OpenWorld {
   }
   onRespawn() { for (const m of this.missions) m.onRespawn(); }
   dispose() {
-    for (const m of this.missions) m.dispose(); this.hud.dispose();
+    this.events.dispose(); for (const m of this.missions) m.dispose(); this.hud.dispose();
     for (const y of this.yards) { this.dropBeam(y.beam); if (y.cage) { this.g.scene.remove(y.cage); disposeTree(y.cage); } }
     this.dropBeam(this.treeBeam); this.fade?.dispose(); this.g.ui.chapterCard(null, false); this.g.scene.environmentIntensity = this.envBase;
   }

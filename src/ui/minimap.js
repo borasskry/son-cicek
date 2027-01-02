@@ -61,6 +61,7 @@ export class MiniMap {
     const g = this.g, w = g.world, put = (wx, wz, fn) => { x.save(); x.translate(px(wx), pz(wz)); x.rotate(-rot); x.scale(1 / scale, 1 / scale); fn(); x.restore(); };
     const dot = (r, c, ring) => { x.beginPath(); x.arc(0, 0, r, 0, 7); x.fillStyle = c; x.fill(); if (ring) { x.lineWidth = 1.5; x.strokeStyle = ring; x.stroke(); } };
     for (const m of w.missions || []) if (!m.done) for (const i of m.icons?.() || []) put(i.x, i.z, () => dot(i.r || 3.5, i.c, '#0a1420'));
+    const ev = w.events.target(); if (ev) put(ev.x, ev.z, () => { dot(6.5 + Math.sin(g.time * 5), '#ffb45a', '#fff2d8'); });
     for (const c of g.checkpoints) put(c.root.position.x, c.root.position.z, () => { x.fillStyle = c.active ? '#6fe0ff' : '#8a94a8'; x.fillRect(-2.2, -2.2, 4.4, 4.4); });
     for (const y of w.yards) put(y.kok.pos.x, y.kok.pos.z, () => {
       if (y.taken) { dot(5, '#4a5a48', '#9be37a'); return; }
@@ -91,12 +92,12 @@ export class MiniMap {
     this.icons(x, k / d, rot);
     x.restore();
     // marked destination on the rim when it is off the map
-    const t = g.world.goalOf(g.world.goal), dx = t.x - p.x, dz = t.z - p.z, l = Math.hypot(dx, dz);
+    const t = g.world.events.target() || g.world.goalOf(g.world.goal), dx = t.x - p.x, dz = t.z - p.z, l = Math.hypot(dx, dz);
     if (l > 52) { const a = Math.atan2(dz, dx) + rot, r = n / 2 - 7 * d; x.save(); x.translate(n / 2 + Math.cos(a) * r, n / 2 + Math.sin(a) * r); x.rotate(a); x.beginPath(); x.moveTo(6 * d, 0); x.lineTo(-4 * d, 5 * d); x.lineTo(-4 * d, -5 * d); x.closePath(); x.fillStyle = '#ffd27a'; x.fill(); x.restore(); }
   }
   // screen marker: over the destination when it is in view, on the screen edge otherwise
   marker() {
-    const g = this.g, w = g.world, key = w.goal, t = w.goalOf(key), p = g.player.pos, l = Math.hypot(t.x - p.x, t.z - p.z), show = g.state === 'play' && l > 9 && !(g.arena && g.arena.locked);
+    const g = this.g, w = g.world, ev = w.events.target(), key = ev ? '' : w.goal, t = ev || w.goalOf(key), p = g.player.pos, l = Math.hypot(t.x - p.x, t.z - p.z), show = g.state === 'play' && l > 9 && !(g.arena && g.arena.locked);
     this.wp.classList.toggle('on', show); if (!show) return;
     const v = t.clone().setY(t.y + (key === 'plaza' ? 9 : 3)).project(g.camera.cam), W = innerWidth, H = innerHeight, m = Math.min(70, W * 0.1);
     let x = v.x, y = -v.y; if (v.z > 1) { x = -x; y = -y; const s = 2 / Math.max(0.001, Math.abs(x), Math.abs(y)); x *= s; y *= s; } // behind: push to the edge
