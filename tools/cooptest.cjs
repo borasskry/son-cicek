@@ -53,16 +53,14 @@ let bad = 0; const ok = (c, t, x = '') => { console.log((c ? 'ok   ' : 'FAIL ') 
   ok(await until(G, () => game.state === 'play' && !game.player.dead && game.player.hp > 0), 'kurucu misafiri kaldırdı');
   // pausing does not stop the other side
   const t0 = await H.evaluate(() => { game.pause(); return game.levelTime; }); await wait(300); ok(await until(G, () => game.net.others[0].away), 'ara verdiği görünüyor'); ok(await H.evaluate(() => game.net.clock > 0 && game.state === 'paused'), 'duraklatma ekranı açık'); await shot(H, 'duraklat'); await H.evaluate(() => game.resume()); void t0;
-  // yard: closes for both, friend outside may enter, opens for both
-  await G.evaluate(() => { game.player.hp = game.player.maxHp = 1e5; const y = game.world.yards[0]; game.player.setPosition(game.player.pos.clone().set(y.x, 0.2, y.z + 4), 0); });
-  ok(await until(H, () => game.world.yards[0].locked), 'avlu kilitlendi (kurucu uzakta)'); ok(await until(G, () => game.world.yards[0].locked && game.arenaWalls[0].box.active), 'misafir içeride kilitli'); ok(await H.evaluate(() => !game.arenaWalls[0].box.active), 'dışarıdaki arkadaş girebilir');
-  await H.evaluate(() => { for (const e of game.world.yards[0].enemies) if (!e.dead) e.damage(1e5); }); ok(await until(G, () => game.world.yards[0].cleared && !game.world.yards[0].kok.sealed), 'avlu iki tarafta açıldı');
+  // a district flower opens for both (the missions themselves: tools/coopmission.cjs)
+  await G.evaluate(() => { game.player.hp = game.player.maxHp = 1e5; }); await H.evaluate(() => game.world.yards[0].mission.finish()); ok(await until(G, () => game.world.yards[0].cleared && !game.world.yards[0].kok.sealed), 'mahalle çiçeği iki tarafta açıldı');
   await G.evaluate(() => game.collectFlower(game.world.yards[0].kok)); ok(await until(H, () => game.world.taken === 1), 'Kök Çiçeği takıma yazıldı');
   // everybody down: the whole team starts again
   await H.evaluate(() => { const P = game.player; P.hp = 1; P.invuln = 0; P.shield = 0; P.damage(50, null); }); await G.evaluate(() => { const P = game.player; P.hp = 1; P.invuln = 0; P.shield = 0; P.damage(50, null); });
   ok(await until(H, () => game.state === 'play' && !game.player.dead, null, 9000) && await until(G, () => game.state === 'play' && !game.player.dead, null, 9000), 'herkes düşünce takım yeniden başladı');
   // boss
-  await H.evaluate(() => { for (const y of game.world.yards) { for (const e of y.enemies) if (!e.dead) e.damage(1e5); } }); await wait(700); await H.evaluate(() => { for (const y of game.world.yards) if (!y.taken) game.collectFlower(y.kok); });
+  await H.evaluate(() => { for (const y of game.world.yards) { if (!y.mission.done) y.mission.finish(); } }); await wait(700); await H.evaluate(() => { for (const y of game.world.yards) if (!y.taken) game.collectFlower(y.kok); });
   ok(await until(G, () => game.world.ready), 'bütün Kök Çiçekleri iki tarafta');
   await G.evaluate(() => { game.player.hp = game.player.maxHp = 1e5; game.player.setPosition(game.player.pos.clone().set(2, 0, 20), 3); }); ok(await until(H, () => game.boss.active), 'KOLOS uyandı (kurucu uzakta)'); ok(await until(G, () => game.boss.active, null, 9000), 'KOLOS misafirde uyandı');
   await G.evaluate(() => game.cutscene?.skip()); await H.evaluate(() => { game.player.invuln = 1e9; }); ok(await until(G, () => game.boss.net.list.length > 2 && game.state === 'play'), 'KOLOS eşitleniyor'); await wait(1500); await shot(G, 'kolos');

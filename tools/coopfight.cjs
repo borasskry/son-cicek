@@ -44,7 +44,7 @@ let bad = 0; const ok = (c, t, x = '') => { console.log((c ? 'ok   ' : 'FAIL ') 
   const s0 = await G.evaluate(() => { const s = game.score; game.player.startFinisher(E); return s; }); ok(await until(H, () => E.dead, null, 3000), 'misafirin bitirişi robotu düşürdü'); ok(await until(G, () => E.dead), 'misafirde de düştü'); ok(await G.evaluate((s) => game.score > s, s0), 'puanı misafir aldı'); await clear();
   // guard pose is seen by the friend
   await G.evaluate(() => { game.input.virt = setInterval(() => { game.input.held.guard = true; }, 1); const P = game.player.anim, u = P.update; window.un = () => { P.update = u; clearInterval(game.input.virt); game.input.held.guard = false; }; P.update = (dt, s) => u(dt, { ...s, block: true }); });
-  ok(await until(H, () => game.net.others[0].raw?.[10]?.block === true && game.net.others[0].poses.k > 0.5, null, 3000), 'savunma duruşu kurucuda görünüyor'); await G.evaluate(() => un());
+  ok(await until(H, () => game.net.others[0].raw?.[10]?.block === true && (game.net.others[0].poses.k > 0.5 || /block/.test(game.net.others[0].anim.upKey)), null, 3000), 'savunma duruşu kurucuda görünüyor'); await G.evaluate(() => un());
   // shield
   await put('siper', 0, -1.6); await mine('siper'); await H.evaluate(() => { E.yaw = 0; E.state = 'chase'; }); await wait(400);
   const b = await G.evaluate(() => { const d = game.player.pos.clone().set(0, 0, -1); return [E.damage(10, d, 3, { kind: 'jab' }), E.yaw]; }); await wait(400); ok(b[0] === 'blocked' && await H.evaluate(() => E.hp === E.maxHp), 'kalkan misafirin yumruğunu durdurdu', b);

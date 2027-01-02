@@ -11,10 +11,10 @@ import { Timeline, mix, mixAngle, mixPose } from './interp.js';
 
 // slot 0 is whoever opened the room
 export const SLOTS = [
-  { css: '#5fd6ff', eye: '#4fd8ff', base: [0.56, 0.57, 0.58] },
-  { css: '#ffb14a', eye: '#ffa63a', base: [0.66, 0.5, 0.33] },
-  { css: '#8dff7a', eye: '#7dff6a', base: [0.42, 0.58, 0.42] },
-  { css: '#ff7fd0', eye: '#ff6ac8', base: [0.62, 0.44, 0.58] },
+  { css: '#5fd6ff', eye: '#4fd8ff', base: [0.56, 0.57, 0.58], tint: '#ffffff' },
+  { css: '#ffb14a', eye: '#ffa63a', base: [0.66, 0.5, 0.33], tint: '#ffd9a0' },
+  { css: '#8dff7a', eye: '#7dff6a', base: [0.42, 0.58, 0.42], tint: '#b4e8a8' },
+  { css: '#ff7fd0', eye: '#ff6ac8', base: [0.62, 0.44, 0.58], tint: '#f0b0dc' },
 ];
 export const F = { dead: 1, shield: 2, volt: 4, wind: 8, away: 16, hide: 64, run: 128 };
 const n0 = (v) => (Number.isFinite(v) ? v : 0);
@@ -27,7 +27,7 @@ export class RemotePlayer {
     this.line = new Timeline(net.link.hz);
     const S = SLOTS[slot] || SLOTS[1];
     this.mats = robotMaterials({ ...PLAYER_LOOK, base: S.base, eyeColor: S.eye, glowColor: S.eye });
-    ({ rig: this.rig, anim: this.anim } = createRig('pas7', { mats: this.mats, scale: 1, haloScale: PLAYER_LOOK.haloScale }));
+    ({ rig: this.rig, anim: this.anim } = createRig('pas7', { mats: this.mats, tint: S.tint, scale: 1, haloScale: PLAYER_LOOK.haloScale }));
     this.poses = new FightPoses(this.rig); this.root = this.rig.root; this.root.visible = false; this.g.scene.add(this.root);
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: blobShadowTexture(), transparent: true, depthWrite: false, opacity: 0.8 })); this.shadow.rotation.x = -Math.PI / 2; this.shadow.visible = false; this.g.scene.add(this.shadow);
     this.bubble = new THREE.Mesh(new THREE.SphereGeometry(0.85, 20, 14), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 0.25, 0.8), transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false })); this.bubble.position.y = 0.6; this.bubble.visible = false; this.root.add(this.bubble);
