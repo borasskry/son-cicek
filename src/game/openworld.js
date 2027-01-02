@@ -81,7 +81,7 @@ export class OpenWorld {
     const h = 60, m = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.28, h, 12, 1, true), new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uC: { value: new THREE.Color(color) }, uT: { value: 0 } },
       vertexShader: 'varying float vH; varying float vF; void main(){ vH = uv.y; vec4 mv = modelViewMatrix * vec4(position, 1.0); vF = abs(dot(normalize(normalMatrix * normal), normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }',
-      fragmentShader: 'uniform vec3 uC; uniform float uT; varying float vH; varying float vF; void main(){ float a = pow(1.0 - vH, 1.4) * vF * vF * (0.42 + 0.08 * sin(uT * 2.0 - vH * 30.0)); gl_FragColor = vec4(uC * a, a); }',
+      fragmentShader: 'uniform vec3 uC; uniform float uT; varying float vH; varying float vF; void main(){ float vh_ = clamp(vH, 0.0, 1.0); float vf_ = clamp(vF, 0.0, 1.0); float a = pow(max(0.0, 1.0 - vh_), 1.4) * vf_ * vf_ * (0.42 + 0.08 * sin(uT * 2.0 - vh_ * 30.0)); gl_FragColor = vec4(uC * a, a); }',
     }));
     m.position.set(pos.x, pos.y + h / 2, pos.z); this.g.scene.add(m); return m;
   }
