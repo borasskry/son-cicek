@@ -135,3 +135,7 @@
 - Dersler yazıyla değil anında verilir: ilk sarı/kırmızı parıltıda zaman neredeyse durur ve doğru düğme yanar. Her ders bir kez (`save.fightSeen`).
 - Sıra kuralı: normalde aynı anda en çok 2 yakın saldırgan, art arda vuruşlar arasında en az 0,4 sn; ekran dışındaki robot bekler.
 - Atölye geliştirmeleri "Yeni Oyun"da silinmez: harcanan emek kaybolmasın.
+
+- Birlikte oyun (Bora: "oyunu çok oyunculu da düşünüyorum"): önce aynı şehirde 2-4 kişilik dostça oyun; yarışmalı mod sonraya kaldı. Şehri odayı kuran kişinin oyunu yürütür (robotlar, görevler, KOLOS), herkes kendi PAS-7'sini ve kendi aldığı hasarı hesaplar: gecikmede kontrol ağırlaşmaz, savuşturma adil kalır.
+- Kendi sunucumuz yok: tarayıcılar WebRTC ile doğrudan konuşur, birbirlerini Trystero'nun açık buluşma noktalarıyla bulur. Bedeli: aktarma (TURN) sunucusu olmadığı için bazı mobil veri çiftleri bağlanamayabilir ve oyuncuların IP adresi birbirine görünür. claude.ai önizlemesinde dış bağlantı kapalı, orada sayfanın canlı odası kullanılır.
+- Arkadaşlar varken ara sahneler oyunu durdurmaz, duraklatma da şehri durdurmaz. Düşen arkadaş yanında beklenerek kaldırılır; herkes düşerse takım son fenerden başlar. Misafirin kendi kaydına dokunulmaz.
